@@ -4,14 +4,14 @@
 //  NookWeb
 //
 //  Fetching icons for items with no live page (unloaded favorites and pinned tabs), and
-//  choosing the sharpest icon a site offers instead of the first one FaviconFinder returns.
+//  choosing the sharpest icon a site offers. Every request goes through `URLSession.cookieless`.
 //
 
 #if os(macOS)
 import Foundation
 import SwiftSoup
-import FaviconFinder
 import AppKit
+import NookBlocker
 
 extension FaviconCache {
     /// Stored icons are scaled down to this many pixels on the long edge: sharp at tile size on
@@ -46,20 +46,20 @@ extension FaviconCache {
 
     /// The best roughly square icon among the page's `<link>` tags, its web manifest and /favicon.ico.
     static func bestIcon(for url: URL) async -> PlatformImage? {
-        // FaviconFinder ignores its httpHeaders setting and fetches as the app, which sites like Cosmos and Behance
-        // refuse with 403. So the page is fetched here as Safari and handed over already parsed.
         let (page, leftSite) = await pageDocument(url)
         // A page that sends the request to another site (Behance to Adobe's sign-in) has no icon of its own to give: the other
         // site's icons were being stored under this one's name.
         if leftSite { return nil }
         var candidates: [(source: URL, edge: Double, touch: Bool)] = []
-        for source in [FaviconSourceType.html, .webApplicationManifestFile] {
-            let finder = FaviconFinder(url: url, configuration: .init(preferredSource: source, prefetchedHTML: page))
-            for found in (try? await finder.fetchFaviconURLs()) ?? [] {
-                candidates.append((found.source, Double(found.size?.dimension ?? 0),
-                                   found.format == .appleTouchIcon || found.format == .appleTouchIconPrecomposed))
-            }
+        var manifest: URL?
+        for link in (try? page?.select("link[rel][href]").array()) ?? [] {
+            guard let rel = try? link.attr("rel").lowercased(), let href = try? link.absUrl("href"),
+                  let source = URL(string: href) else { continue }
+            if rel == "manifest" { manifest = source }
+            guard ["icon", "shortcut icon", "apple-touch-icon", "apple-touch-icon-precomposed"].contains(rel) else { continue }
+            candidates.append((source, largestEdge((try? link.attr("sizes")) ?? ""), rel.hasPrefix("apple")))
         }
+        if let manifest { candidates += await manifestIcons(manifest).map { ($0.source, $0.edge, false) } }
         if let ico = URL(string: "/favicon.ico", relativeTo: url)?.absoluteURL { candidates.append((ico, 0, false)) }
         // Declared size first; icons with no size attribute come last but still get a chance.
         // SVG last: drawn at the stored size, it is only used when a site offers nothing else (The Toolbox).
@@ -69,7 +69,7 @@ extension FaviconCache {
         let ordered = Array(unique.filter { !isSVG($0.source) }.sorted { $0.edge > $1.edge }.prefix(4)) + unique.filter { isSVG($0.source) }.prefix(1)
         var best: (image: PlatformImage, rank: IconRank)?
         for candidate in ordered {
-            guard let image = await PageSession.downloadImage(from: candidate.source, isPrivate: false) else { continue }
+            guard let image = await PageSession.downloadImage(from: candidate.source) else { continue }
             if isSVG(candidate.source) {
                 // A vector has no pixel size of its own: ask for it at the stored size.
                 image.size = NSSize(width: maxStoredEdge, height: maxStoredEdge)
@@ -81,15 +81,40 @@ extension FaviconCache {
         return best.map { $0.image.trimmedToContent().downscaled(toEdge: maxStoredEdge) }
     }
 
-    /// The page's HTML, fetched with Safari's user agent. Nil when it can't be read; FaviconFinder then tries itself.
-    /// `leftSite` is true when the request ended on a different host than it asked for.
-    static func pageDocument(_ url: URL) async -> (document: Document?, leftSite: Bool) {
+    /// "32x32 64x64" is 64; no size is 0.
+    private static func largestEdge(_ sizes: String) -> Double {
+        sizes.lowercased().split(separator: " ").compactMap { Double($0.prefix { $0 != "x" }) }.max() ?? 0
+    }
+
+    private static func manifestIcons(_ url: URL) async -> [(source: URL, edge: Double)] {
+        struct Manifest: Decodable {
+            struct Icon: Decodable { let src: String; let sizes: String? }
+            let icons: [Icon]?
+        }
+        guard let (data, _) = await fetch(url), let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { return [] }
+        return (manifest.icons ?? []).compactMap { icon in
+            URL(string: icon.src, relativeTo: url).map { ($0.absoluteURL, largestEdge(icon.sizes ?? "")) }
+        }
+    }
+
+    /// Fetched as Safari: sites like Cosmos and Behance refuse the app's own name with 403. A site that turns automated
+    /// visitors away often still sends its page head with the icon links, so a refusal's body counts too.
+    private static func fetch(_ url: URL) async -> (Data, HTTPURLResponse)? {
         var request = URLRequest(url: url, timeoutInterval: 15)
-        request.httpShouldHandleCookies = false
         if let agent = PlatformUserAgent.custom { request.setValue(agent, forHTTPHeaderField: "User-Agent") }
-        // A site that turns automated visitors away (403) often still sends its page head with the icon links.
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let status = (response as? HTTPURLResponse)?.statusCode, (200..<500).contains(status),
+        guard let (data, response) = try? await URLSession.cookieless.data(for: request),
+              let response = response as? HTTPURLResponse, (200..<500).contains(response.statusCode) else { return nil }
+        return (data, response)
+    }
+
+    /// The page's HTML, asked for without its query: icons do not depend on it, and a one-time link (a sign-in, an
+    /// unsubscribe) must not be opened a second time behind the user's back. Nil when it can't be read.
+    /// `leftSite` is true when the request ended on a different host than it asked for.
+    private static func pageDocument(_ url: URL) async -> (document: Document?, leftSite: Bool) {
+        var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        parts?.query = nil
+        parts?.fragment = nil
+        guard let (data, response) = await fetch(parts?.url ?? url),
               (response.mimeType ?? "text/html").contains("html"),
               let html = String(data: data.prefix(2_000_000), encoding: .utf8) ?? String(data: data.prefix(2_000_000), encoding: .isoLatin1) else { return (nil, false) }
         if let final = response.url?.host()?.lowercased(), let asked = url.host()?.lowercased(),

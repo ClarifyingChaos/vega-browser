@@ -55,6 +55,11 @@ public final class NookSettingsService {
     private let favoritePreviewsKey = "settings.favoritePreviews"
     private let archiveAfterKey = "settings.archiveAfter"
     private let themeTranslucencyKey = "settings.themeTranslucency"
+    private let chromeGlassKey = "settings.chromeGlass"
+    private let glassFrostKey = "settings.glassFrost"
+    private let glassColourKey = "settings.glassColour"
+    private let windowButtonStyleKey = "settings.windowButtonStyle"
+    private let sidebarIconsOnlyKey = "settings.sidebarIconsOnly"
     private let searchPageTextInHistoryKey = "settings.searchPageTextInHistory"
     private let hideWebContentBorderKey = "settings.hideWebContentBorder"
     private let siteSearchEntriesKey = "settings.siteSearchEntries"
@@ -458,6 +463,30 @@ public final class NookSettingsService {
         }
     }
 
+    /// Liquid Glass chrome: the desktop through the window, frosted and tinted with the space's colour.
+    public var chromeGlass: Bool {
+        didSet { userDefaults.set(chromeGlass, forKey: chromeGlassKey) }
+    }
+
+    /// How frosted the glass is, 0 (clear) to 1.
+    public var glassFrost: Double {
+        didSet { userDefaults.set(glassFrost, forKey: glassFrostKey) }
+    }
+
+    /// How much of the space's colour the glass carries, 0 to 1.
+    public var glassColour: Double {
+        didSet { userDefaults.set(glassColour, forKey: glassColourKey) }
+    }
+
+    public var windowButtonStyle: WindowButtonStyle {
+        didSet { userDefaults.set(windowButtonStyle.rawValue, forKey: windowButtonStyleKey) }
+    }
+
+    /// A narrow sidebar of icons alone.
+    public var sidebarIconsOnly: Bool {
+        didSet { userDefaults.set(sidebarIconsOnly, forKey: sidebarIconsOnlyKey) }
+    }
+
     /// The card under a favorite the pointer rests on.
     public var favoritePreviews: Bool {
         didSet {
@@ -673,6 +702,11 @@ public final class NookSettingsService {
             favoritePreviewsKey: true,
             archiveAfterKey: 12,
             themeTranslucencyKey: false,
+            chromeGlassKey: false,
+            glassFrostKey: 0.5,
+            glassColourKey: 0.6,
+            windowButtonStyleKey: WindowButtonStyle.standard.rawValue,
+            sidebarIconsOnlyKey: false,
             searchPageTextInHistoryKey: true,
             hideWebContentBorderKey: false,
             didFinishOnboardingKey: false,
@@ -817,6 +851,11 @@ public final class NookSettingsService {
         self.favoritePreviews = userDefaults.bool(forKey: favoritePreviewsKey)
         self.archiveAfter = userDefaults.integer(forKey: archiveAfterKey)
         self.themeTranslucency = userDefaults.bool(forKey: themeTranslucencyKey)
+        self.chromeGlass = userDefaults.bool(forKey: chromeGlassKey)
+        self.glassFrost = userDefaults.double(forKey: glassFrostKey)
+        self.glassColour = userDefaults.double(forKey: glassColourKey)
+        self.windowButtonStyle = WindowButtonStyle(rawValue: userDefaults.string(forKey: windowButtonStyleKey) ?? "") ?? .standard
+        self.sidebarIconsOnly = userDefaults.bool(forKey: sidebarIconsOnlyKey)
         self.searchPageTextInHistory = userDefaults.bool(forKey: searchPageTextInHistoryKey)
         self.hideWebContentBorder = userDefaults.bool(forKey: hideWebContentBorderKey)
         self.tabLayout = TabLayout(rawValue: userDefaults.string(forKey: tabLayoutKey) ?? TabLayout.sidebar.rawValue) ?? .sidebar
@@ -1105,3 +1144,17 @@ public enum StartupLoadMode: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// How the window's close, minimise and full screen buttons look.
+public enum WindowButtonStyle: String, CaseIterable, Identifiable, Sendable {
+    case standard, glass, onHover
+    public var id: String { rawValue }
+    public var displayName: String {
+        switch self {
+        case .standard: "Standard"
+        case .glass: "Glass"
+        case .onHover: "On hover"
+        }
+    }
+}
+

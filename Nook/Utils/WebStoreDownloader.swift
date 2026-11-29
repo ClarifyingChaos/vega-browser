@@ -8,6 +8,7 @@
 
 import CryptoKit
 import Foundation
+import NookBlocker
 
 enum ExtensionStore: String {
     case chrome
@@ -83,7 +84,7 @@ struct WebStoreDownloader {
                 return
             }
             do {
-                let (data, response) = try await URLSession.shared.data(from: url)
+                let (data, response) = try await URLSession.cookieless.data(from: url)
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                     throw WebStoreError.noData
                 }
@@ -114,7 +115,7 @@ struct WebStoreDownloader {
         guard let url = store.updateServiceURL(
             response: "updatecheck", extensionId: extensionId, version: currentVersion, prodVersion: prodVersion
         ),
-            let (data, response) = try? await URLSession.shared.data(from: url),
+            let (data, response) = try? await URLSession.cookieless.data(from: url),
             (response as? HTTPURLResponse)?.statusCode == 200,
             let xml = String(data: data, encoding: .utf8)
         else { return nil }
@@ -150,7 +151,7 @@ struct WebStoreDownloader {
               let escaped = key.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))),
               let url = URL(string: "https://addons.mozilla.org/api/v5/addons/addon/\(escaped)/")
         else { throw WebStoreError.invalidURL }
-        let (data, response) = try await URLSession.shared.data(from: url)
+        let (data, response) = try await URLSession.cookieless.data(from: url)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw WebStoreError.noData }
         return try JSONDecoder().decode(AMOAddon.self, from: data)
     }
@@ -163,7 +164,7 @@ struct WebStoreDownloader {
               fileURL.scheme == "https", fileURL.host == "addons.mozilla.org",
               addon.current_version.file.hash.hasPrefix("sha256:")
         else { throw WebStoreError.invalidURL }
-        let (data, response) = try await URLSession.shared.data(from: fileURL)
+        let (data, response) = try await URLSession.cookieless.data(from: fileURL)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw WebStoreError.noData }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard "sha256:\(digest)" == addon.current_version.file.hash.lowercased() else {
@@ -181,7 +182,7 @@ struct WebStoreDownloader {
     private static func latestChromeVersion() async -> String {
         if let cachedChromeVersion { return cachedChromeVersion }
         guard let url = URL(string: "https://versionhistory.googleapis.com/v1/chrome/platforms/mac/channels/stable/versions"),
-              let (data, _) = try? await URLSession.shared.data(from: url),
+              let (data, _) = try? await URLSession.cookieless.data(from: url),
               let version = (try? JSONDecoder().decode(ChromeVersionResponse.self, from: data))?.versions.first?.version
         else { return fallbackChromeVersion }
         cachedChromeVersion = version

@@ -357,7 +357,7 @@ struct SpaceView: View {
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Tab.height)
             .frame(maxWidth: .infinity)
-            .background(isNewTabHovering ? NookDesign.Surface.fill : Color.clear)
+            .background(isNewTabHovering ? NookDesign.Surface.hover : Color.clear)
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
             .padding(.vertical, NookDesign.Tab.verticalInset)

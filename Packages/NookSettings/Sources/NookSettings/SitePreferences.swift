@@ -22,16 +22,22 @@ public struct SitePrefs: Codable, Equatable, Sendable {
     public var allowsPopups: Bool?
     /// Safari's Auto-Play choice for the site; unset allows all, as before.
     public var autoplay: SiteAutoplay?
+    /// True removes the site's cookies and data once its last tab closes, and when Vega quits.
+    public var forgetOnClose: Bool?
 
-    public init(javaScript: Bool? = nil, mobileSite: Bool? = nil, autoPiP: Bool? = nil, allowsPopups: Bool? = nil, autoplay: SiteAutoplay? = nil) {
+    public init(javaScript: Bool? = nil, mobileSite: Bool? = nil, autoPiP: Bool? = nil, allowsPopups: Bool? = nil, autoplay: SiteAutoplay? = nil,
+                forgetOnClose: Bool? = nil) {
         self.javaScript = javaScript
         self.mobileSite = mobileSite
         self.autoPiP = autoPiP
         self.allowsPopups = allowsPopups
         self.autoplay = autoplay
+        self.forgetOnClose = forgetOnClose
     }
 
-    public var isDefault: Bool { javaScript == nil && mobileSite == nil && autoPiP == nil && allowsPopups == nil && autoplay == nil }
+    public var isDefault: Bool {
+        javaScript == nil && mobileSite == nil && autoPiP == nil && allowsPopups == nil && autoplay == nil && forgetOnClose == nil
+    }
 }
 
 @MainActor
@@ -58,6 +64,9 @@ public final class SitePreferences {
             }
         }
     }
+
+    /// The sites marked to be forgotten when closed.
+    public var forgottenOnClose: [String] { sites.compactMap { $0.value.forgetOnClose == true ? $0.key : nil } }
 
     /// `www.` is dropped so a site's two spellings share one entry.
     public static func key(for host: String?) -> String? {

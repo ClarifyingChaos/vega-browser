@@ -306,6 +306,42 @@
   }
   function badPattern(e) { return /not a valid pattern|invalid match pattern/.test(message(e)); }
 
+  // WebKit leaves `initiator` out of web request details, and extensions read it unguarded. A request's is the origin
+  // of its document, learnt from the request that loaded that document. A page's or frame's own load gets none: Chrome
+  // names whoever started it, and WebKit's parent frame numbers do not match its frame numbers.
+  // shortcut: a document loaded before the first listener, or before the worker last started, has none.
+  function initiators(webRequest, names) {
+    var before = webRequest && webRequest.onBeforeRequest;
+    if (!before || typeof before.addListener !== 'function' || webRequest.nookInitiators) return;
+    webRequest.nookInitiators = true;
+    keep.push(webRequest);
+    var documents = new Map(), watch = before.addListener, watching = false;
+    function isLoad(d) { return d.type === 'main_frame' || d.type === 'sub_frame'; }
+    function note(d) {
+      if (!isLoad(d)) return;
+      try { documents.set(d.documentId, new URL(d.url).origin); } catch (e) { return; }
+      if (documents.size > 1000) documents.delete(documents.keys().next().value);
+    }
+    names.forEach(function (name) {
+      var event = webRequest[name];
+      rewire(event, function (listener, args) {
+        var d = args[0], origin = d && d.initiator === undefined && !isLoad(d) && documents.get(d.documentId);
+        if (origin) d.initiator = origin;
+        return listener.apply(this, args);
+      });
+      if (!event || typeof event.addListener !== 'function') return;
+      var add = event.addListener;
+      // Heard before the extension's own first listener, and only once it has one.
+      event.addListener = function () {
+        if (!watching) {
+          watching = true;
+          try { watch.call(before, note, { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] }); } catch (e) {}
+        }
+        return add.apply(this, arguments);
+      };
+    });
+  }
+
   // Calls WebKit throws on and Chrome and Firefox answer.
   function answers(root) {
     // A permission name WebKit does not know is a permission the extension does not have.
@@ -361,8 +397,9 @@
       });
     });
     // A filter with a pattern WebKit cannot parse (ws://) keeps its other patterns.
-    ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired', 'onResponseStarted',
-     'onBeforeRedirect', 'onCompleted', 'onErrorOccurred'].forEach(function (name) {
+    var requestEvents = ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired',
+                         'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred'];
+    requestEvents.forEach(function (name) {
       var event = root.webRequest && root.webRequest[name];
       if (event) keep.push(root.webRequest);
       recoverable(event, 'addListener', function (args, e, call) {
@@ -380,6 +417,7 @@
         return undefined;
       });
     });
+    initiators(root.webRequest, requestEvents);
     ruleBatches(root.declarativeNetRequest);
     // Chrome still takes the MV2 names for the toolbar button's menu. WebKit knows one name per manifest version.
     [root.contextMenus, root.menus !== root.contextMenus ? root.menus : null].forEach(function (menus) {
@@ -459,6 +497,40 @@
       root.identity.getRedirectURL = function (path) {
         return 'https://' + root.runtime.id + '.chromiumapp.org/' + String(path === undefined ? '' : path).replace(/^\//, '');
       };
+    }
+    // A blob address means something only in the context that made it, so its bytes travel as a data address.
+    if (root.downloads && T.bridged.downloads && declared.indexOf('downloads') >= 0) {
+      var download = root.downloads.download;
+      root.downloads.download = function (options) {
+        var args = Array.prototype.slice.call(arguments);
+        if (!options || typeof options.url !== 'string' || options.url.indexOf('blob:') !== 0) return download.apply(this, args);
+        var callback = typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
+        return settle(root, callback ? [callback] : [], fetch(options.url).then(function (r) { return r.blob(); }).then(function (blob) {
+          if (blob.size > 50 * 1024 * 1024) throw new Error('This file is too large to download');
+          return new Promise(function (done, failed) {
+            var reader = new FileReader();
+            reader.onload = function () { done(reader.result); };
+            reader.onerror = function () { failed(reader.error); };
+            reader.readAsDataURL(blob);
+          });
+        }).then(function (url) {
+          return native('downloads', 'download', [Object.assign({}, options, { url: url })]);
+        }));
+      };
+      // WebKit ignores a download link an extension's own page clicks for itself, so it goes through downloads.
+      // shortcut: only click(); a dispatched click event stays unheard, handle it if an extension needs it.
+      var anchor = globalThis.HTMLAnchorElement && HTMLAnchorElement.prototype;
+      if (anchor && !anchor.nookDownloads) {
+        var click = anchor.click;
+        var downloads = root.downloads;
+        anchor.nookDownloads = true;
+        anchor.click = function () {
+          if (!this.hasAttribute('download') || !/^(blob|data):/i.test(this.href)) return click.apply(this, arguments);
+          var name = this.getAttribute('download').replace(/[\/\\:]/g, '_').replace(/^\.+/, '');
+          downloads.download(name ? { url: this.href, filename: name } : { url: this.href })
+            .catch(function (error) { console.warn('Download failed: ' + error.message); });
+        };
+      }
     }
     Object.keys(T.bridgedEvents).forEach(function (path) {
       if (declared.indexOf(T.bridgedEvents[path]) >= 0) add(root, path, function () { return tabEvent(root, path); });

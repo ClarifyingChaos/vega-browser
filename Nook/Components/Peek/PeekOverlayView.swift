@@ -189,7 +189,7 @@ struct PeekOverlayView: View {
         let sidebarPosition = nookSettings.sidebarPosition
 
         // Compute the visible web content area by excluding the sidebar width
-        let sidebarWidth: CGFloat = windowState.isSidebarVisible ? windowState.sidebarWidth : 0
+        let sidebarWidth: CGFloat = windowState.isSidebarVisible ? windowState.shownSidebarWidth(nookSettings) : 0
         let webAreaWidth = max(0, windowSize.width - sidebarWidth)
 
         // 80% of the web area wide and 90% of the window tall, so the page behind stays in view.

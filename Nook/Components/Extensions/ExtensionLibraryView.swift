@@ -40,7 +40,13 @@ struct ExtensionLibraryView: View {
         return host.isEmpty ? nil : host
     }
 
-    private let width: CGFloat = 232
+    @State private var moreOpen = false
+    @State private var forgetDomain: String?
+    /// The dot on Forget When Closed goes once it has been used.
+    @AppStorage("fork.forgetSite.used") private var usedForget = false
+
+    /// Wide enough for a setting's name, its dot and its switch on one line. The overlay places the panel by it.
+    static let width: CGFloat = 248
     private let columns = Array(repeating: GridItem(.flexible(), spacing: NookDesign.Spacing.sm), count: 4)
 
     var body: some View {
@@ -52,7 +58,7 @@ struct ExtensionLibraryView: View {
             footer
         }
         .padding(NookDesign.Spacing.lg)
-        .frame(width: width)
+        .frame(width: Self.width)
     }
 
     // MARK: - Actions
@@ -91,7 +97,7 @@ struct ExtensionLibraryView: View {
 
             Button {
                 onDismiss()
-                withAnimation(NookDesign.Motion.spring) { windowState.isPortraitCaptureVisible = true }
+                browserManager.startCapture()
             } label: {
                 ActionTileLabel(systemImage: "camera")
             }
@@ -135,12 +141,12 @@ struct ExtensionLibraryView: View {
 
     @State private var contentBlockerEnabled: Bool = true
 
+    /// One line per setting. The privacy switches show at once; the rest sit under More, and one changed for this site
+    /// stays in view.
     private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
-            Text("Settings")
-                .font(NookDesign.Font.label)
-                .foregroundStyle(.secondary)
-                .padding(.bottom, NookDesign.Spacing.xxs)
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
+            Rectangle().fill(NookDesign.Surface.hairline).frame(height: 1)
+                .padding(.bottom, NookDesign.Spacing.xs)
 
             if let host = currentHost {
                 // First while there is one: the row turns pop-ups on for the site, Open lets this one through.
@@ -176,12 +182,7 @@ struct ExtensionLibraryView: View {
                     }
                 }
 
-                SiteSettingRow(
-                    icon: "shield.lefthalf.filled",
-                    title: "Content Blocker",
-                    subtitle: contentBlockerEnabled ? "On" : "Off for this site",
-                    isOn: contentBlockerEnabled
-                ) {
+                SiteToggleRow(icon: "shield.lefthalf.filled", title: "Content Blocker", isOn: contentBlockerEnabled) {
                     contentBlockerEnabled.toggle()
                     browserManager.contentBlockerManager.allowDomain(host, allowed: !contentBlockerEnabled)
                 }
@@ -191,78 +192,95 @@ struct ExtensionLibraryView: View {
                 }
 
                 if let tab = currentTab, tab.enhancedFingerprintingProtectionApplies {
-                    SiteSettingRow(
-                        icon: "hand.raised.fill",
-                        title: "Fingerprinting Protection",
-                        subtitle: tab.usesEnhancedFingerprintingProtection ? "Enhanced" : "Standard until you leave this site",
-                        isOn: tab.usesEnhancedFingerprintingProtection
-                    ) {
+                    SiteToggleRow(icon: "eye.slash", title: "Fingerprint Guard", isOn: tab.usesEnhancedFingerprintingProtection) {
                         if tab.usesEnhancedFingerprintingProtection {
                             tab.reloadWithoutEnhancedFingerprintingProtection()
                         } else {
                             tab.reloadWithEnhancedFingerprintingProtection()
                         }
                     }
+                    if !tab.usesEnhancedFingerprintingProtection { note("Standard until you leave this site") }
+                }
+
+                let site = SitePreferences.shared.prefs(for: host)
+                // An incognito window keeps nothing anyway.
+                if !windowState.isIncognito {
+                    let forgets = site.forgetOnClose == true
+                    SiteToggleRow(icon: "trash", title: "Forget When Closed", isOn: forgets, isNew: !usedForget) {
+                        usedForget = true
+                        SitePreferences.shared.update(host) { $0.forgetOnClose = forgets ? nil : true }
+                    }
+                    if forgets {
+                        note("Signs you out of \(forgetDomain ?? SitePreferences.key(for: host) ?? host)")
+                            // The whole domain goes, so name it, not the page's own host.
+                            .task(id: host) {
+                                forgetDomain = nil
+                                if let store = currentTab.flatMap({ browserManager.tabs.profile(for: $0)?.dataStore }) {
+                                    forgetDomain = await CacheManager.siteDataDomain(host: host, in: store)
+                                }
+                            }
+                    }
                 }
 
                 // FORK: per-site settings that WebKit applies on the next load (see SitePreferences).
-                let site = SitePreferences.shared.prefs(for: host)
-                SiteSettingRow(
-                    icon: "curlybraces",
-                    title: "JavaScript",
-                    subtitle: site.javaScript == false ? "Off for this site" : "On",
-                    isOn: site.javaScript != false
-                ) {
-                    SitePreferences.shared.update(host) { $0.javaScript = $0.javaScript == false ? nil : false }
-                    currentTab?.refresh()
+                if moreOpen || site.javaScript == false {
+                    SiteToggleRow(icon: "hammer", title: "JavaScript", isOn: site.javaScript != false) {
+                        SitePreferences.shared.update(host) { $0.javaScript = $0.javaScript == false ? nil : false }
+                        currentTab?.refresh()
+                    }
                 }
-                SiteSettingRow(
-                    icon: "iphone",
-                    title: "Mobile Site",
-                    subtitle: site.mobileSite == true ? "Requested" : "Off",
-                    isOn: site.mobileSite == true
-                ) {
-                    SitePreferences.shared.update(host) { $0.mobileSite = $0.mobileSite == true ? nil : true }
-                    currentTab?.refresh()
+                if moreOpen || site.mobileSite == true {
+                    SiteToggleRow(icon: "iphone", title: "Mobile Site", isOn: site.mobileSite == true) {
+                        SitePreferences.shared.update(host) { $0.mobileSite = $0.mobileSite == true ? nil : true }
+                        currentTab?.refresh()
+                    }
                 }
-
                 let popupsAllowed = site.allowsPopups ?? !settings.blockScriptedPopups
-                if currentTab?.blockedPopup == nil {
-                    SiteSettingRow(
-                        icon: "macwindow.badge.plus",
-                        title: "Pop-ups",
-                        subtitle: popupsAllowed ? "Allowed for this site" : "Blocked",
-                        isOn: popupsAllowed
-                    ) {
+                if currentTab?.blockedPopup == nil, moreOpen || popupsAllowed == settings.blockScriptedPopups {
+                    SiteToggleRow(icon: "arrow.up.forward.app", title: "Pop-ups", isOn: popupsAllowed) {
                         SitePreferences.shared.update(host) { $0.allowsPopups = !popupsAllowed }
                         currentTab?.popupChoiceChanged()
                     }
                 }
-
                 let developer = settings.isDeveloperSite(host)
-                SiteSettingRow(
-                    icon: "hammer.fill",
-                    title: "Developer Mode",
-                    subtitle: developer ? "On" : "Off",
-                    isOn: developer
-                ) {
-                    withAnimation(NookDesign.Motion.spring) { settings.setDeveloperSite(host, on: !developer) }
+                if moreOpen || developer {
+                    SiteToggleRow(icon: "slider.horizontal.3", title: "Developer Mode", isOn: developer) {
+                        withAnimation(NookDesign.Motion.spring) { settings.setDeveloperSite(host, on: !developer) }
+                    }
                 }
             }
 
             // FORK: per site when there is one; the global setting only without a page.
             let pipHost = currentHost
-            let pipOn = SitePreferences.shared.prefs(for: pipHost).autoPiP ?? settings.autoPictureInPicture
-            SiteSettingRow(
-                icon: "pip",
-                title: "Automatic Picture-in-Picture",
-                subtitle: pipOn ? "Allowed" : "Off",
-                isOn: pipOn
-            ) {
-                if let pipHost { SitePreferences.shared.update(pipHost) { $0.autoPiP = !pipOn } }
-                else { settings.autoPictureInPicture.toggle() }
+            let pipChoice = SitePreferences.shared.prefs(for: pipHost).autoPiP
+            let pipOn = pipChoice ?? settings.autoPictureInPicture
+            if pipHost == nil || moreOpen || pipOn != settings.autoPictureInPicture {
+                SiteToggleRow(icon: "pip", title: "Picture-in-Picture", isOn: pipOn) {
+                    if let pipHost { SitePreferences.shared.update(pipHost) { $0.autoPiP = !pipOn } }
+                    else { settings.autoPictureInPicture.toggle() }
+                }
+            }
+
+            if currentHost != nil {
+                Button {
+                    withAnimation(NookDesign.Motion.quick) { moreOpen.toggle() }
+                } label: {
+                    // Inside the label, so the whole row is the button.
+                    SiteRowLabel(icon: moreOpen ? "chevron.up" : "chevron.right", title: moreOpen ? "Less" : "More")
+                        .modifier(SiteRowSurface())
+                }
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    /// A line under a row, for what the switch alone does not say.
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(NookDesign.Font.secondary)
+            .foregroundStyle(.secondary)
+            .padding(.leading, SiteRowLabel.textInset)
+            .padding(.bottom, NookDesign.Spacing.xs)
     }
 
     // MARK: - Footer
@@ -526,7 +544,7 @@ private struct SiteSettingRow<Trailing: View>: View {
         }
         .padding(.horizontal, NookDesign.Spacing.xs)
         .padding(.vertical, NookDesign.Spacing.xs)
-        .background(isHovering && action != nil ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovering && action != nil ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .onHoverTracking { isHovering = $0 }
         .onTapGesture { withAnimation(NookDesign.Motion.quick) { action?() } }
@@ -536,8 +554,68 @@ private struct SiteSettingRow<Trailing: View>: View {
     }
 }
 
-extension SiteSettingRow where Trailing == EmptyView {
-    init(icon: String, title: String, subtitle: String, isOn: Bool, action: @escaping () -> Void) {
-        self.init(icon: icon, title: title, subtitle: subtitle, isOn: isOn, action: action) { EmptyView() }
+/// A compact row's icon and name.
+private struct SiteRowLabel: View {
+    let icon: String
+    let title: String
+    var isNew = false
+
+    private static let iconSize: CGFloat = 16
+    /// Where the name starts, for a line under it.
+    static let textInset = NookDesign.Spacing.sm + iconSize + NookDesign.Spacing.md
+
+    var body: some View {
+        HStack(spacing: NookDesign.Spacing.md) {
+            NookSymbol(icon, size: Self.iconSize)
+                .foregroundStyle(.secondary)
+                .frame(width: Self.iconSize, height: Self.iconSize)
+                .accessibilityHidden(true)
+            HStack(spacing: NookDesign.Spacing.xs) {
+                Text(title)
+                    .font(NookDesign.Font.body)
+                    .lineLimit(1)
+                if isNew {
+                    Circle().fill(Color.green).frame(width: 6, height: 6).accessibilityLabel("New")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// The height and hover fill of a compact row; the whole of it answers the pointer.
+private struct SiteRowSurface: ViewModifier {
+    @State private var isHovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, NookDesign.Spacing.sm)
+            .frame(height: NookDesign.Size.row)
+            .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .onHoverTracking { isHovering = $0 }
+    }
+}
+
+/// One setting on one line, with a small switch. A click anywhere on the row flips it.
+private struct SiteToggleRow: View {
+    let icon: String
+    let title: String
+    let isOn: Bool
+    var isNew = false
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: NookDesign.Spacing.xs) {
+            SiteRowLabel(icon: icon, title: title, isNew: isNew)
+            // Its hidden label names it to VoiceOver.
+            Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(.green)
+                .labelsHidden()
+        }
+        .modifier(SiteRowSurface())
+        .onTapGesture(perform: action)
     }
 }

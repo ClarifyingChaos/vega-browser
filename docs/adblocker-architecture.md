@@ -32,11 +32,11 @@ Filter lists (bundled snapshots in Resources/, refreshed on each list's own inte
   └─ raw $removeparam lines → TrackingParamStripper
 ```
 
-**FilterListManager** downloads, caches and validates the lists. Defaults are always on and
-ship as snapshots in `Resources/` (EasyList, EasyPrivacy, Peter Lowe's, the uBlock filters,
-unbreak, badware, privacy and quick-fixes lists, URLhaus, AdGuard URL tracking, and the
+**FilterListManager** downloads, caches and validates the lists. Defaults are always on.
+Most ship as snapshots in `Resources/` (EasyList, EasyPrivacy, Peter Lowe's, the uBlock
+filters, unbreak, badware, privacy and quick-fixes lists, AdGuard URL tracking, and the
 bundle-only `nook-filters-default.txt`), so the first run is protected before any network
-request. Each list refreshes on its own `! Expires:` interval with a conditional GET.
+request. The Brave lists and the online URLhaus list start with the first download. Each list refreshes on its own `! Expires:` interval with a conditional GET.
 `scripts/refresh-filter-lists.sh` updates the bundled snapshots and runs in CI before each
 release build.
 
@@ -49,9 +49,9 @@ the old converter.
 synchronous `configuration(for:topUrl:)` lookup, because the main-frame config script has to
 be installed before the navigation commits; only `build(rules:)` runs off the actor. Plain
 cosmetic filters never reach it, since the converter turns those into `css-display-none`
-entries WebKit applies itself. Scriptlets are not executed (the engine is given no
-resources), and true procedural operators (`:has-text`, `:upward`, `:matches-css`) are
-skipped.
+entries WebKit applies itself. On macOS the engine is given uBlock Origin's scriptlets
+(`ScriptletResources`), and it returns procedural rules (`:has-text`, `:upward`,
+`:matches-css`) for the page's scripts to apply.
 
 **AdvancedRulesEngine** installs the scripts and answers lookups. `nook-cosmetic.js` runs at
 document start in all frames: in the main frame it reads `window.__nookCosmeticConfig`, set
@@ -112,9 +112,9 @@ behind the message handler instead of baking it into the script source.
 
 ## Known limits
 
-No `$redirect`, `$csp`, `$replace` or `$header`, since WebKit's rule lists cannot express
-them. No scriptlet execution. Procedural cosmetic operators are dropped. Nothing counts
-blocked requests any more.
+No `$csp`, `$replace` or `$header`, and `$redirect` only through the stub script, since
+WebKit's rule lists cannot express them. Rule lists see addresses, not DNS, so a disguised
+tracker is caught only when a list names it. Nothing counts blocked requests any more.
 
 ## Updating dependencies
 
@@ -125,3 +125,9 @@ blocked requests any more.
   `content-blocking` and `css-validation` features are both required: without the latter the
   crate's selector validator is a stub that never classifies procedural filters, so they
   arrive as raw text and inject invalid CSS.
+
+## Vega's own requests
+
+Requests the app makes to the web itself (icons, link previews, search suggestions,
+SponsorBlock, the password breach check, Web Store downloads) use `URLSession.cookieless`,
+never `URLSession.shared`, whose cookie jar clearing browsing data does not touch.

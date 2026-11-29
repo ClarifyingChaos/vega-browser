@@ -19,6 +19,8 @@ public struct DeviceState: Codable, Equatable, Sendable {
     /// Tabs Look It Up opened to act on, and tabs opened from those: the chat leaves anything
     /// that signs in, pays or confirms there to the person. Optional for older files.
     public var guarded: Set<UUID>?
+    /// Tabs marked Keep Awake: never unloaded or archived on their own. Optional for older files.
+    public var keepAwake: Set<UUID>?
 
     public init() {}
 
@@ -33,6 +35,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
         openPages = openPages.filter { tree.item($0.key) != nil && tree.scope(of: $0.key) == .synced }
         collapsedPinned = collapsedPinned?.filter { tree.space($0) != nil }
         lastActive = lastActive?.filter { tree.item($0.key) != nil }
+        keepAwake = keepAwake?.filter { tree.item($0) != nil }
         if let marked = guarded {
             // A closed tab's mark travels with its closed and archive entries (`ClosedEntry.guarded`).
             let kept = marked.filter { tree.item($0) != nil }

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import NookBlocker
 import NookSettings
 import Observation
 import SwiftUI
@@ -22,7 +23,7 @@ public class SearchManager {
     
     public init() {}
 
-    private let session = URLSession.shared
+    private let session = URLSession.cookieless
     private var searchTask: Task<Void, Never>?
     private var historyTask: Task<Void, Never>?
     private var autofillTask: Task<Void, Never>?

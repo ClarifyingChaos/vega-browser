@@ -35,7 +35,7 @@ struct SidebarHoverOverlayView: View {
                     .contentShape(Rectangle())
                     .onHoverTracking { isIn in
                         if isIn && !windowState.isSidebarVisible {
-                            withAnimation(NookDesign.Motion.quick) {
+                            withAnimation(NookDesign.Motion.floatIn) {
                                 hoverManager.isOverlayVisible = true
                             }
                         }
@@ -45,7 +45,7 @@ struct SidebarHoverOverlayView: View {
                 if hoverManager.isOverlayVisible {
                     SpacesSideBarView()
                         .spaceThemeAppearance(overlayTheme)
-                        .frame(width: windowState.sidebarWidth)
+                        .frame(width: windowState.shownSidebarWidth(nookSettings))
                         .environmentObject(browserManager)
                         .environment(windowState)
                         .environment(commandPalette)
@@ -56,6 +56,13 @@ struct SidebarHoverOverlayView: View {
                         // FORK: the floating sidebar sits over the page, so it is Liquid Glass tinted with
                         // the space's color (HIG, Sidebars), not an opaque card.
                         .nookGlassSurface(in: NookDesign.Radius.shape(cornerRadius), tint: overlayTint)
+                        // The system's buttons ride into the panel (WindowView); Vega's have to be part of it, or
+                        // the panel covers them.
+                        .windowButtons(nookSettings.windowButtonStyle, stacked: windowState.showsIconSidebar(nookSettings),
+                                       shown: nookSettings.sidebarPosition == .left
+                                           && (windowState.showsIconSidebar(nookSettings) || nookSettings.windowButtonStyle != .standard)
+                                           && windowState.window?.styleMask.contains(.fullScreen) != true)
+                        .nookElevation(.floating)
                         .alwaysArrowCursor()
                         .padding(nookSettings.sidebarPosition == .left ? .leading : .trailing, horizontalInset)
                         .padding(.vertical, verticalInset)

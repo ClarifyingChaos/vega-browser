@@ -582,6 +582,34 @@ const importing = load('chrome', 'extension', { empty: ['test.js', 'lib/blank fi
 importing.run(`importScripts('/test.js'); importScripts('test.js', './lib/blank%20file.js'); importScripts('/a.js', '/test.js', 'b.js');
   importScripts('https://cdn.test/test.js'); importScripts('/lib/test.js');`);
 assert.equal(importing.context.IMPORTED.join(), '/a.js+b.js,https://cdn.test/test.js,/lib/test.js');
+// A download link clicked by an extension's page becomes a download, under a name that stays inside Downloads.
+const linking = load('chrome', 'extension', { permissions: ['downloads', 'nativeMessaging'], ownsChannel: true, before: `
+  globalThis.HTMLAnchorElement = class {
+    constructor(href, download) { this.href = href; this.download = download; this.followed = 0; }
+    hasAttribute(n) { return n === 'download' && this.download !== undefined; }
+    getAttribute() { return this.download; }
+    click() { this.followed++; }
+  };` });
+linking.run(`const made = chrome.downloads; globalThis.asked = []; const real = made.download;
+  const link = (href, name) => { const a = new HTMLAnchorElement(href, name); a.click(); return a.followed; };
+  globalThis.followed = [link('https://site.test/a.png', 'a.png'), link('data:text/plain,a'), link('data:text/plain,a', '../x:y.txt')];`);
+await new Promise(done => setTimeout(done, 0));
+assert.equal(linking.run('followed.join()'), '1,1,0');
+assert.equal(linking.run(`nook.requests.filter(r => r.endsWith(' downloads.download')).length`), 1);
+
+// A web request carries the origin of the page that made it, which WebKit leaves out.
+const requests = load('chrome', 'extension', { before: `
+  const made = () => { const all = []; return { addListener: f => { all.push(f); }, removeListener: f => { all.splice(all.indexOf(f), 1); },
+                                                fire: d => all.forEach(f => f({ ...d })) }; };
+  chrome.webRequest = { onBeforeRequest: made(), onCompleted: made() };` });
+requests.run(`globalThis.seen = []; const hear = d => seen.push(d.url.split('/').pop() + ' ' + d.initiator);
+  chrome.webRequest.onBeforeRequest.addListener(hear, { urls: ['<all_urls>'] });
+  const send = (url, type, documentId) => chrome.webRequest.onBeforeRequest.fire({ url, type, documentId });
+  send('https://a.test/page', 'main_frame', 'one'); send('https://cdn.test/img', 'image', 'one');
+  send('https://b.test/frame', 'main_frame', 'two'); send('https://cdn.test/own', 'image', 'two');
+  send('https://cdn.test/unknown', 'image', 'three'); chrome.webRequest.onBeforeRequest.removeListener(hear); send('https://cdn.test/gone', 'image', 'one');`);
+assert.equal(requests.run('seen.join()'), 'page undefined,img https://a.test,frame undefined,own https://b.test,unknown undefined');
+
 // With nothing listed, importScripts is WebKit's own.
 const importingAll = load('chrome', 'extension', { before: `globalThis.native = () => {}; globalThis.importScripts = native;` });
 assert.equal(importingAll.run('importScripts === native'), true);

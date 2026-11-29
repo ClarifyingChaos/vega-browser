@@ -28,7 +28,7 @@ enum ExtensionCompatPatcher {
     static let channelPermission = "nativeMessaging"
     /// Permissions whose APIs `ExtensionCompatBridge` answers natively. A package that declares
     /// one gets the channel; a package that declares none is left without it.
-    static let bridgedPermissions: Set<String> = ["offscreen", "webNavigation", "idle", "notifications", "management", "identity", "sidePanel"]
+    static let bridgedPermissions: Set<String> = ["offscreen", "webNavigation", "idle", "notifications", "management", "identity", "sidePanel", "downloads"]
     static let pageTag = "<script src=\"/\(shimFile)\"></script>"
     private static let maxPageBytes = 4 << 20
 
@@ -36,6 +36,7 @@ enum ExtensionCompatPatcher {
     /// returns true when `manifest` changed. Safe to repeat: it runs at install and at every launch.
     @discardableResult
     static func patch(manifest: inout [String: Any], packageAt root: URL, shim: String, identity: Identity) -> Bool {
+        var changed = removeLegacy(&manifest, packageAt: root)
         // The package is walked once: the shim file is written last and marks it done.
         var empty = emptyScripts(packageAt: root)
         if !FileManager.default.fileExists(atPath: root.appendingPathComponent(shimFile).path) {
@@ -44,7 +45,7 @@ enum ExtensionCompatPatcher {
             patchPages(in: root, named: namedPages(manifest))
             empty = findEmptyScripts(in: root)
         }
-        var changed = patchBackground(&manifest, root: root)
+        if patchBackground(&manifest, root: root) { changed = true }
         if patchContentScripts(&manifest) { changed = true }
         var ownsChannel = addedPermissions(packageAt: root).contains(channelPermission)
         if patchChannel(&manifest) {
@@ -94,6 +95,92 @@ enum ExtensionCompatPatcher {
     static func isBitwarden(manifest: [String: Any], extensionId: String, knownIDs: Set<String>) -> Bool {
         knownIDs.contains(extensionId)
             || [manifest["name"], manifest["short_name"]].contains { ($0 as? String)?.contains("Bitwarden") == true }
+    }
+
+    // MARK: - The renamed build
+
+    /// Vega 1.8.8 wrote its files under these names. Later builds wrapped that wrapper again, so two shims ran and
+    /// recursed until the stack overflowed; where the old wrapper already wrapped this one, the two import each other.
+    private static let legacyShim = "vega_compat.js"
+    private static let legacyWorker = "vega_compat_worker.js"
+    private static let legacyState = "vega_compat.json"
+    private static let legacyTag = "<script src=\"/vega_compat.js\"></script>"
+
+    /// True when the background worker's wrappers only lead back to each other: the extension's own worker name is
+    /// gone, and only installing the package again brings it back.
+    static func workerIsLost(manifest: [String: Any], packageAt root: URL) -> Bool {
+        guard let worker = (manifest["background"] as? [String: Any])?["service_worker"] as? String else { return false }
+        return wrappedWorker(packagePath(worker), in: root) == nil
+    }
+
+    /// The extension's own worker behind any wrappers at `path`, or nil when they form a loop or lead nowhere.
+    private static func wrappedWorker(_ path: String, in root: URL) -> String? {
+        var path = path
+        var seen: Set<String> = []
+        while [workerFile, legacyWorker].contains((path as NSString).lastPathComponent) {
+            guard seen.insert(path).inserted, let url = location(of: path, in: root),
+                  let source = try? String(contentsOf: url, encoding: .utf8),
+                  // The worker is the import written relative to the wrapper; the shim's starts at the package root.
+                  let line = source.split(separator: "\n").last(where: { $0.contains("\"./") }),
+                  let open = line.firstIndex(of: "\""), let close = line.lastIndex(of: "\""), open < close,
+                  let name = try? JSONDecoder().decode(String.self, from: Data(line[open...close].utf8))
+            else { return nil }
+            let directory = (path as NSString).deletingLastPathComponent
+            path = directory.isEmpty ? packagePath(name) : directory + "/" + packagePath(name)
+        }
+        return path
+    }
+
+    /// Takes the renamed build's files and manifest entries out. Returns true when `manifest` changed.
+    private static func removeLegacy(_ manifest: inout [String: Any], packageAt root: URL) -> Bool {
+        guard let shimURL = location(of: legacyShim, in: root), FileManager.default.fileExists(atPath: shimURL.path) else { return false }
+        var changed = false
+        if var background = manifest["background"] as? [String: Any] {
+            if let worker = (background["service_worker"] as? String).map(packagePath), let own = wrappedWorker(worker, in: root) {
+                let directory = (own as NSString).deletingLastPathComponent
+                // The manifest names the extension's own worker again, and `patchBackground` wraps it once.
+                if own != worker { background["service_worker"] = own; changed = true }
+                if let old = location(of: directory.isEmpty ? legacyWorker : directory + "/" + legacyWorker, in: root) {
+                    try? FileManager.default.removeItem(at: old)
+                }
+            }
+            if let scripts = background["scripts"] as? [String], scripts.contains(where: { packagePath($0) == legacyShim }) {
+                background["scripts"] = scripts.filter { packagePath($0) != legacyShim }
+                changed = true
+            }
+            manifest["background"] = background
+        }
+        if let entries = manifest["content_scripts"] as? [[String: Any]] {
+            let cleaned: [[String: Any]] = entries.compactMap { entry in
+                guard let scripts = entry["js"] as? [String], scripts.contains(where: { packagePath($0).hasPrefix("vega_") }) else { return entry }
+                // An entry holding only the old build's scripts was its own bridge.
+                if scripts.allSatisfy({ packagePath($0).hasPrefix("vega_") }) { changed = true; return nil }
+                var entry = entry
+                entry["js"] = scripts.filter { packagePath($0) != legacyShim }
+                changed = true
+                return entry
+            }
+            manifest["content_scripts"] = cleaned
+        }
+        if let files = FileManager.default.enumerator(atPath: root.path) {
+            for case let path as String in files where ["html", "htm"].contains((path as NSString).pathExtension.lowercased()) {
+                guard files.fileAttributes?[.type] as? FileAttributeType == .typeRegular,
+                      let html = try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8), html.contains(legacyTag)
+                else { continue }
+                write(html.replacingOccurrences(of: legacyTag, with: ""), to: path, in: root)
+            }
+        }
+        // A permission the old build added stays marked as Vega's, so it is not shown as the extension asking for it.
+        if let state = location(of: legacyState, in: root), let data = try? Data(contentsOf: state),
+           let record = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           (record["addedPermissions"] as? [String])?.contains(channelPermission) == true,
+           addedPermissions(packageAt: root).isEmpty {
+            write(json(["addedPermissions": [channelPermission]]), to: stateFile, in: root)
+        }
+        for name in [legacyShim, legacyState] {
+            if let url = location(of: name, in: root) { try? FileManager.default.removeItem(at: url) }
+        }
+        return changed
     }
 
     // MARK: - Background

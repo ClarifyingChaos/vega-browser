@@ -98,4 +98,19 @@ struct ArchiveTests {
         #expect(TabStore(directory: dir).loadArchive().entries.isEmpty)
         #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("archive.json.bad").path))
     }
+
+    @Test func keepAwakeSurvivesSavingAndLeavesWithItsTab() throws {
+        var f = Fixture()
+        let tabs = Parent.tabs(spaceID: f.spaceA)
+        let kept = f.tab("kept", in: tabs)
+        var device = DeviceState()
+        device.keepAwake = [kept]
+        device = try JSONDecoder().decode(DeviceState.self, from: JSONEncoder().encode(device))
+        device.prune(against: f.tree)
+        #expect(device.keepAwake == [kept])
+
+        _ = try f.tree.close(kept, now: fixedNow)
+        device.prune(against: f.tree)
+        #expect(device.keepAwake == [])
+    }
 }

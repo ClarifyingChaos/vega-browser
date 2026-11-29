@@ -847,10 +847,11 @@ private struct SplitAddressSearchField: NSViewRepresentable {
 
 extension NSTextView {
     /// FORK: the address bar sits on translucent glass, where the system's selection colour is blended into the
-    /// material and selected text showed no highlight. A solid accent tint reads on every space colour.
+    /// material and selected text showed no highlight. The system's solid selection and its text colour read on
+    /// every space colour.
     func nookShowsSelection() {
-        let tint = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-        selectedTextAttributes = [.backgroundColor: tint.withAlphaComponent(0.35), .foregroundColor: NSColor.labelColor]
+        selectedTextAttributes = [.backgroundColor: NSColor.selectedContentBackgroundColor,
+                                  .foregroundColor: NSColor.alternateSelectedControlTextColor]
     }
 }
 

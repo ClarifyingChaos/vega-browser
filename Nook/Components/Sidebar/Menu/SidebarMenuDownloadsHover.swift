@@ -189,12 +189,14 @@ struct SidebarMenuHoverDownloadItem: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, NookDesign.Spacing.xs)
         .padding(.vertical, NookDesign.Spacing.xs)
-        .background(isHovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
         .onHoverTracking { state in
             isHovering = state
         }
+        // Double click first: a single click's preview would otherwise take the second one.
+        .onTapGesture(count: 2) { if let file { NSWorkspace.shared.open(file) } }
         // Opens in place, as Arc does, rather than in Finder.
         .onTapGesture {
             if download.completedFile != nil { DownloadManager.shared.previewing = download }

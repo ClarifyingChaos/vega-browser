@@ -13,8 +13,7 @@ let package = Package(
         .package(path: "../NookSettings"),
         .package(path: "../NookBlocker"),
         .package(path: "../NookTweaks"),
-        .package(url: "https://github.com/will-lumley/FaviconFinder.git", from: "5.1.5"),
-        // FaviconFinder's own HTML parser: Vega fetches the page itself (as Safari) and hands it the parsed page.
+        // Reads the icon links of a page Vega fetches itself.
         .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.3.7"),
     ],
     targets: [
@@ -28,7 +27,6 @@ let package = Package(
                 .product(name: "NookSettings", package: "NookSettings"),
                 .product(name: "NookBlocker", package: "NookBlocker"),
                 .product(name: "NookTweaks", package: "NookTweaks"),
-                .product(name: "FaviconFinder", package: "FaviconFinder"),
                 .product(name: "SwiftSoup", package: "SwiftSoup"),
             ],
             resources: [.copy("Resources")],

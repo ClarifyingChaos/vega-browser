@@ -14,9 +14,12 @@ struct StageFooter: View {
     var totalStages: Int = 3
     var isLoading: Bool = false
     var canGoBack = true
+    var lastTitle = "Start browsing"
     var onContinue: () -> Void
     var onBack: () -> Void
     var onSkip: (() -> Void)? = nil
+    /// A step that can be passed over without applying it, beside Back.
+    var onSkipStep: (() -> Void)? = nil
 
     var secondaryText: String {
         switch currentStage {
@@ -30,12 +33,13 @@ struct StageFooter: View {
         if isLoading {
             return "Importing data..."
         } else if currentStage == totalStages - 1 {
-            return "Start browsing"
+            return lastTitle
         } else {
             switch currentStage {
             case 0: return "Get Started"
             case 1: return "Continue"
             case 2: return "Move your data"
+            case totalStages - 2: return "Make Vega default"
             default: return "Continue"
             }
         }
@@ -80,6 +84,15 @@ struct StageFooter: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isLoading)
+            }
+            if let onSkipStep {
+                Button(action: onSkipStep) {
+                    Text("Skip")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .padding(12)
+                }
+                .buttonStyle(.plain)
             }
 
         }

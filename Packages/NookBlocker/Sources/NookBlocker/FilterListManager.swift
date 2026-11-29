@@ -59,7 +59,6 @@ public final class FilterListManager {
         FilterList(name: "Brave Unbreak", url: URL(string: "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-unbreak.txt")!, filename: "brave-unbreak.txt", knownSizeRange: 200...3_000_000, category: .ads, isTrusted: true),
         FilterList(name: "Brave Specific", url: URL(string: "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-specific.txt")!, filename: "brave-specific.txt", knownSizeRange: 200...3_000_000, category: .ads, isTrusted: true),
         FilterList(name: "Brave Social", url: URL(string: "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-social.txt")!, filename: "brave-social.txt", knownSizeRange: 50...3_000_000, category: .ads, isTrusted: true),
-        FilterList(name: "Brave Sugarcoat", url: URL(string: "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-sugarcoat.txt")!, filename: "brave-sugarcoat.txt", knownSizeRange: 20...3_000_000, category: .ads, isTrusted: true),
         FilterList(name: "Brave First Party", url: URL(string: "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-firstparty.txt")!, filename: "brave-firstparty.txt", knownSizeRange: 200...3_000_000, category: .ads, isTrusted: true),
         FilterList(name: "Brave Cookie Notices", url: URL(string: "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-cookie-specific.txt")!, filename: "brave-cookie-specific.txt", knownSizeRange: 200...3_000_000, category: .ads, isTrusted: true),
         FilterList(name: "URLhaus Online Malware", url: URL(string: "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt")!, filename: "urlhaus-agh-online.txt", knownSizeRange: 500...3_000_000, category: .malware, isTrusted: true),
@@ -126,6 +125,8 @@ public final class FilterListManager {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 120
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
         self.session = URLSession(configuration: config)
 
         // Ensure directories exist

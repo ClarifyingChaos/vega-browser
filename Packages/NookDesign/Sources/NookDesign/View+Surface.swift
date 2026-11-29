@@ -105,7 +105,7 @@ public extension View {
     func nookTabSurface(selected: Bool, hovered: Bool = false) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
         return clipShape(shape)
-            .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.fill : .clear))
+            .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.hover : .clear))
             .contentShape(shape)
     }
 }

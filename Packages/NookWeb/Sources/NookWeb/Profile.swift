@@ -209,6 +209,15 @@ extension Profile: WKHTTPCookieStoreObserver {
         }
     }
 
+    /// Writes the saved copy now, for a removal that must not wait: the app may be quitting.
+    func saveSessionCookiesNow() async {
+        guard !isEphemeral else { return }
+        sessionCookieSave?.cancel()
+        let cookies = await dataStore.httpCookieStore.allCookies()
+        writeSessionCookies(cookies.filter(\.isSessionOnly))
+        sessionCookiesChanging = false
+    }
+
     public func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
         // Set at once: a sign-out deletes its cookie and loads the next page well inside the second the save waits.
         sessionCookiesChanging = true

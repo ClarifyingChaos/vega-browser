@@ -7,7 +7,6 @@
 //
 
 import AppKit
-import FaviconFinder
 import SwiftUI
 import NookDesign
 import NookWeb
@@ -118,7 +117,7 @@ struct SidebarMenuHistoryTab: View {
                     .padding(.horizontal, NookDesign.Spacing.lg)
                     .frame(height: NookDesign.Size.chromeControl)
                     .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-                    .background(isShowingFilters || isFiltersHovered ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .background(isShowingFilters || isFiltersHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
                 }
                 .buttonStyle(.plain)
                 .animation(NookDesign.Motion.quick, value: isShowingFilters)
@@ -392,7 +391,7 @@ struct HistoryRowView: View {
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .padding(.vertical, NookDesign.Spacing.sm)
-        .background(isHovered ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .onHoverTracking { hovered in
             withAnimation(NookDesign.Motion.hover(hovered)) {
@@ -499,7 +498,7 @@ struct FiltersSelectButton: View {
                 .padding(.horizontal, NookDesign.Spacing.lg)
                 .frame(height: NookDesign.Size.iconButton)
                 .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-                .background(!isActive && isHovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                .background(!isActive && isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
                 .nookRowSelection(isActive)
         }
         .buttonStyle(.plain)

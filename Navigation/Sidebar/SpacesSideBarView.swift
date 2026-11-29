@@ -81,6 +81,9 @@ struct SpacesSideBarView: View {
                 SpaceCreationSidebar()
                     .padding(.top, nookSettings.sidebarPosition == .left ? NookDesign.Spacing.sidebarTop : NookDesign.Spacing.sidebarInset)
                     .transition(.opacity)
+            } else if nookSettings.sidebarIconsOnly {
+                IconSidebar(onNewSpace: showSpaceCreationDialog)
+                    .transition(.opacity)
             } else {
                 mainSidebarContent
                     .transition(.opacity)
@@ -485,6 +488,7 @@ struct SpacesSideBarView: View {
             }
             .accessibilityLabel("Toggle Sidebar")
             .nookSidebarIconButtons()
+            .sidebarViewMenu(nookSettings)
             Spacer(minLength: 0)
             if showsHistory, !nookSettings.topBarAddressView {
                 SidebarHistoryButtons()

@@ -54,4 +54,55 @@ assert.deepEqual(told, ["https://files.example.net/a?b=1"]);
 page("https://example.com/", null, told)("https://example.com/same");
 page("https://example.com/", null, told, false)("https://ads.example.net/");
 assert.equal(told.length, 1, "nothing else is reported");
+// A page's own blob (a generated invoice or preview) opens; another origin's does not.
+assert(page("https://shop.example.com/orders")("blob:https://shop.example.com/6f1c"), "own blob opens");
+assert(!page("https://shop.example.com/orders")("blob:https://ads.example.net/6f1c"), "another origin's blob does not");
+// A blank window opens here; the app judges where it goes.
+assert(page("https://shop.example.com/orders")("about:blank"), "blank opens");
+assert(!page("https://shop.example.com/orders")("about:srcdoc"), "only about:blank");
 console.log("popup guard: all checks passed");
+
+// A mail app: the click is in the message frame, the app's own frame opens the window. Frames of one site share
+// the click; a frame of another site (an ad) shares nothing.
+function site(...hrefs) {
+    const frames = hrefs.map((href) => {
+        const clicks = [], reports = [];
+        const window = { open: () => "opened", webkit: { messageHandlers: { vegaPopupPolicy: { postMessage: (body) => { if (body) reports.push(body.blocked); return Promise.resolve(false); } } } } };
+        window.length = 0;
+        const context = {
+            window, location: new URL(href), URL, Date, innerWidth: 1000, innerHeight: 800,
+            addEventListener: (_, listener) => clicks.push(listener), document: { addEventListener() {} },
+            HTMLAnchorElement: Object.assign(function () {}, { prototype: { click() {}, dispatchEvent() {} } }),
+        };
+        return { window, context, reports,
+            click: (link) => clicks[0]({ isTrusted: true, target: { closest: () => link ? { href: link, getBoundingClientRect: () => ({ width: 1, height: 1 }) } : null } }),
+            open: (url) => window.open(url) === "opened" };
+    });
+    const top = frames[0].window;
+    frames.forEach((frame, index) => {
+        frame.window.top = top;
+        if (index) { top[top.length] = frame.window; top.length += 1; }
+        // Another site's window cannot be read from here.
+        if (new URL(hrefs[index]).host !== new URL(hrefs[0]).host) {
+            Object.defineProperty(top, String(index - 1), { get: () => { throw new Error("cross-origin"); }, configurable: true });
+        }
+        vm.runInNewContext(source, frame.context);
+    });
+    return frames;
+}
+const order = "https://shop.other.test/order";
+let [app, message] = site("https://mail.example.com/app", "https://mail.example.com/message");
+message.click(order);
+assert(app.open(order), "the app's frame may open the link clicked in its message frame");
+assert(!app.open("https://ads.example.net/"), "only that link");
+[app, message] = site("https://mail.example.com/app", "https://mail.example.com/message");
+app.click(order);
+assert(message.open(order), "and the other way round");
+let [page_, advert] = site("https://news.example.com/", "https://ads.example.net/frame");
+advert.click("https://ads.example.net/landing");
+assert(!page_.open("https://ads.example.net/landing"), "a click in another site's frame lends nothing");
+[app, message] = site("https://mail.example.com/app", "https://mail.example.com/message");
+message.click(null);
+assert(!app.open(order), "a plain click in a frame still opens no other site");
+assert.equal(app.reports.length, 1, "and it is reported, though the click was in another frame");
+console.log("popup guard: frames passed");

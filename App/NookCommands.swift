@@ -195,6 +195,9 @@ struct NookCommands: Commands {
                 .disabled(browserManager.tabs.activeWindowSession == nil)
 
                 Divider()
+                Button("Capture…") { browserManager.startCapture() }
+                    .keyboardShortcut("2", modifiers: [.command, .shift])
+                    .disabled(browserManager.tabs.activeWindowSession == nil)
                 Button("Capture Visible Area…") { browserManager.capturePage(fullPage: false) }
                     .keyboardShortcut("4", modifiers: [.command, .shift, .option])
                     .disabled(browserManager.tabs.activeWindowSession == nil)

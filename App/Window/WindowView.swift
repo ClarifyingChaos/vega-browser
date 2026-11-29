@@ -133,11 +133,11 @@ struct WindowView: View {
                 if let capture = CaptureLibrary.shared.latest, windowRegistry.activeWindowId == windowState.id {
                     CaptureToast(
                         capture: capture,
-                        onViewInLibrary: {
+                        accent: browserManager.accentColor,
+                        onOpen: {
                             CaptureLibrary.shared.dismissLatest()
                             browserManager.openLibrary(.media)
-                        },
-                        onSaveAs: { browserManager.saveCaptureAs(capture) }
+                        }
                     )
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
                 }
@@ -266,6 +266,14 @@ struct WindowView: View {
         return tabs.space(spaceID)?.theme
     }
 
+    /// While a swipe runs, the space it brings in and how far in it is, 0 to 1.
+    private var swipedSpace: (id: UUID, share: Double)? {
+        guard !windowState.isIncognito, let swipe = windowState.spaceSwipe, swipe.from != swipe.to else { return nil }
+        if swipe.from == windowState.spaceID { return (swipe.to, swipe.progress) }
+        if swipe.to == windowState.spaceID { return (swipe.from, 1 - swipe.progress) }
+        return nil
+    }
+
     private func applyAccent(_ hex: String?) {
         guard let hex, windowRegistry.activeWindowId == windowState.id else { return }
         browserManager.gradientColorManager.setImmediate(SpaceGradient.accent(hex: hex))
@@ -293,9 +301,23 @@ struct WindowView: View {
             : spaceAccentHex.map { SpaceGradient.accent(hex: $0).primaryColor } ?? SpaceGradient.default.primaryColor
         let isActive = windowRegistry.activeWindowId == windowState.id
 
-        SpaceChromeBackground(theme: spaceTheme, accent: accent, isActive: isActive)
-            .spaceThemeAppearance(spaceTheme)
-            .animation(NookDesign.Motion.standard, value: windowState.spaceID)
+        // One space's colour fades in over the last one's, and during a swipe the next one's follows the fingers.
+        ZStack {
+            SpaceChromeBackground(theme: spaceTheme, accent: accent, isActive: isActive)
+                .spaceThemeAppearance(spaceTheme)
+                .id(windowState.spaceID)
+                // The old colour stays whole underneath until the new one covers it, so nothing shows through.
+                .transition(.asymmetric(
+                    insertion: .opacity,
+                    removal: .opacity.animation(.linear(duration: 0.01).delay(NookDesign.Motion.spaceBlendDuration))))
+            if let swiped = swipedSpace, let space = tabs.space(swiped.id) {
+                SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: isActive)
+                    .spaceThemeAppearance(space.theme)
+                    .opacity(swiped.share)
+                    .transition(.opacity)
+            }
+        }
+            .animation(NookDesign.Motion.spaceBlend, value: windowState.spaceID)
             .animation(NookDesign.Motion.standard, value: windowState.spaceDraftTheme == nil)
             // Private windows tint all chrome so they are never mistaken for a regular window.
             .overlay(windowState.isIncognito ? NookDesign.Surface.privateTint : Color.clear)
@@ -395,7 +417,7 @@ struct WindowView: View {
                 // Becomes its column in the library as the library comes out, as in Arc.
                 .modifier(LibraryFade())
                 .scrollIndicators(windowState.isSidebarResizeHovered ? .hidden : .automatic)
-                .frame(width: windowState.sidebarWidth)
+                .frame(width: windowState.shownSidebarWidth(nookSettings))
                 .overlay(alignment: nookSettings.sidebarPosition == .left ? .trailing : .leading) {
                     // The expanded address panel extends across this edge. Suspend the
                     // native resize target so it cannot paint or steal clicks over the panel.
@@ -583,6 +605,16 @@ final class TrafficLightsView: NSView {
                 MainActor.assumeIsolated { self?.setExiting(false) }
             },
         ]
+        // AppKit puts the buttons back where it wants them on its own title bar layouts (a new window title, among
+        // others), with none of the notices above. So each one reports when it moves; `place` leaves it alone once it
+        // is where it belongs, which ends the round.
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = window.standardWindowButton(type) else { continue }
+            button.postsFrameChangedNotifications = true
+            observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: button, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.place() }
+            })
+        }
         apply()
     }
 
@@ -603,15 +635,18 @@ final class TrafficLightsView: NSView {
         place()
     }
 
-    /// FORK: Arc's window button position, 12 pt from the left and 16 pt from the top (13 and 17 in this view's coordinates, which read back as x=12, y=16) with 23 pt
-    /// between them (the system puts them at 18 and 18). Absolute targets, so a layout pass that
-    /// moves them back is simply corrected again and there is no loop.
+    /// FORK: Arc's window button position, 12 pt from the left with 23 pt between them (13 here reads back as x=12;
+    /// the system puts them at 18 and 18), centred on the same line as the title row's buttons. Absolute targets, so
+    /// a layout pass that moves them back is simply corrected again and there is no loop.
     private func place() {
         guard let window, !window.styleMask.contains(.fullScreen) else { return }
         let columns: [(NSWindow.ButtonType, CGFloat)] = [(.closeButton, 13), (.miniaturizeButton, 36), (.zoomButton, 59)]
+        // The title row's centre line, measured from the window's top: the buttons' parent does not start exactly there.
+        let line = window.frame.height - NookDesign.Spacing.sidebarTop / 2 - shift.height
         for (type, x) in columns {
             guard let button = window.standardWindowButton(type), let parent = button.superview else { continue }
-            let target = NSPoint(x: x + shift.width, y: parent.bounds.height - 17 - shift.height - button.frame.height)
+            let centre = parent.convert(NSPoint(x: 0, y: line), from: nil).y
+            let target = NSPoint(x: x + shift.width, y: centre - button.frame.height / 2)
             if button.frame.origin != target { button.setFrameOrigin(target) }
         }
     }

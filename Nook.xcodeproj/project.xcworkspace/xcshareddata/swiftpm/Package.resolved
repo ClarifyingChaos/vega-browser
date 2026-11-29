@@ -1,5 +1,5 @@
 {
-  "originHash" : "3c8965a7ee64f5b0f3256eee17774b6fda0cccfee832d9061e3c4801cf21831e",
+  "originHash" : "99cbacf46246c55b6c724401c9840701d4aa023f1ba492492114d5947831f7d3",
   "pins" : [
     {
       "identity" : "chronicle",
@@ -8,15 +8,6 @@
       "state" : {
         "revision" : "78f4d0d634c4834f13f7ab1bcca79c150c4c172a",
         "version" : "3.0.2"
-      }
-    },
-    {
-      "identity" : "faviconfinder",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/will-lumley/FaviconFinder",
-      "state" : {
-        "revision" : "11c2b27fbdc5fdfe0bf3addac01d27c40299a819",
-        "version" : "5.1.5"
       }
     },
     {

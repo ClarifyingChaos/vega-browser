@@ -9,7 +9,6 @@
 //
 
 import Combine
-import FaviconFinder
 import NookBlocker
 import NookTabsCore
 import NookSettings
@@ -199,6 +198,9 @@ public final class PageSession: NSObject, Identifiable {
     public var hasPiPActive: Bool = false
     public var hasPlayingAudio: Bool = false
     public var isAudioMuted: Bool = false
+    /// A file was chosen or dropped into this page, which may still be sending it. Until the page is left,
+    /// it is not unloaded or archived on its own.
+    public var holdsChosenFiles = false
     public var hasAudioContent: Bool = false {
         didSet {
             if oldValue != hasAudioContent {
@@ -246,6 +248,9 @@ public final class PageSession: NSObject, Identifiable {
     /// A tab a page opened as a new window. Unlike `isPopupHost` this lasts: it says the tab is the page's, not one
     /// the person made, so it may close when all it held was a download.
     @ObservationIgnored var openedByPage = false
+    /// Set while this tab is a window a page opened blank, and names that page: where it goes is judged
+    /// (see `BlankPopupRule`) until it reaches a sign-in or payment page, or you click or send a form in it.
+    @ObservationIgnored var blankPopupOpener: PageSession.ID?
     /// The extension whose pages this view was built to show (`scheme://host`), nil for a web view.
     @ObservationIgnored public internal(set) var viewExtensionOrigin: String?
     @ObservationIgnored private var isReplacingView = false
@@ -576,6 +581,7 @@ public final class PageSession: NSObject, Identifiable {
         hasPlayingAudio = false
         hasAudioContent = false
         hasVideoContent = false
+        holdsChosenFiles = false
         // Also covers `tearDown`, which unloads first.
         switcherSnapshot = nil
     }
@@ -641,6 +647,8 @@ public final class PageSession: NSObject, Identifiable {
         } else {
             var request = URLRequest(url: url)
             request.timeoutInterval = 30.0
+            // Global Privacy Control. WebKit lets an app set headers only on the loads it starts itself.
+            request.setValue("1", forHTTPHeaderField: "Sec-GPC")
             webView.load(request)
         }
     }
@@ -933,10 +941,8 @@ public final class PageSession: NSObject, Identifiable {
         // The loaded page's own icon links.
         if let webView = primaryWebView, webView.url.map(stillShows) == true, await fetchFaviconFromDOM(for: url) { return }
 
-        // FaviconFinder parses HTML <link> tags, then falls back to /favicon.ico. It only
-        // fetches through URLSession.shared (shared cookies, disk URLCache), so a private
-        // page skips it and takes the root icon below.
-        if !isPrivate, let nsImage = await Self.fetchFaviconImage(for: url) {
+        // A private page asks for no page of its own, only the root icon below.
+        if !isPrivate, let nsImage = await FaviconCache.bestIcon(for: url) {
             let key = FaviconCache.shared.store(nsImage, forPage: url)
             show(key.flatMap { FaviconCache.shared.image(for: $0) } ?? nsImage, for: url)
             return
@@ -944,7 +950,7 @@ public final class PageSession: NSObject, Identifiable {
 
         // Last resort: the root /favicon.ico (for sites whose <link> targets return 403).
         if let rootFaviconURL = URL(string: "/favicon.ico", relativeTo: url)?.absoluteURL,
-           let nsImage = await Self.downloadImage(from: rootFaviconURL, isPrivate: isPrivate) {
+           let nsImage = await Self.downloadImage(from: rootFaviconURL) {
             // A private page's host must not reach the favicon folder.
             let key = FaviconCache.shared.store(nsImage, forPage: url, toDisk: !isPrivate)
             show(key.flatMap { FaviconCache.shared.image(for: $0) } ?? nsImage, for: url)
@@ -956,44 +962,12 @@ public final class PageSession: NSObject, Identifiable {
         if cached == nil, stillShows(url) { favicon = defaultFavicon; liveFaviconImage = nil }
     }
 
-    private static func fetchFaviconImage(for url: URL) async -> PlatformImage? {
-        // FORK: prefer the sharpest icon the site offers (see FaviconCache+Fetch.swift).
-        if let best = await FaviconCache.bestIcon(for: url) { return best }
-        // FaviconFinder follows a redirect to another site and would hand back that site's icon.
-        if await FaviconCache.pageDocument(url).leftSite { return nil }
+    static func downloadImage(from url: URL) async -> PlatformImage? {
         do {
-            let favicon = try await FaviconFinder(url: url)
-                .fetchFaviconURLs()
-                .download()
-                .largest()
-            return favicon.image?.image
-        } catch {
-            return nil
-        }
-    }
-
-    /// What private pages fetch their favicon with. An ephemeral config still holds cookies in
-    /// memory for the life of the process, so a favicon endpoint could hand back an identifier
-    /// that links one private window to the next. Turn cookies, credentials and caching off.
-    private static let privateFaviconSession: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.httpShouldSetCookies = false
-        config.httpCookieAcceptPolicy = .never
-        config.httpCookieStorage = nil
-        config.urlCredentialStorage = nil
-        config.urlCache = nil
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        return URLSession(configuration: config)
-    }()
-
-    static func downloadImage(from url: URL, isPrivate: Bool) async -> PlatformImage? {
-        do {
-            let session = isPrivate ? privateFaviconSession : URLSession.shared
             // Safari's user agent, as the page itself: sites like Cosmos refuse the app's own name with 403.
             var request = URLRequest(url: url)
-            request.httpShouldHandleCookies = false
             if let agent = PlatformUserAgent.custom { request.setValue(agent, forHTTPHeaderField: "User-Agent") }
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await URLSession.cookieless.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else { return nil }
             return PlatformImage(data: data)
         } catch {

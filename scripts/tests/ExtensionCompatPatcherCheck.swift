@@ -117,6 +117,38 @@ struct ExtensionCompatPatcherCheck {
         precondition(!patch(&missing, missingRoot))
         precondition((missing["background"] as? [String: Any])?["service_worker"] as? String == "gone/sw.js")
 
+        // The renamed 1.8.8 build's files. A package it installed: its wrapper is wrapped again by ours.
+        var renamed: [String: Any] = ["background": ["service_worker": "bg/nook_compat_worker.js"],
+                                      "content_scripts": [["js": ["nook_compat.js", "vega_compat.js", "c.js"]], ["js": ["vega_bridge.js"]]]]
+        let renamedRoot = try package("renamed", [
+            "bg/sw.js": "self.original = 1;", "c.js": "", "vega_compat.js": "old", "vega_compat.json": "{\"addedPermissions\":[\"nativeMessaging\"]}",
+            "bg/vega_compat_worker.js": "try { importScripts(\"/vega_compat.js\"); } catch (e) {}\nimportScripts(\"./sw.js\");\n",
+            "bg/nook_compat_worker.js": "try { importScripts(\"/nook_compat.js\"); } catch (e) {}\nimportScripts(\"./vega_compat_worker.js\");\n",
+            "popup.html": "<html><head>\(tag)<script src=\"/vega_compat.js\"></script></head></html>", "nook_compat.js": "shim",
+        ])
+        precondition(!ExtensionCompatPatcher.workerIsLost(manifest: renamed, packageAt: renamedRoot))
+        precondition(patch(&renamed, renamedRoot))
+        precondition(read(renamedRoot, "bg/nook_compat_worker.js")
+            == "try { importScripts(\"/nook_compat.js\"); } catch (e) {}\nimportScripts(\"./sw.js\");\n")
+        precondition(read(renamedRoot, "vega_compat.js") == nil && read(renamedRoot, "bg/vega_compat_worker.js") == nil)
+        precondition(read(renamedRoot, "popup.html") == "<html><head>\(tag)</head></html>")
+        precondition((renamed["content_scripts"] as? [[String: Any]])?.map { $0["js"] as? [String] ?? [] } == [["nook_compat.js", "c.js"]])
+        precondition(ExtensionCompatPatcher.addedPermissions(packageAt: renamedRoot) == ["nativeMessaging"])
+        precondition(!patch(&renamed, renamedRoot))
+
+        // A package from before it: the two wrappers import each other and the worker's name is gone.
+        var looped: [String: Any] = ["background": ["service_worker": "nook_compat_worker.js"]]
+        let loopedRoot = try package("looped", [
+            "sw.js": "", "vega_compat.js": "old", "nook_compat.js": "shim",
+            "nook_compat_worker.js": "try { importScripts(\"/nook_compat.js\"); } catch (e) {}\nimportScripts(\"./vega_compat_worker.js\");\n",
+            "vega_compat_worker.js": "try { importScripts(\"/vega_compat.js\"); } catch (e) {}\nimportScripts(\"./nook_compat_worker.js\");\n",
+        ])
+        precondition(ExtensionCompatPatcher.workerIsLost(manifest: looped, packageAt: loopedRoot))
+        _ = patch(&looped, loopedRoot)
+        // Still lost after patching, so the next launch asks again until the package is installed afresh.
+        precondition(ExtensionCompatPatcher.workerIsLost(manifest: looped, packageAt: loopedRoot))
+        precondition(!ExtensionCompatPatcher.workerIsLost(manifest: renamed, packageAt: renamedRoot))
+
         // MV2 background scripts: the shim is the first entry, once.
         var scripts: [String: Any] = ["background": ["scripts": ["a.js", "b.js"]]]
         let scriptsRoot = try package("scripts", ["a.js": "", "b.js": ""])

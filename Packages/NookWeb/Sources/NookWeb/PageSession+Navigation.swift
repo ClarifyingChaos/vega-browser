@@ -75,6 +75,7 @@ extension PageSession: WKNavigationDelegate {
         blockedPopup = nil
         resetTranslation()
         isReaderActive = false
+        holdsChosenFiles = false
 
         if let newURL = webView.url {
             self.url = newURL
@@ -317,7 +318,7 @@ extension PageSession: WKNavigationDelegate {
     /// A rewrite stands in for the navigation it cancelled, so it begins from the same side.
     private func loadRewrite(_ url: URL, in webView: WKWebView) {
         let nookBegan = nookBeganNavigation
-        webView.load(URLRequest(url: url))
+        Self.loadPage(url, in: webView)
         nookBeganNavigation = nookBegan
     }
 
@@ -441,6 +442,8 @@ extension PageSession: WKNavigationDelegate {
             DispatchQueue.main.async { [weak self] in self?.load(url) }
             return
         }
+
+        noteBlankPopupAction(navigationAction, in: webView)
 
         if let url = navigationAction.request.url,
             navigationAction.targetFrame?.isMainFrame == true
@@ -597,6 +600,11 @@ extension PageSession: WKNavigationDelegate {
             return
         }
 
+        if navigationResponse.isForMainFrame, !blankPopupMayShow(navigationResponse.response) {
+            decisionHandler(.cancel)
+            return
+        }
+
         if navigationResponse.isForMainFrame {
             pageAskedNotToStore = http?.value(forHTTPHeaderField: "Cache-Control")?.lowercased().contains("no-store") == true
         }
@@ -648,8 +656,16 @@ extension PageSession: WKNavigationDelegate {
         guard openedByPage else { return }
         // After WebKit's own callback returns, and only if nothing was ever shown.
         DispatchQueue.main.async { [weak self] in
-            guard let self, !self.hasCommittedPage else { return }
-            self.closeUncommittedPage()
+            guard let self else { return }
+            if !self.hasCommittedPage { return self.closeUncommittedPage() }
+            // A window opened blank has "committed" its empty page. Close it only while it is still empty.
+            // Asked of the document: the view's own address may still name the file for a moment.
+            guard self.blankPopupOpener != nil, let view = self.primaryWebView else { return }
+            view.evaluateJavaScript("location.href === 'about:blank' && (!document.body || (!document.body.childElementCount && !document.body.textContent.trim()))",
+                                    in: nil, in: .defaultClient) { [weak self] result in
+                guard case .success(let value) = result, value as? Bool == true, let self else { return }
+                if self.isDetached { self.onClose?() } else { self.controller?.close(self.itemID, archive: false) }
+            }
         }
     }
 

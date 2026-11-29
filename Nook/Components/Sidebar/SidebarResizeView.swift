@@ -35,7 +35,7 @@ struct SidebarResizeView: View {
             onStart: {
                 guard windowState.isSidebarVisible,
                       DragLockManager.shared.startDrag(ownerID: sessionID) else { return false }
-                startingWidth = windowState.sidebarWidth
+                startingWidth = windowState.shownSidebarWidth(settings)
                 drag = SidebarDrag(startingWidth: startingWidth)
                 didHide = false
                 return true
@@ -43,8 +43,17 @@ struct SidebarResizeView: View {
             onDrag: { delta, velocity in
                 guard !didHide else { return }
                 let direction: CGFloat = settings.sidebarPosition == .right ? -1 : 1
+                let raw = startingWidth + delta * direction
+                // Dragged narrow, the sidebar becomes the icon sidebar; dragged wide again, the full one.
+                if raw >= SidebarWidth.hideRail, raw < SidebarWidth.toRail {
+                    if !settings.sidebarIconsOnly { withAnimation(NookDesign.Motion.standard) { settings.sidebarIconsOnly = true } }
+                    return
+                }
+                if raw >= SidebarWidth.toRail, settings.sidebarIconsOnly {
+                    withAnimation(NookDesign.Motion.standard) { settings.sidebarIconsOnly = false }
+                }
                 let step = drag.update(
-                    raw: startingWidth + delta * direction,
+                    raw: raw,
                     velocity: velocity * direction,
                     now: ProcessInfo.processInfo.systemUptime
                 )

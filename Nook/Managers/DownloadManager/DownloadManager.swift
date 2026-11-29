@@ -58,6 +58,8 @@ public class Download: Identifiable {
     /// Save Image and the media download button: the page chose the URL, so only an image or video is kept.
     let mediaOnly: Bool
     var destinationURL: URL?
+    /// A path inside the Downloads folder an extension asked for, as its parts. It replaces the server's name.
+    var requestedPath: [String] = []
     /// The name Tidy Downloads replaced, while it can still be undone.
     var renamedFrom: String?
     /// Which page started it: private or not, which profile, and the title Tidy Downloads names it by.
@@ -543,10 +545,11 @@ public class DownloadManager: NSObject {
         originalURL: URL,
         from window: NSWindow?,
         origin: DownloadOrigin,
-        to chosen: URL? = nil
+        to chosen: URL? = nil,
+        under path: [String] = []
     ) -> Download? {
-        let name = Self.sanitizedFilename(suggestedFilename)
-        let destination = chosen ?? Self.uniqueDestination(for: name, in: DownloadLocation.folder)
+        let name = Self.sanitizedFilename(path.last ?? suggestedFilename)
+        let destination = chosen ?? Self.uniqueDestination(for: name, in: ExtensionCompatDownloads.folder(for: path, in: DownloadLocation.folder))
         // A place picked in the Save panel may hold a file the person agreed to replace.
         if let chosen { try? FileManager.default.trashItem(at: chosen, resultingItemURL: nil) }
         do {
@@ -717,7 +720,7 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
     }
 
     private func decideDestination(response: URLResponse, suggestedFilename: String, completion: @escaping (DestinationDecision) -> Void) {
-        var cleanName = DownloadManager.sanitizedFilename(suggestedFilename)
+        var cleanName = DownloadManager.sanitizedFilename(download.requestedPath.last ?? suggestedFilename)
         // A page picked this URL for a one-click save; anything but an image or video is dropped.
         if download.mediaOnly {
             let mimeType = response.mimeType?.lowercased() ?? ""
@@ -747,13 +750,14 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
     }
 
     private func resolveAutomaticDestination(response: URLResponse, cleanName: String, completion: @escaping (DestinationDecision) -> Void) {
-        let downloadsDirectory = DownloadLocation.folder
+        let downloadsDirectory = ExtensionCompatDownloads.folder(for: download.requestedPath, in: DownloadLocation.folder)
 
         // Named before the first byte is written, so the file never exists under the old name.
         // Holds self: WebKit's completion must be called even if the row is removed meanwhile.
         Task { @MainActor in
             var name = cleanName
-            if DownloadTidier.shouldTidy(isAutomaticFolder: true, isPrivate: self.download.origin.isPrivate, origin: .network),
+            if self.download.requestedPath.isEmpty,
+               DownloadTidier.shouldTidy(isAutomaticFolder: true, isPrivate: self.download.origin.isPrivate, origin: .network),
                DownloadTidier.isMessy(cleanName),
                self.downloadManager?.tidyDownloadsEnabled() == true,
                let proposed = await DownloadTidier.proposedName(

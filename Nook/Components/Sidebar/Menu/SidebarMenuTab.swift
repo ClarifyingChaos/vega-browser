@@ -59,7 +59,7 @@ struct SidebarMenuTab: View {
         .frame(height: height)
         .frame(maxWidth: .infinity)
         // The chosen tab takes the selected sidebar row's surface, so it takes no hover fill.
-        .background(!isActive && isHovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+        .background(!isActive && isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.xl))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.xl))
         .nookRowSelection(isActive, radius: NookDesign.Radius.xl)
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)

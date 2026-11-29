@@ -70,6 +70,6 @@ public struct SplitHalfLabel: View {
                 .environment(tabs)
                 .environment(\.tabActions, actions)
         }
-        .background(isHovering ? NookDesign.Surface.fill : Color.clear)
+        .background(isHovering ? NookDesign.Surface.hover : Color.clear)
     }
 }

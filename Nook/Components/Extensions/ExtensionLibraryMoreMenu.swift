@@ -76,14 +76,14 @@ struct MoreMenuView: View {
                     }
                 }
 
-                // Nook-wide, not per site: WebKit exposes no per-origin delegate for either on
+                // Vega-wide, not per site: WebKit exposes no per-origin delegate for either on
                 // macOS, so these open the System Settings pane that actually governs them
                 // rather than implying this site can be changed here.
                 MoreMenuItem(
                     icon: "bell.fill",
                     iconColor: .red,
                     label: "Notifications",
-                    detail: "Nook",
+                    detail: "Vega",
                     action: { openSystemSettings("Notifications") }
                 )
 
@@ -219,7 +219,7 @@ private struct MoreMenuItem<Trailing: View>: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(isHovering && action != nil ? NookDesign.Surface.fill : Color.clear)
+        .background(isHovering && action != nil ? NookDesign.Surface.hover : Color.clear)
         .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .onHoverTracking { isHovering = $0 }

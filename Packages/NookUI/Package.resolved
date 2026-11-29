@@ -1,13 +1,13 @@
 {
-  "originHash" : "fd0142e0ad185d2087d004d8443f2c6d4a584e03f9a6570cff005ac1dfacc2e7",
+  "originHash" : "3aca637f5c004cfe81e6903a7398be4617220431787c7128db2ecae3fc3ed564",
   "pins" : [
     {
-      "identity" : "faviconfinder",
+      "identity" : "lottie-ios",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/will-lumley/FaviconFinder.git",
+      "location" : "https://github.com/airbnb/lottie-ios",
       "state" : {
-        "revision" : "11c2b27fbdc5fdfe0bf3addac01d27c40299a819",
-        "version" : "5.1.5"
+        "revision" : "f4db77d7feacba0c2360b84a40c38a6ce8ff399d",
+        "version" : "4.6.1"
       }
     },
     {

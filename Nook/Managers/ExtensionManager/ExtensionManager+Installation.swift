@@ -341,7 +341,8 @@ extension ExtensionManager {
             ? installedExtensions.first { $0.name == name && $0.source.isSafari != source.isSafari }
             : nil
         if let existing {
-            guard existing.version != version else {
+            // A package that lost its worker is installed again at the same version (`repairLostExtensions`).
+            guard existing.version != version || Self.hasLostWorker(at: existing.packagePath) else {
                 throw ExtensionError.installationFailed("\(name) v\(version) is already installed")
             }
         } else if legacyCopy == nil, replaced == nil,
@@ -1305,6 +1306,7 @@ extension ExtensionManager {
 
             Self.logger.info("All extensions loaded — signaling ready")
             self.extensionsLoaded = true
+            self.repairLostExtensions()
             self.checkForExtensionUpdatesIfDue()
         }
     }

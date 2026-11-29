@@ -30,7 +30,7 @@ struct ExtensionLibraryOverlay: View {
     @State private var isShowingMoreMenu = false
     @State private var appeared = false
 
-    private let menuWidth: CGFloat = 232 // FORK: Arc's panel is about 232 pt wide (was 300)
+    private let menuWidth = ExtensionLibraryView.width
     private let gap: CGFloat = 10
     private let notchWidth: CGFloat = 24
     private let notchHeight: CGFloat = 8
@@ -95,6 +95,8 @@ struct ExtensionLibraryOverlay: View {
                 .onDisappear { HoverCover.set(false, in: windowState.window as? NSWindow) }
                 .onExitCommand { close() }
                 .onChange(of: windowState.selectedItemID) { _, _ in close() }
+                // The Library covers the button this hangs from.
+                .onChange(of: windowState.isSidebarMenuVisible) { _, open in if open { close() } }
             }
         }
         .ignoresSafeArea()

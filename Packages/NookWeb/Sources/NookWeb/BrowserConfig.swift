@@ -33,6 +33,25 @@ public class BrowserConfiguration {
         // Core WebKit preferences for extensions
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
 
+        // FORK: Global Privacy Control, the signal that this person does not want their data sold or shared. Sites
+        // read it here; `PageSession.loadPage` also sends the header with the loads Vega starts itself. And no
+        // `<a ping>` click reports: WebKit has no setting for them, so the attribute goes before the click acts on it.
+        config.userContentController.addUserScript(WKUserScript(
+            source: """
+            // Nook privacy signals
+            if (!('globalPrivacyControl' in Navigator.prototype)) {
+                Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, enumerable: true, configurable: true });
+            }
+            for (const type of ['click', 'auxclick']) {
+                window.addEventListener(type, event => {
+                    for (const node of event.composedPath()) if (node.hasAttribute?.('ping')) node.removeAttribute('ping');
+                }, true);
+            }
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        ))
+
         // Media settings — use macOS default (no restrictions, matching Safari behavior).
         // [.audio] blocks programmatic play() for media with audio tracks, which breaks
         // YouTube autoplay since SPA navigations call play() outside user-gesture context.
@@ -156,12 +175,23 @@ public class BrowserConfiguration {
                           if (ask) ask.postMessage(null).then(v => { siteAllows = v === true; }, () => {}); } catch (e) {}
                     const bare = h => h.replace(/^www\\./, '');
                     const sameSite = url => {
-                        try { const a = bare(new URL(url, location.href).hostname), b = bare(location.hostname);
+                        // A blob address has no host of its own: it belongs to the page whose origin it carries, and only
+                        // that page can make one. Invoices and previews open this way.
+                        try { const t = new URL(url, location.href);
+                              if (t.protocol === 'blob:') return t.origin === location.origin;
+                              const a = bare(t.hostname), b = bare(location.hostname);
                               return a === b || a.endsWith('.' + b) || b.endsWith('.' + a); } catch (e) { return true; }
                     };
                     // The last click you made, and the link it landed on, if any. A player's play button is a control too,
                     // and ad scripts ride on exactly that click, so only the link you really clicked may open elsewhere.
                     let trusted = { at: 0, href: '' };
+                    Object.defineProperty(window, '__vegaClick', { value: () => ({ at: trusted.at, href: trusted.href }) });
+                    // A mail app opens the link you clicked inside its message frame, so the latest click in any frame of this
+                    // site counts. Another site's frame cannot be read, so an ad's frame neither lends nor borrows a click.
+                    const lastClick = () => { let best = trusted;
+                        const read = w => { try { const c = w.__vegaClick(); if (c.at > best.at) best = c; } catch (e) {}
+                            try { for (let i = 0; i < w.length; i++) read(w[i]); } catch (e) {} };
+                        read(window.top); return best; };
                     // A link to another site that covers the page and shows nothing is an ad laid over the video: your click
                     // is not given to it, and it is removed so the next click reaches the page.
                     const coversPage = a => {
@@ -193,10 +223,12 @@ public class BrowserConfiguration {
                     const googleFile = url => { try { const t = new URL(url, location.href);
                         return t.protocol === 'https:' && /^(drive|docs)\\.google\\.com$/.test(location.hostname)
                             && /^((drive|docs|drive\\.usercontent)\\.google\\.com|([a-z0-9-]+\\.)+googleusercontent\\.com)$/.test(t.hostname); } catch (e) { return false; } };
-                    const mayOpen = url => siteAllows || window.__vegaAllowPopups === true || sameSite(url) || signIn(url) || share(url) || googleFile(url) || (Date.now() - trusted.at < 1500 && trusted.href && (sameHost(url, trusted.href) || carriedBy(trusted.href, url)));
+                    const mayOpen = url => siteAllows || window.__vegaAllowPopups === true || sameSite(url) || signIn(url) || share(url) || googleFile(url) || clickedFor(url);
+                    const clickedFor = url => { const c = lastClick();
+                        return Date.now() - c.at < 1500 && !!c.href && (sameHost(url, c.href) || carriedBy(c.href, url)); };
                     // A window refused just after your own click is one you may have wanted, so the tab is told and shows
                     // it in the address field. One nobody clicked for says nothing.
-                    const refused = url => { try { if (ask && Date.now() - trusted.at < 1500)
+                    const refused = url => { try { if (ask && Date.now() - lastClick().at < 1500)
                         ask.postMessage({ blocked: new URL(String(url), location.href).href }).catch(() => {}); } catch (e) {} };
                     const opensNewWindow = a => { const t = (a.target || '').toLowerCase(); return t && t !== '_self' && t !== '_top' && t !== '_parent'; };
 
@@ -220,7 +252,8 @@ public class BrowserConfiguration {
                     // window.open to another site, unless it is the link you clicked or a sign-in or payment window.
                     const open = window.open;
                     window.open = function(url) {
-                        if (url && !mayOpen(String(url))) { refused(url); return null; }
+                        // A blank window opens, as `window.open()` does; where it goes is judged natively (BlankPopupRule).
+                        if (url && !/^about:blank([?#]|$)/i.test(String(url)) && !mayOpen(String(url))) { refused(url); return null; }
                         return open.apply(this, arguments);
                     };
                 })();

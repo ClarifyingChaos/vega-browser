@@ -10,6 +10,7 @@ import SwiftUI
 import AppKit
 import NookSettings
 import NookWeb
+import NookDesign
 
 /// Manages reveal/hide of the overlay sidebar when the real sidebar is collapsed.
 /// Uses a global mouse-move monitor to handle edge hover, including slight overshoot
@@ -38,6 +39,7 @@ final class HoverSidebarManager: ObservableObject {
     private var localMonitor: Any?
     private var isActive: Bool = false
     private var addressEditingWindows = Set<UUID>()
+    private var pendingHide: DispatchWorkItem?
 
     func setAddressEditing(_ editing: Bool, in windowID: UUID) {
         if editing { addressEditingWindows.insert(windowID) }
@@ -81,6 +83,7 @@ final class HoverSidebarManager: ObservableObject {
 
     func stop() {
         isActive = false
+        cancelHide()
         if let token = localMonitor { NSEvent.removeMonitor(token); localMonitor = nil }
         if let token = globalMonitor { NSEvent.removeMonitor(token); globalMonitor = nil }
         DispatchQueue.main.async { [weak self] in self?.isOverlayVisible = false }
@@ -104,6 +107,7 @@ final class HoverSidebarManager: ObservableObject {
 
         // Never show overlay while the real sidebar is visible
         if activeState.isSidebarVisible {
+            cancelHide()
             if isOverlayVisible {
                 isOverlayVisible = false
             }
@@ -111,6 +115,7 @@ final class HoverSidebarManager: ObservableObject {
         }
 
         guard let window = NSApp.keyWindow else {
+            cancelHide()
             if isOverlayVisible {
                 isOverlayVisible = false
             }
@@ -119,7 +124,10 @@ final class HoverSidebarManager: ObservableObject {
 
         // The expanded address panel extends beyond the sidebar. Keep its host alive
         // until the editor dismisses through Escape, navigation, or an outside click.
-        if isOverlayVisible, addressEditingWindows.contains(activeState.id) || siteSettingsWindows.contains(activeState.id) { return }
+        if isOverlayVisible, addressEditingWindows.contains(activeState.id) || siteSettingsWindows.contains(activeState.id) {
+            cancelHide()
+            return
+        }
 
         // Mouse and window frames are in screen coordinates
         let mouse = NSEvent.mouseLocation
@@ -128,14 +136,13 @@ final class HoverSidebarManager: ObservableObject {
         // Allow slight vertical overshoot
         let verticalOK = mouse.y >= frame.minY - verticalSlack && mouse.y <= frame.maxY + verticalSlack
         if !verticalOK {
-            if isOverlayVisible {
-                isOverlayVisible = false
-            }
+            scheduleHide()
             return
         }
 
         // Use saved width when sidebar is collapsed to size the overlay and sticky zone
-        let overlayWidth = max(activeState.sidebarWidth, activeState.savedSidebarWidth)
+        let overlayWidth = nookSettings.map(activeState.showsIconSidebar) == true ? SidebarWidth.rail
+            : max(activeState.sidebarWidth, activeState.savedSidebarWidth)
 
         // Edge zone calculation
         var inTriggerZone = false
@@ -160,10 +167,29 @@ final class HoverSidebarManager: ObservableObject {
         
         // Show sidebar if: in trigger zone, OR (sidebar visible AND (in keep-open zone OR over sidebar content))
         let shouldShow = inTriggerZone || (isOverlayVisible && (inKeepOpenZone || inSidebarContentZone))
-        if shouldShow != isOverlayVisible {
-            withAnimation(.easeInOut(duration: 0.15)) {
-                isOverlayVisible = shouldShow
-            }
+        guard shouldShow else {
+            scheduleHide()
+            return
         }
+        cancelHide()
+        if !isOverlayVisible {
+            withAnimation(NookDesign.Motion.floatIn) { isOverlayVisible = true }
+        }
+    }
+
+    /// Hides the overlay once the pointer has stayed away for a moment.
+    private func scheduleHide() {
+        guard isOverlayVisible, pendingHide == nil else { return }
+        let hide = DispatchWorkItem { [weak self] in
+            self?.pendingHide = nil
+            withAnimation(NookDesign.Motion.floatOut) { self?.isOverlayVisible = false }
+        }
+        pendingHide = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + NookDesign.Motion.floatLinger, execute: hide)
+    }
+
+    private func cancelHide() {
+        pendingHide?.cancel()
+        pendingHide = nil
     }
 }

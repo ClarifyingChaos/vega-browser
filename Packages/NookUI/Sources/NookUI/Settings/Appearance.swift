@@ -40,6 +40,33 @@ public struct SettingsAppearanceTab: View {
                 Toggle("Show URL bar in the web view", isOn: $settings.topBarAddressView)
             }
 
+            Section("Material") {
+                Picker("Chrome", selection: $settings.chromeGlass) {
+                    Text("Standard").tag(false)
+                    Text("Liquid Glass").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Slider(value: $settings.glassFrost, in: 0...1) { Text("Frost") }
+                    .disabled(!settings.chromeGlass)
+                Slider(value: $settings.glassColour, in: 0...1) { Text("Space colour") }
+                    .disabled(!settings.chromeGlass)
+            }
+
+            Section("Window Buttons") {
+                Picker("Style", selection: $settings.windowButtonStyle) {
+                    ForEach(WindowButtonStyle.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section("Sidebar") {
+                Picker("Show", selection: $settings.sidebarIconsOnly) {
+                    Text("Icons and titles").tag(false)
+                    Text("Icons only").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+
             Section("Spaces") {
                 Toggle("Translucent space themes", isOn: $settings.themeTranslucency)
                 Toggle("Hide border around the page", isOn: $settings.hideWebContentBorder)

@@ -131,7 +131,7 @@ public final class SponsorBlockManager {
         sbLog.info("Fetching segments for hash prefix \(hashPrefix, privacy: .public)")
 
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await URLSession.cookieless.data(from: url)
 
             guard let httpResponse = response as? HTTPURLResponse else { return [] }
 
@@ -207,7 +207,7 @@ public final class SponsorBlockManager {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         Task.detached {
-            _ = try? await URLSession.shared.data(for: request)
+            _ = try? await URLSession.cookieless.data(for: request)
         }
     }
 

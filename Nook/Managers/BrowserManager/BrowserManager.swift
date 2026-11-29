@@ -532,6 +532,11 @@ class BrowserManager: ObservableObject {
             object: nil
         )
 
+        // FORK: Settings > General > Run Setup.
+        NotificationCenter.default.addObserver(forName: .vegaRunSetup, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.showSetup() }
+        }
+
         NotificationCenter.default.addObserver(
             forName: .adBlockerEnabledChanged,
             object: nil,

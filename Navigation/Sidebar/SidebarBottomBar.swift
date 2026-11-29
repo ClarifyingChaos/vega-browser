@@ -128,7 +128,7 @@ struct SidebarBottomBar: View {
             }
 
             Button("Capture Page…", nookIcon: "camera.viewfinder") {
-                browserManager.capturePage(fullPage: false)
+                browserManager.startCapture()
             }
             .disabled(!selectedPageIsWeb)
 

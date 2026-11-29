@@ -111,6 +111,12 @@ struct SitePermissionsView: View {
             }
         }
         Section("Content") {
+            row("Forget when closed", "trash", note: "Signs you out 30 seconds after you close the last tab",
+                selection: Binding(get: { prefs.prefs(for: host).forgetOnClose == true },
+                                   set: { v in prefs.update(host) { $0.forgetOnClose = v ? true : nil } })) {
+                Text("Off").tag(false)
+                Text("On").tag(true)
+            }
             row("Block ads and trackers", "shield.lefthalf.filled",
                 selection: Binding(get: { !isAllowListed(host) }, set: { block in
                     settings.adBlockerWhitelist.removeAll { SitePermissionRecord.key(for: $0) == host }
@@ -191,6 +197,7 @@ struct SitePermissionsView: View {
             if policy != .ask { parts.append("\(p.rawValue.capitalized): \(policy.label)") }
         }
         let site = prefs.prefs(for: host)
+        if site.forgetOnClose == true { parts.append("Forgotten when closed") }
         if let js = site.javaScript { parts.append("JavaScript \(js ? "on" : "off")") }
         if let mobile = site.mobileSite { parts.append(mobile ? "Mobile site" : "Desktop site") }
         if let popups = site.allowsPopups { parts.append("Pop-ups \(popups ? "allowed" : "blocked")") }

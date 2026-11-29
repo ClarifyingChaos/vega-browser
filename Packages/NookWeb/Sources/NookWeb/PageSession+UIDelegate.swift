@@ -141,12 +141,17 @@ extension PageSession: WKUIDelegate {
             return configuration
         }
 
+        // A window opened blank is let through and then watched: see `BlankPopupRule`.
+        let opensBlank = url.map { $0.absoluteString.isEmpty || $0.scheme?.lowercased() == "about" } ?? true
+        let watched = opensBlank && blocksPopups && !isFromExtension && !isAgentPage ? itemID : nil
+
         // A sign-in popup shows in a mini window as a real popup, so `window.opener` carries the
         // result back to this page the way the site expects.
         // An agent page's popups, sign-in ones too, open as tabs in the Agent space (adoptPopup).
         if !isFromExtension, !isAgentPage, let url, isLikelyOAuthOrExternalWindow(url: url, windowFeatures: windowFeatures) {
             guard let popup = controller?.openDetachedPopup(configuration: popupConfiguration(), url: url, opener: self)
             else { return nil }
+            popup.blankPopupOpener = watched
             delegate.presentPopupWindow(popup)
             return popup.webView
         }
@@ -190,11 +195,12 @@ extension PageSession: WKUIDelegate {
 
         // A session owns the popup's view; a private page's popup stays in its private window.
         guard let controller,
-              controller.adoptPopup(
+              let id = controller.adoptPopup(
                 webView: newWebView,
                 url: navigationAction.request.url,
-                opener: self) != nil
+                opener: self)
         else { return nil }
+        controller.session(for: id)?.blankPopupOpener = watched
 
         return newWebView
     }
@@ -304,7 +310,10 @@ extension PageSession: WKUIDelegate {
             allowsMultipleSelection: parameters.allowsMultipleSelection,
             allowsDirectories: parameters.allowsDirectories,
             over: webView,
-            completion: completionHandler)
+            completion: { [weak self] urls in
+                if urls?.isEmpty == false { self?.holdsChosenFiles = true }
+                completionHandler(urls)
+            })
     }
 
     // MARK: - Full-Screen Video Support

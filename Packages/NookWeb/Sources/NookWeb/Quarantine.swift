@@ -10,7 +10,7 @@ import Foundation
 
 /// Sets `com.apple.quarantine`: flags 0083 ("downloaded from the web, not yet opened"), time, agent, id.
 public func setQuarantineAttribute(on fileURL: URL) {
-    let value = "0083;\(String(format: "%08x", Int(Date().timeIntervalSince1970)));Nook;\(UUID().uuidString)"
+    let value = "0083;\(String(format: "%08x", Int(Date().timeIntervalSince1970)));Vega;\(UUID().uuidString)"
     let data = Data(value.utf8)
     fileURL.withUnsafeFileSystemRepresentation { path in
         guard let path else { return }

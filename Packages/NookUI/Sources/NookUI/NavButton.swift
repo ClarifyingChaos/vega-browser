@@ -53,17 +53,17 @@ public struct NookIconButtonStyle: ButtonStyle {
     private func fill(isPressed: Bool) -> Color {
         guard isEnabled else { return .clear }
         if isPressed { return NookDesign.Surface.fillPressed }
-        if isHovering { return NookDesign.Surface.fill }
+        if isHovering { return NookDesign.Surface.hover }
         return .clear
     }
 }
 
 public extension View {
     /// Larger navigation and footer symbols, without changing tab or URL-bar controls.
-    func nookSidebarIconButtons() -> some View {
+    func nookSidebarIconButtons(size: CGFloat = NookDesign.SidebarChrome.button) -> some View {
         labelStyle(.iconOnly)
             .font(.system(size: NookDesign.SidebarChrome.icon, weight: .medium)) // FORK: medium matches the 2 px lines of the animated icons
-            .buttonStyle(NookIconButtonStyle(size: NookDesign.SidebarChrome.button))
+            .buttonStyle(NookIconButtonStyle(size: size))
             .foregroundStyle(.primary)
     }
 

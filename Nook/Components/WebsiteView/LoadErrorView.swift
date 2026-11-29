@@ -14,33 +14,58 @@ import NookWeb
 struct LoadErrorView: View {
     let session: PageSession
 
-    // The scene and the text keep a reading width however wide the page is.
-    private static let sceneWidth: CGFloat = 480, textWidth: CGFloat = 420, margin: CGFloat = 32
+    private static let textWidth: CGFloat = 420, margin: CGFloat = 32
+    /// The artwork is drawn for a dark page only, so the page is dark in either appearance. Matches the art's own sky.
+    private static let ground = Color(red: 17 / 255, green: 17 / 255, blue: 17 / 255)
+    /// The picture grows with a big page, up to about the artwork's own pixels.
+    private static let maxArt: CGFloat = 1700, minArt: CGFloat = 220, share: CGFloat = 0.72
+    /// Narrower than this, the picture shows its middle part, large enough to read.
+    private static let fullPictureWidth: CGFloat = 760
+    private static let textHeight: CGFloat = 190
 
     var body: some View {
         if let error = session.loadError {
             let host = error.url.host ?? error.url.absoluteString
             let copy = Self.copy(for: error, host: host)
-            VStack(spacing: NookDesign.Spacing.xxxl) {
-                NookCornerScene(lampLit: error.kind != .offline)
-                    .frame(maxWidth: Self.sceneWidth)
-                VStack(spacing: NookDesign.Spacing.md) {
+            GeometryReader { proxy in
+                page(copy, in: proxy.size)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+            .background(Self.ground)
+            .environment(\.colorScheme, .dark)
+        }
+    }
+
+    /// The picture with the words under it, both centred in the page.
+    private func page(_ copy: (art: ErrorArt, title: String, body: String), in size: CGSize) -> some View {
+        let room = CGSize(width: size.width - Self.margin * 2, height: size.height - Self.margin * 2)
+        let cropped = room.width < Self.fullPictureWidth
+        let aspect = cropped ? ErrorArt.croppedAspect : ErrorArt.aspect
+        let largest = min(Self.maxArt, max(1000, room.width * Self.share))
+        let width = min(largest, room.width, (room.height - Self.textHeight) * aspect)
+        return VStack(spacing: NookDesign.Spacing.xxl) {
+            // A very small page keeps the words and drops the picture.
+            if width >= Self.minArt {
+                ErrorArtView(art: copy.art, cropped: cropped, width: width)
+                    .frame(width: width, height: width / aspect)
+            }
+            VStack(spacing: NookDesign.Spacing.xl) {
+                VStack(spacing: NookDesign.Spacing.sm) {
                     Text(copy.title)
-                        .font(NookDesign.Font.serifTitle)
+                        .font(NookDesign.Font.errorTitle)
                         .accessibilityAddTraits(.isHeader)
                     Text(copy.body)
                         .font(NookDesign.Font.bodyRegular)
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
-                .frame(maxWidth: Self.textWidth)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 DialogFooter(rightButtons: buttons)
                     .fixedSize()
             }
-            .padding(Self.margin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(NSColor.windowBackgroundColor))
+            .frame(maxWidth: Self.textWidth)
         }
+        .padding(Self.margin)
     }
 
     /// No Return shortcut: it would take Return from the address bar. A restored tab that has not
@@ -56,19 +81,19 @@ struct LoadErrorView: View {
         return [retry]
     }
 
-    private static func copy(for error: PageLoadError, host: String) -> (title: String, body: String) {
+    private static func copy(for error: PageLoadError, host: String) -> (art: ErrorArt, title: String, body: String) {
         switch error.kind {
         case .offline:
-            return ("The lamp's gone out", "You're not connected to the internet.")
+            return (.offline, "The lamp's gone out", "You're not connected to the internet.")
         case .hostNotFound:
-            return ("This shelf is empty", "Nook couldn't find \(host). Check the address for typos.")
+            return (.notFound, "This shelf is empty", "Vega couldn't find \(host). Check the address for typos.")
         case .noAnswer:
-            return ("Nobody's home", "\(host) isn't answering. The site may be down.")
+            return (.noAnswer, "Nobody's home", "\(host) isn't answering. The site may be down.")
         case .certificate:
-            return ("The seal on this one is broken",
-                    "\(host)'s security certificate isn't valid, so Nook didn't open it. Someone could be pretending to be this site.")
+            return (.certificate, "The seal on this one is broken",
+                    "\(host)'s security certificate isn't valid, so Vega didn't open it. Someone could be pretending to be this site.")
         case .other:
-            return ("This page wandered off", error.message)
+            return (.other, "This page wandered off", error.message)
         }
     }
 }

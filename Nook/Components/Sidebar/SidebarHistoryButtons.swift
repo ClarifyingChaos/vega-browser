@@ -12,13 +12,17 @@ import NookWeb
 import NookUI
 
 /// Back, forward and reload in the title row, as separate icon buttons. A sidebar dragged too
-/// narrow for them drops them from the row.
+/// narrow for them drops them from the row. Stacked in the icon sidebar.
 struct SidebarHistoryButtons: View {
+    var vertical = false
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
 
     var body: some View {
-        HStack(spacing: NookDesign.SidebarChrome.gap) {
+        // Stacked, they take the icon sidebar's cells and gaps, so the whole column keeps one rhythm.
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: NookDesign.Spacing.rowGap))
+            : AnyLayout(HStackLayout(spacing: NookDesign.SidebarChrome.gap))
+        layout {
             Button(action: goBack) { AnimatedIcon("arrow-left", fallback: "arrow.left") }
                 .accessibilityLabel("Go Back")
                 .disabled(!canGoBack)
@@ -41,7 +45,7 @@ struct SidebarHistoryButtons: View {
             }
             .accessibilityLabel(session?.isLoading == true ? "Stop Loading" : "Reload")
         }
-        .nookSidebarIconButtons()
+        .nookSidebarIconButtons(size: vertical ? 36 : NookDesign.SidebarChrome.button)
     }
 
     /// Nil while another window holds the page: its controls stay inert until Move Here.

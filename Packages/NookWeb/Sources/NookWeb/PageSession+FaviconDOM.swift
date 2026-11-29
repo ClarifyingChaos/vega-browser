@@ -52,7 +52,7 @@ extension PageSession {
         for link in ordered {
             var image: PlatformImage?
             if Self.isDataImage(link.href) { image = Self.dataImage(link.href) }
-            else if let url = URL(string: link.href) { image = await Self.downloadImage(from: url, isPrivate: isPrivate) }
+            else if let url = URL(string: link.href) { image = await Self.downloadImage(from: url) }
             guard let image else { continue }
             let rank = IconRank(image, touchIcon: link.touch)
             if rank.usable, !image.isBlank, best == nil || rank > best!.rank { best = (image, rank) }

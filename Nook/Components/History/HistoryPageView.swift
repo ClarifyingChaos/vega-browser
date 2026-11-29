@@ -305,7 +305,7 @@ private struct HistoryPageRow: View {
         }
         .padding(.horizontal, NookDesign.Spacing.lg)
         .frame(height: NookDesign.Size.row + NookDesign.Spacing.md)
-        .background(isHovered || isSelected ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovered || isSelected ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .padding(.horizontal, NookDesign.Spacing.sm)
         .onHoverTracking { hovered in

@@ -241,13 +241,15 @@ struct DownloadItem: View {
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .padding(.vertical, NookDesign.Spacing.sm)
-        .background(isHovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .onHoverTracking { state in
             withAnimation(NookDesign.Motion.hover(state)) {
                 isHovering = state
             }
         }
+        // Double click first: a single click's preview would otherwise take the second one.
+        .onTapGesture(count: 2, perform: openFile)
         .onTapGesture {
             if download.completedFile != nil { browserManager.downloadManager.previewing = download }
         }

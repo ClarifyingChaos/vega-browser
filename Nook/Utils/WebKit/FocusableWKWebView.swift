@@ -94,6 +94,13 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         return navigation
     }
 
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) {
+            owningSession?.holdsChosenFiles = true
+        }
+        return super.performDragOperation(sender)
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         owningSession?.activate()
         // Ensure this webview becomes first responder so willOpenMenu gets called

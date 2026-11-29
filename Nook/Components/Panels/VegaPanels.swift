@@ -57,6 +57,18 @@ extension BrowserManager {
         }
     }
 
+    /// The first launch's setup, again, in a window of its own.
+    func showSetup() {
+        guard let settings = nookSettings else { return }
+        VegaPanels.shared.show("setup", title: "Vega Setup", size: CGSize(width: 900, height: 720), resizable: false) {
+            OnboardingView(onDone: { VegaPanels.shared.close("setup") })
+                .environment(\.nookSettings, settings)
+                .environment(settings)
+                .environmentObject(self)
+                .environment(tabs)
+        }
+    }
+
     func showFeatureTour() {
         VegaPanels.shared.show("featureTour", title: "Welcome to Vega", size: CGSize(width: 620, height: 520), resizable: false) {
             FeatureTourView().environmentObject(self)

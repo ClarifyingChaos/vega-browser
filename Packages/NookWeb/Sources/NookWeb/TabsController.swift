@@ -80,6 +80,7 @@ public final class TabsController {
     private static let reportInterval: Duration = .seconds(1)
     @ObservationIgnored private var heldReports: [UUID: HeldReport] = [:]
     @ObservationIgnored private var heldReportFlush: Task<Void, Never>?
+    @ObservationIgnored var forgetTask: Task<Void, Never>?
     @ObservationIgnored private var lastReportApplied = ContinuousClock.now - .seconds(60)
     @ObservationIgnored public let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Nook", category: "Tabs")
 
@@ -521,6 +522,7 @@ public final class TabsController {
         guard let session else { return }
         session.tearDown()
         tabEvents?.tabClosed(itemID: itemID)
+        if !session.isPrivate { scheduleForgetting() }
     }
 
     /// The website data store of a space, made on first use and shared by every space that uses

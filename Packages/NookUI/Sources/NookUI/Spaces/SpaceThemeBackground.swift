@@ -34,8 +34,13 @@ public struct SpaceChromeBackground: View {
 
     private var translucent: Bool { blursBehind && settings.themeTranslucency && !reduceTransparency }
 
+    /// Liquid Glass, off with Reduce Transparency and in small previews.
+    private var glass: Bool { blursBehind && settings.chromeGlass && !reduceTransparency }
+
     public var body: some View {
-        if let theme {
+        if glass {
+            glassBody
+        } else if let theme {
             let resolved = theme.resolve(systemDark: colorScheme == .dark, dimmed: !isActive)
             let twoTone = theme.points.count > 1
             LinearGradient(
@@ -59,6 +64,23 @@ public struct SpaceChromeBackground: View {
         } else {
             NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
         }
+    }
+
+    /// The desktop, blurred, under a veil as thick as the frost chosen, tinted with the space's colours.
+    private var glassBody: some View {
+        let resolved = theme?.resolve(systemDark: colorScheme == .dark, dimmed: !isActive)
+        let colors = resolved?.stops.map(Color.init) ?? [accent, accent.opacity(0.6)]
+        let isDark = resolved?.isDark ?? (colorScheme == .dark)
+        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            .opacity(0.08 + 0.62 * settings.glassColour)
+            .background {
+                #if os(macOS)
+                ZStack {
+                    BehindWindowBlur(isDark: isDark)
+                    (isDark ? Color.black : Color.white).opacity(0.05 + 0.55 * settings.glassFrost)
+                }
+                #endif
+            }
     }
 }
 

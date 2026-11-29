@@ -189,7 +189,7 @@ public enum NookDesign {
         public static let display = SwiftUI.Font.system(size: 28, weight: .semibold)     // empty-state titles
         public static let titleLarge = SwiftUI.Font.system(size: 20, weight: .semibold)  // panel titles
         public static let heading = SwiftUI.Font.system(size: 17, weight: .semibold)     // settings pane title, dialog title
-        public static let serifTitle = SwiftUI.Font.system(size: 22, weight: .semibold, design: .serif) // load error page title
+        public static let errorTitle = SwiftUI.Font.system(size: 22, weight: .bold, design: .rounded) // load error page title
         public static let title = SwiftUI.Font.system(size: 15, weight: .semibold)       // palette input, toast title
         public static let label = SwiftUI.Font.system(size: 13, weight: .semibold)       // space name, folder name
         public static let body = SwiftUI.Font.system(size: 13, weight: .medium)          // tab title, menu item, settings row
@@ -229,6 +229,12 @@ public enum NookDesign {
         public static let pulseDim: Double = 0.4                          // opacity at the bottom of a pulse
         public static let wavePeriod: TimeInterval = 1.6                 // seconds for the wave to travel one cycle
         public static var flight: Animation { adapt(Animation.easeIn(duration: 0.6)) }       // a download flying from the page to its button
+        // The floating sidebar: a long glide with no bounce, and a short wait before it leaves so a slip does not close it.
+        public static var floatIn: Animation { adapt(Animation.smooth(duration: 0.45)) }
+        public static var floatOut: Animation { adapt(Animation.smooth(duration: 0.38)) }
+        public static let floatLinger: TimeInterval = 0.18
+        public static var spaceBlend: Animation { adapt(Animation.smooth(duration: 0.35)) }   // the window colour, with the space pager
+        public static let spaceBlendDuration: TimeInterval = 0.35
         public static var spring: Animation { adapt(Animation.snappy(duration: 0.3)) }      // palette, dialog, toast, drag reorder, gesture-tracked motion
         public static var pageSettle: Animation { adapt(Animation.spring(response: 0.25, dampingFraction: 1)) }  // the space pager's settle, so the dots land with the pages
         public static let librarySpring = Spring(response: 0.25, dampingRatio: 1)   // library open, close and release, the pager's spring
@@ -242,7 +248,8 @@ public enum NookDesign {
 
     public enum Surface {
         // FORK: these three follow Increase Contrast (HIG, Accessibility); same look otherwise.
-        public static let fill = contrastAware(0.045, light: 0.095, increased: 0.12)          // hover, idle tile
+        public static let fill = contrastAware(0.045, light: 0.095, increased: 0.12)          // idle tile
+        public static let hover = contrastAware(0.09, light: 0.14, increased: 0.18)          // row or button under the pointer
         public static let fillPressed = contrastAware(0.08, light: 0.16, increased: 0.2)
         public static let tintOpacity: Double = 0.18                       // accent-tinted control: chosen chip, own chat message
         public static let mediaScrim = Color.black.opacity(0.35)           // controls over video

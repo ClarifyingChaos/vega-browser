@@ -9,9 +9,15 @@
 import NookDesign
 import SwiftUI
 import NookSettings
+import NookTabsCore
+import NookUI
+import NookWeb
 
 struct OnboardingView: View {
+    /// Set when setup is run again from Settings: it closes when done, and nothing about the first launch changes.
+    var onDone: (() -> Void)?
     @Environment(\.nookSettings) var nookSettings
+    @State private var choices = SetupChoices()
     @EnvironmentObject var browserManager: BrowserManager
     @ObservedObject private var extensionManager = ExtensionManager.shared
 
@@ -39,7 +45,7 @@ struct OnboardingView: View {
                 .ignoresSafeArea()
 
             VStack {
-                StageIndicator(stages: 5, activeStage: currentStage)
+                StageIndicator(stages: Self.stages, activeStage: currentStage)
                 Spacer()
                 stageView
                     .transition(.slideAndBlur)
@@ -47,12 +53,14 @@ struct OnboardingView: View {
                 if !showsOwnButtons {
                     StageFooter(
                         currentStage: currentStage,
-                        totalStages: 5,
+                        totalStages: Self.stages,
                         isLoading: isLoading,
                         canGoBack: !isInstallingExtensions,
+                        lastTitle: onDone == nil ? "Start browsing" : "Done",
                         onContinue: advance,
                         onBack: goBack,
-                        onSkip: skipImport
+                        onSkip: skipImport,
+                        onSkipStep: Self.choiceStages.contains(currentStage) ? { move(to: currentStage + 1) } : nil
                     )
                 }
             }
@@ -60,6 +68,7 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
+        .onAppear(perform: readChoices)
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(.return) {
@@ -118,20 +127,95 @@ struct OnboardingView: View {
                 preview: { await extensionManager.consentPreview(of: $0) },
                 onDone: finishExtensions
             )
-            case 4: FinalStage(extensionManager: extensionManager)
+            case 4: SpaceStage(choices: $choices)
+            case 5: PrivacyStage(choices: $choices,
+                                 linksOnlyIncognito: onDone != nil && nookSettings.removeTrackingFromLinks == .privateWindows)
+            case 6: FavoritesStage(choices: $choices)
+            case 7: DefaultBrowserStage()
+            case 8: FinalStage(extensionManager: extensionManager)
             default: EmptyView()
             }
         }
     }
 
+    /// Welcome, sign-in, import, extensions, space, privacy, favorites, default browser, done.
+    private static let stages = 9
+    private static let choiceStages = 4...7
+
+    private func move(to stage: Int) {
+        withAnimation(.easeInOut(duration: 0.25)) { currentStage = stage }
+    }
+
+    /// The steps start from what is set now. A first launch offers the protections on.
+    private func readChoices() {
+        let tabs = browserManager.tabs
+        let active = browserManager.windowRegistry?.activeWindow
+        let space = (active?.isIncognito == false ? active?.spaceID : nil).flatMap { tabs.space($0) } ?? tabs.orderedSpaces.first
+        choices.spaceID = space?.id
+        choices.name = space?.name ?? ""
+        choices.icon = space.map { SpaceIcon.isDot($0.icon) ? "" : $0.icon } ?? ""
+        choices.accentHex = space?.accentHex ?? ""
+        choices.appearance = nookSettings.appearanceMode
+        choices.iconsOnly = nookSettings.sidebarIconsOnly
+        choices.glass = nookSettings.chromeGlass
+        choices.engine = nookSettings.searchEngineId
+        if onDone != nil {
+            choices.blockAds = nookSettings.adBlockerEnabled
+            choices.blockPopups = nookSettings.blockScriptedPopups
+            choices.cleanLinks = nookSettings.removeTrackingFromLinks != .off
+        }
+    }
+
+    /// Continue on a choice step: what it shows takes effect.
+    private func apply(_ stage: Int) {
+        let tabs = browserManager.tabs
+        switch stage {
+        case 4:
+            if let id = choices.spaceID, let space = tabs.space(id) {
+                let name = choices.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                // The dot keeps the value the space already has for it.
+                let icon = choices.icon.isEmpty && SpaceIcon.isDot(space.icon) ? space.icon : choices.icon
+                tabs.updateSpace(id, name: name.isEmpty ? nil : name, icon: icon, accentHex: choices.accentHex)
+            }
+            nookSettings.appearanceMode = choices.appearance
+            nookSettings.sidebarIconsOnly = choices.iconsOnly
+            nookSettings.chromeGlass = choices.glass
+        case 5:
+            if nookSettings.adBlockerEnabled != choices.blockAds { nookSettings.adBlockerEnabled = choices.blockAds }
+            nookSettings.blockScriptedPopups = choices.blockPopups
+            // A first launch's switch means every window. Run again, "incognito windows only" stands while it stays on.
+            if !choices.cleanLinks {
+                nookSettings.removeTrackingFromLinks = .off
+            } else if onDone == nil || nookSettings.removeTrackingFromLinks == .off {
+                nookSettings.removeTrackingFromLinks = .allWindows
+            }
+            nookSettings.searchEngineId = choices.engine
+        case 6:
+            guard let id = choices.spaceID else { return }
+            let present = Set(tabs.favorites(of: id).compactMap { $0.url?.host() })
+            let added: [NewItem] = SetupFavorite.all.compactMap { favorite in
+                guard choices.favorites.contains(favorite.id), let url = URL(string: favorite.address),
+                      !present.contains(url.host() ?? "") else { return nil }
+                return .tab(url: url, title: favorite.id, customTitle: nil)
+            }
+            if !added.isEmpty { _ = tabs.importItems(added, in: .favorites(spaceID: id)) }
+        case 7:
+            browserManager.setAsDefaultBrowser()
+        default:
+            break
+        }
+    }
+
     private func advance() {
-        guard currentStage < 5, !isFindingExtensions else { return }
-        if currentStage == 4 {
+        guard currentStage < Self.stages, !isFindingExtensions else { return }
+        if currentStage == Self.stages - 1 {
+            if let onDone { return onDone() }
             nookSettings.didFinishOnboarding = true
             // FORK: then a short tour of what Vega can do.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [browserManager] in browserManager.showFeatureTour() }
             return
         }
+        if Self.choiceStages.contains(currentStage) { apply(currentStage) }
 
         if currentStage == 2 && selectedBrowser == .chrome {
             withAnimation(.easeInOut(duration: 0.25)) {

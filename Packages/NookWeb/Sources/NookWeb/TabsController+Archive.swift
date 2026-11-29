@@ -71,9 +71,28 @@ extension TabsController {
         for root in roots { remove(root, promotingChildren: false, archiving: .auto) }
     }
 
-    /// Tabs auto-archive must not touch: shown, playing, in picture in picture or capturing.
+    public func keepsAwake(_ id: UUID) -> Bool { device.keepAwake?.contains(id) == true }
+
+    /// Offered for the tabs that can be unloaded or archived: pinned tabs, favorites and private tabs never are.
+    public func canKeepAwake(_ id: UUID) -> Bool {
+        guard tree.item(id) != nil, !isReadOnly else { return false }
+        switch section(of: id) {
+        case .pinned, .favorites: return false
+        default: return true
+        }
+    }
+
+    public func setKeepAwake(_ on: Bool, for id: UUID) {
+        var ids = device.keepAwake ?? []
+        if on { ids.insert(id) } else { ids.remove(id) }
+        device.keepAwake = ids
+        save()
+    }
+
+    /// Tabs auto-archive must not touch: marked Keep Awake, shown, playing, in picture in picture, capturing or
+    /// holding chosen files.
     private func archiveProtectedIDs() -> Set<UUID> {
-        var ids = Set<UUID>()
+        var ids = device.keepAwake ?? []
         // Saved window records count too: at launch they hold the selection before a window attaches.
         for record in device.windows {
             if let spaceID = record.spaceID, let selected = record.selectedItemBySpace[spaceID] { ids.insert(selected) }
@@ -85,7 +104,7 @@ extension TabsController {
         }
         for page in sessions {
             let capturing = page.primaryWebView.map { $0.cameraCaptureState != .none || $0.microphoneCaptureState != .none } ?? false
-            if page.hasPlayingAudio || page.hasPiPActive || capturing || isOnScreen(page.itemID) { ids.insert(page.itemID) }
+            if page.hasPlayingAudio || page.hasPiPActive || capturing || page.holdsChosenFiles || isOnScreen(page.itemID) { ids.insert(page.itemID) }
         }
         return ids
     }

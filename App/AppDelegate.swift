@@ -6,6 +6,7 @@
 //  Application lifecycle delegate handling app termination, URL events, and Sparkle updates
 //
 
+import NookSettings
 import AppKit
 import OSLog
 import Sparkle
@@ -246,12 +247,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }
         }
-        // FORK: "Clear … when Vega quits": hold the quit until the clearing is done, then let it go.
+        // FORK: "Clear … when Vega quits" and Forget When Closed: hold the quit until the clearing is done, then let it go.
         // terminateLater (not cancel-and-retry) so a restart or log out never reads this as a veto.
-        if let manager = browserManager, manager.nookSettings?.clearDataOnQuit == true, !clearedDataAtQuit {
+        let clearsAll = browserManager?.nookSettings?.clearDataOnQuit == true
+        if let manager = browserManager, clearsAll || !SitePreferences.shared.forgottenOnClose.isEmpty, !clearedDataAtQuit {
             clearedDataAtQuit = true
             Task { @MainActor in
-                await manager.clearWebsiteDataAtQuit()
+                await manager.tabs.forgetSites(evenOpen: true)
+                if clearsAll { await manager.clearWebsiteDataAtQuit() }
                 self.saveForQuit()
                 NSApp.reply(toApplicationShouldTerminate: true)
             }

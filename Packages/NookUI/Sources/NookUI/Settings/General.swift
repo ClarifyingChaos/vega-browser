@@ -116,6 +116,14 @@ public struct SettingsGeneralTab: View {
 
             #if os(macOS)
             DownloadsSection()
+
+            Section {
+                Button("Run Setup…") { NotificationCenter.default.post(name: .vegaRunSetup, object: nil) }
+            } header: {
+                Text("Setup")
+            } footer: {
+                Text("Walk through Vega's setup again. Only what you change is changed, and importing runs only if you ask.")
+            }
             #endif
 
             Section {
@@ -567,3 +575,8 @@ private struct DownloadsSection: View {
     }
 }
 #endif
+
+extension Notification.Name {
+    /// Settings asks the app to show the setup steps again.
+    public static let vegaRunSetup = Notification.Name("VegaRunSetup")
+}

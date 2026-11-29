@@ -23,14 +23,17 @@ public struct EmptyWebsiteView: View {
         GeometryReader { proxy in
             ZStack {
                 // Match the container background so this reads as chrome, not webview content.
-                let accent = windowState.isIncognito ? NookDesign.Surface.incognitoAccent : (actions?.accentColor ?? .accentColor)
+                // The window's own space, as its chrome: the shared accent follows only the active window.
+                let space = windowState.spaceID.flatMap { tabs.space($0) }
+                let accent = windowState.isIncognito ? NookDesign.Surface.incognitoAccent : (space?.accentColor ?? actions?.accentColor ?? .accentColor)
                 let isActive = windowRegistry.activeWindowId == windowState.id
 
-                let theme = windowState.isIncognito ? nil : windowState.spaceDraftTheme ?? windowState.spaceID.flatMap { tabs.space($0)?.theme }
+                let theme = windowState.isIncognito ? nil : windowState.spaceDraftTheme ?? space?.theme
                 SpaceChromeBackground(theme: theme, accent: accent, isActive: isActive)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
                     .nookElevation(.raised)
                     .animation(NookDesign.Motion.standard, value: isActive)
+                    .animation(NookDesign.Motion.spaceBlend, value: accent)
 
                 VStack(spacing: 16) {
                     Image(systemName: "moon.stars")

@@ -81,6 +81,19 @@ final class EaselManager {
         }
     }
 
+    /// Puts a picture on an easel and shows the easel. False when the picture could not be stored.
+    @discardableResult
+    func add(_ image: NSImage, to id: UUID) -> Bool {
+        guard EaselStore.shared.easel(id) != nil, let saved = EaselStore.shared.saveImage(image) else { return false }
+        EaselStore.shared.mutate(id) { easel in
+            let offset = Double(easel.items.count % 8) * 28
+            easel.items.append(EaselItem(kind: .image, x: 140 + offset, y: 110 + offset,
+                                         w: saved.size.width, h: saved.size.height, file: saved.file))
+        }
+        open(id)
+        return true
+    }
+
     private func openPage(_ url: URL) {
         // A card only opens a web address, whatever an easel file says.
         guard ["http", "https"].contains(url.scheme?.lowercased()),

@@ -221,11 +221,27 @@ extension BrowserManager {
         }
         // A capture is kept on disk, with the site's name in its file name, and on the clipboard: not from a private window.
         if page.isPrivate { return fail("Captures are not kept from private windows.") }
-        let finish: (NSImage?, String?) -> Void = { image, message in
+        pageImage(of: webView, fullPage: fullPage) { image, message in
             guard let image, let tiff = image.tiffRepresentation,
                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return fail(message) }
             do { try CaptureLibrary.shared.save(png: png, image: image, host: host, fullPage: fullPage) } catch { fail(error.localizedDescription) }
         }
+    }
+
+    /// Capture: pick part of the page in front, then choose where its picture goes (CaptureOverlay).
+    func startCapture() {
+        guard let page = tabs.activeWindowSession, let windowID = activeWindowState?.id,
+              let webView = getWebView(for: page.itemID, in: windowID) ?? page.webView else { return }
+        // As capturePage: nothing of a private window is kept on disk or on the clipboard.
+        guard !page.isPrivate else {
+            SystemAlert.present(SystemAlert.make("Couldn't capture the page", "Captures are not kept from private windows.", style: .warning, buttons: ["OK"])) { _ in }
+            return
+        }
+        CaptureSession.toggle(on: webView, host: page.url.host ?? "", accent: accentColor, browser: self)
+    }
+
+    /// The picture of a page's view: what is on screen, or the whole page.
+    func pageImage(of webView: WKWebView, fullPage: Bool, finish: @escaping (NSImage?, String?) -> Void) {
         guard fullPage else {
             let config = WKSnapshotConfiguration()
             config.afterScreenUpdates = true
@@ -255,11 +271,25 @@ extension BrowserManager {
         }
     }
 
+    /// Asks where to put a captured picture and writes it there.
+    func savePicture(_ png: Data, named name: String, over window: NSWindow) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = name
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            do { try png.write(to: url, options: .atomic) } catch {
+                SystemAlert.present(SystemAlert.make("Couldn't save the capture", error.localizedDescription, style: .warning, buttons: ["OK"])) { _ in }
+            }
+        }
+    }
+
     /// Save As… for the latest capture, or any capture file: a copy where the person picks.
     func saveCaptureAs(_ capture: Download) {
         guard let source = capture.destinationURL, let window = activeWindowState?.window else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.png]
+        // The Library's other media save as what they are.
+        panel.allowedContentTypes = [UTType(filenameExtension: source.pathExtension) ?? .data]
         panel.nameFieldStringValue = source.lastPathComponent
         panel.beginSheetModal(for: window) { response in
             // Saving a capture over itself would delete it before the copy.

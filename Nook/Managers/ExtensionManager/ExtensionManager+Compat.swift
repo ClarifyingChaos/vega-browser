@@ -78,6 +78,15 @@ extension ExtensionManager {
         compatManagement.contexts = { [weak self] in Array((self?.extensionContexts ?? [:]).values) }
         compatBridge.register(compatManagement)
 
+        let downloads = ExtensionCompatDownloads(bridge: compatBridge)
+        downloads.start = { [weak self] request, context, done in
+            guard let browser = self?.browserManagerRef else { return done(.failure(ExtensionCompatError("Downloads are not available"))) }
+            browser.startExtensionDownload(request, named: context.webExtension.displayName ?? "Extension",
+                                           from: context.baseURL, done: done)
+        }
+        downloads.showFolder = { NSWorkspace.shared.open(DownloadLocation.folder) }
+        compatBridge.register(downloads)
+
         // An extension whose manifest lists nativeMessaging as optional asks for it at run time.
         // WebKit would not prompt, since Nook's channel already holds the permission.
         compatBridge.askForNativeMessaging = { [weak self] context, done in

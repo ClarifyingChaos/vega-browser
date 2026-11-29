@@ -105,13 +105,18 @@ struct LibraryPushContainer<Content: View>: View {
             let onRight = nookSettings.sidebarPosition == .right
             // The sidebar fades into the library, so the page travels only as far as it takes to
             // sit beside the library, not the library's width on top of the sidebar's.
-            let sidebar = windowState.isSidebarVisible ? windowState.sidebarWidth : 0
+            let sidebar = windowState.isSidebarVisible ? windowState.shownSidebarWidth(nookSettings) : 0
             let push = max(shown - sidebar * progress, 0)
             ZStack {
                 // As in Arc, the window buttons go with the sidebar over the first half of the pull
                 // and come back with the library over the second; at rest they belong to whichever
                 // is showing.
-                TrafficLights(visible: lightsVisible || progress > 0, shift: lightsShift, alpha: abs(1 - 2 * progress))
+                // Vega's own buttons stand in for the system's when a look needs them: stacked down the icon
+                // sidebar, glass, or on hover.
+                let stacked = windowState.showsIconSidebar(nookSettings) && !onRight && progress == 0
+                    && (windowState.isSidebarVisible || lightsShift != .zero)
+                let own = stacked || nookSettings.windowButtonStyle != .standard
+                TrafficLights(visible: !own && (lightsVisible || progress > 0), shift: lightsShift, alpha: abs(1 - 2 * progress))
                     .frame(width: 0, height: 0)
                 LibraryPanel(width: width, shown: shown)
                 content
@@ -128,6 +133,14 @@ struct LibraryPushContainer<Content: View>: View {
                             .onTapGesture { LibraryMotion.close(windowState) }
                         if onRight { Color.clear.frame(width: shown).allowsHitTesting(false) }
                     }
+                }
+                // The floating sidebar lies over this view, so it carries its own (SidebarHoverOverlayView).
+                if own, lightsShift == .zero, lightsVisible || progress > 0,
+                   windowState.window?.styleMask.contains(.fullScreen) != true {
+                    Color.clear
+                        .allowsHitTesting(false)
+                        .windowButtons(nookSettings.windowButtonStyle, stacked: stacked)
+                        .opacity(abs(1 - 2 * progress))
                 }
                 // While it is open, a sideways swipe anywhere pushes it shut under the fingers.
                 if windowState.isSidebarMenuVisible {

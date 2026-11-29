@@ -81,7 +81,7 @@ public struct SpaceTab: View {
             if selectedOnPress {
                 selectedOnPress = false
             } else if isCurrentTab {
-                startRename(title)
+                if isDoubleClick { startRename(title) }
             } else {
                 if isRenaming { commitRename() }
                 tabs.select(item.id, in: windowState)
@@ -264,6 +264,15 @@ public struct SpaceTab: View {
         #if os(macOS)
         let flags = NSEvent.modifierFlags
         return key == .command ? flags.contains(.command) : flags.contains(.shift)
+        #else
+        return false
+        #endif
+    }
+
+    /// The first click of a double click selects the tab, the second renames it.
+    private var isDoubleClick: Bool {
+        #if os(macOS)
+        return NSApp.currentEvent?.clickCount == 2
         #else
         return false
         #endif

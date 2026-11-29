@@ -152,11 +152,11 @@ final class LinkPreviewService {
         request.httpShouldHandleCookies = false
         do {
             guard let limit else {
-                let (data, response) = try await URLSession.shared.data(for: request, delegate: RedirectGate())
+                let (data, response) = try await URLSession.cookieless.data(for: request, delegate: RedirectGate())
                 guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
                 return (data, http)
             }
-            let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: RedirectGate())
+            let (bytes, response) = try await URLSession.cookieless.bytes(for: request, delegate: RedirectGate())
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
                   !htmlOnly || http.mimeType?.contains("html") ?? true,
                   http.expectedContentLength <= Int64(limit) else { return nil }
