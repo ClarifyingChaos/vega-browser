@@ -2,6 +2,41 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.0 (2026-11-29)
+
+### New
+- **Capture** (⌘⇧2, File > Capture…, or Capture Page in the sidebar): click part of a page or drag an area, then save it to the Library, copy, save, send, edit or add it to an easel.
+- **Library Media** has filters, day headings, large previews, and Copy and Save on hover.
+- **Appearance:** Liquid Glass sidebar and toolbar, Standard, Glass or On hover window buttons, and an icons-only sidebar.
+- **Setup** now covers sync, importing from Chrome, Safari, Arc and Dia, extensions, your space, privacy, favorites and default browser. Settings > General > Run Setup repeats it.
+- **Forget When Closed:** pick a site, and its cookies and stored data go shortly after its last tab closes, and when Vega quits.
+- **Keep Awake** in the tab menu stops a tab being unloaded or archived.
+- **Error pages** have new animated artwork.
+
+### Changes
+- The floating sidebar glides in and out, and space colours blend as you switch.
+- The site menu is shorter, with the rest under **More**.
+- Renaming a tab needs a double-click. Double-click opens a download or media file.
+- Window buttons and sidebar buttons are lined up.
+
+### Fixes
+- Links clicked inside a mail message open.
+- Invoices and previews that a page opens in its own window are no longer blocked.
+- A tab where you chose or dropped a file is not unloaded or archived until you leave the page.
+- **Extensions** whose background stopped starting are repaired. Vega installs them again from their store at launch and keeps their data.
+- **Extension downloads** work, including image downloaders that saved nothing while saying they had.
+- Extensions that watch web requests are told which site asked for images, scripts and data.
+- The site menu closes when the Library opens.
+- Leftover "Nook" wording now says Vega, including **Add to Vega** in the Chrome Web Store.
+
+### Privacy and security
+Reviewed before release.
+- Vega's own requests (site icons, search suggestions, link previews, SponsorBlock, extension store) keep no cookies, and icon lookups drop the page's query.
+- Global Privacy Control is on, and link click reports (`ping`) are removed.
+- **Pop-ups:** a window a page opens blank is now let through and watched. It may show the page's own writing, the same site, a download, a PDF, sign-in, payment or a sent form; another web page closes it and shows "Pop-up Blocked". Text a page writes into that window itself is shown.
+- **Extension downloads** go only into the Downloads folder, never from a private window. An extension sees only its own and cannot open or delete files.
+- An extension repaired at launch is skipped if the new copy asks for more permissions.
+
 ## Vega 1.8.17 (2026-11-27)
 
 ### New
