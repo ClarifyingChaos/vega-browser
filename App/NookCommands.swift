@@ -139,7 +139,7 @@ struct NookCommands: Commands {
                     if KeyboardShortcutManager.textHasFocus, NSApp.keyWindow?.firstResponder?.undoManager?.canUndo == true {
                         NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
                     } else if let window = windowRegistry.activeWindow {
-                        browserManager.tabs.reopenLastClosed(in: window)
+                        browserManager.tabs.undoLast(in: window)
                     }
                 }
                 .modifier(dynamicShortcut(.undoCloseTab))

@@ -62,6 +62,7 @@ public final class NookSettingsService {
     private let sidebarIconsOnlyKey = "settings.sidebarIconsOnly"
     private let searchPageTextInHistoryKey = "settings.searchPageTextInHistory"
     private let hideWebContentBorderKey = "settings.hideWebContentBorder"
+    private let sidebarWhiteCardsKey = "settings.sidebarWhiteCards"
     private let siteSearchEntriesKey = "settings.siteSearchEntries"
     private let didFinishOnboardingKey = "settings.didFinishOnboarding"
     private let tabLayoutKey = "settings.tabLayout"
@@ -508,6 +509,13 @@ public final class NookSettingsService {
         }
     }
 
+    /// White cards on a quieter sidebar instead of the richer space colour.
+    public var sidebarWhiteCards: Bool {
+        didSet {
+            userDefaults.set(sidebarWhiteCards, forKey: sidebarWhiteCardsKey)
+        }
+    }
+
     /// The inset, rounded corners and shadow around the web view.
     public var hideWebContentBorder: Bool {
         didSet {
@@ -857,6 +865,7 @@ public final class NookSettingsService {
         self.windowButtonStyle = WindowButtonStyle(rawValue: userDefaults.string(forKey: windowButtonStyleKey) ?? "") ?? .standard
         self.sidebarIconsOnly = userDefaults.bool(forKey: sidebarIconsOnlyKey)
         self.searchPageTextInHistory = userDefaults.bool(forKey: searchPageTextInHistoryKey)
+        self.sidebarWhiteCards = userDefaults.bool(forKey: sidebarWhiteCardsKey)
         self.hideWebContentBorder = userDefaults.bool(forKey: hideWebContentBorderKey)
         self.tabLayout = TabLayout(rawValue: userDefaults.string(forKey: tabLayoutKey) ?? TabLayout.sidebar.rawValue) ?? .sidebar
         self.appearanceMode = AppearanceMode(rawValue: userDefaults.string(forKey: appearanceModeKey) ?? AppearanceMode.system.rawValue) ?? .system

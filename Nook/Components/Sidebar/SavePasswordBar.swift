@@ -13,6 +13,7 @@ import NookWeb
 import SwiftUI
 
 struct SavePasswordBar: View {
+    @Environment(\.nookBareCard) private var isBare
     @Environment(BrowserWindowState.self) private var windowState
     @State private var prompter = PasswordPrompter.shared
 
@@ -75,8 +76,7 @@ struct SavePasswordBar: View {
                 .controlSize(.large)
             }
             .padding(14)
-            .background(NookDesign.Radius.shape(NookDesign.Radius.lg).fill(Color.black))
-            .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).stroke(Color.white.opacity(0.18), lineWidth: 0.5))
+            .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg), bare: isBare)
             .padding(.horizontal, NookDesign.Spacing.sidebarInset)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .accessibilityElement(children: .contain)
@@ -84,8 +84,8 @@ struct SavePasswordBar: View {
     }
 }
 
-/// A second button on the prompt's black card: a light, clearly visible fill that matches the primary button's shape,
-/// since the system "bordered" look is dark grey on black and hardly reads as a button there.
+/// A second button on the prompt's dark card: a light, clearly visible fill that matches the primary button's shape,
+/// since the system "bordered" look is dark grey on it and hardly reads as a button there.
 private struct OnDarkSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

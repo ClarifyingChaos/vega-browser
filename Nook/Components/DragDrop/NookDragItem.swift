@@ -27,6 +27,10 @@ enum DropZoneID: Hashable {
     case section(Parent)
     /// A target without rows (space title, space switcher) that receives the item as a whole.
     case target(Parent)
+    /// The rows pinned below a space's folder.
+    case apart(spaceID: UUID)
+    /// The slot that takes New Tab's place during a drag, to pin below the folder.
+    case apartSlot(spaceID: UUID)
 }
 
 // MARK: - Drag Item

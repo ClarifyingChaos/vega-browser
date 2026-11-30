@@ -83,7 +83,8 @@ struct SidebarBottomBar: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, NookDesign.Spacing.md)
                         .frame(height: NookDesign.Size.iconButton)
-                        .background(Color.black.opacity(0.85), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                        .environment(\.colorScheme, .dark)
+                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), tint: .black.opacity(0.22))
                         .fixedSize()
                         .offset(x: NookDesign.SidebarChrome.button + NookDesign.Spacing.xs)
                         .allowsHitTesting(false)
@@ -102,58 +103,71 @@ struct SidebarBottomBar: View {
     /// Arc's create menu: space and folder, then page tools, then panes and tabs.
     private var newSpaceButton: some View {
         Menu {
-            Button("New Space", nookIcon: "plus.square.on.square") {
-                onNewSpaceTap()
-            }
-
-            Button("New Note", nookIcon: "note.text.badge.plus") {
-                browserManager.newNote()
-            }
-
-            Button("New Folder", nookIcon: "folder.badge.plus") {
-                if let spaceID = windowState.spaceID {
-                    tabs.createFolderForRename(in: .tabs(spaceID: spaceID), after: nil)
-                }
-            }
-
-            Divider()
-
-            Button("New Boost", nookIcon: "wand.and.stars") {
-                browserManager.openBoostPanel(in: windowState)
-            }
-            .disabled(!selectedPageIsWeb)
-
-            Button("New Easel", nookIcon: "scribble.variable") {
-                EaselManager.shared.newEasel()
-            }
-
-            Button("Capture Page…", nookIcon: "camera.viewfinder") {
-                browserManager.startCapture()
-            }
-            .disabled(!selectedPageIsWeb)
-
-            Button("Cast…", nookIcon: "airplayvideo") {
-                browserManager.castPage()
-            }
-            .disabled(!selectedPageIsWeb)
-
-            Divider()
-
-            Button("New Split", nookIcon: "rectangle.split.2x1") {
-                if let itemID = tabs.open(url: TabsController.homeURL, in: windowState, placement: .background) {
-                    browserManager.splitManager.enterSplit(with: itemID, in: windowState)
-                }
-            }
-            .disabled(windowState.selectedItemID == nil || windowState.split != nil)
-
-            Button("New Tab", nookIcon: "plus.square") {
-                commandPalette.open()
-            }
+            CreateMenuItems(onNewSpace: onNewSpaceTap)
         } label: {
             AnimatedIcon("plus-to-x", fallback: "plus", holdWhileHovered: true)
         }
         .menuStyle(.button)
         .nookSidebarIconButtons()
+    }
+}
+
+/// What the create menu offers, in the full sidebar's button and the icon sidebar's menu alike.
+struct CreateMenuItems: View {
+    let onNewSpace: () -> Void
+    @EnvironmentObject var browserManager: BrowserManager
+    @Environment(TabsController.self) private var tabs
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(CommandPalette.self) private var commandPalette
+
+    var body: some View {
+        Button("New Space", nookIcon: "plus.square.on.square") {
+            onNewSpace()
+        }
+
+        Button("New Note", nookIcon: "note.text.badge.plus") {
+            browserManager.newNote()
+        }
+
+        Button("New Folder", nookIcon: "folder.badge.plus") {
+            if let spaceID = windowState.spaceID {
+                tabs.createFolderForRename(in: .tabs(spaceID: spaceID), after: nil)
+            }
+        }
+
+        Divider()
+
+        Button("New Boost", nookIcon: "wand.and.stars") {
+            browserManager.openBoostPanel(in: windowState)
+        }
+        .disabled(!selectedPageIsWeb)
+
+        Button("New Easel", nookIcon: "scribble.variable") {
+            EaselManager.shared.newEasel()
+        }
+
+        Button("Capture Page…", nookIcon: "camera.viewfinder") {
+            browserManager.startCapture()
+        }
+        .disabled(!selectedPageIsWeb)
+
+        Button("Cast…", nookIcon: "airplayvideo") {
+            browserManager.castPage()
+        }
+        .disabled(!selectedPageIsWeb)
+
+        Divider()
+
+        Button("New Split", nookIcon: "rectangle.split.2x1") {
+            if let itemID = tabs.open(url: TabsController.homeURL, in: windowState, placement: .background) {
+                browserManager.splitManager.enterSplit(with: itemID, in: windowState)
+            }
+        }
+        .disabled(windowState.selectedItemID == nil || windowState.split != nil)
+
+        Button("New Tab", nookIcon: "plus.square") {
+            commandPalette.open()
+        }
     }
 
     private var selectedPageIsWeb: Bool {

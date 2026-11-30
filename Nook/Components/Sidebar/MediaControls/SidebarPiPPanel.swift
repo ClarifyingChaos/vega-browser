@@ -28,6 +28,8 @@ final class SidebarPiPController: PictureInPictureHolder {
     static let world = WKContentWorld.world(name: "NookPiP")
 
     private(set) var isFloating = false
+    /// False while the window's sidebar has no room for the video.
+    @ObservationIgnored var canDock: () -> Bool = { true }
     /// While the float panel is being dragged the sidebar shows its drop zone.
     private(set) var isDragging = false
     private(set) var isOverDock = false
@@ -307,7 +309,7 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// sidebar has no host, so the video stays afloat.
     /// `remember` is false when the panel sits snapped in the dock box, which is not its place.
     func dock(remember: Bool = true) {
-        guard isFloating, windowState?.isSidebarVisible == true else { return }
+        guard isFloating, windowState?.isSidebarVisible == true, canDock() else { return }
         Self.prefersFloat = false
         closeFloat(remember: remember)
         isFloating = false

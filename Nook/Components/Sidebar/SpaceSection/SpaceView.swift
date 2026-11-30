@@ -24,21 +24,27 @@ struct SpaceView: View {
     let spaceID: UUID
     let isActive: Bool
     @Binding var isSidebarHovered: Bool
-
+    /// The icon sidebar's form: the same list as icons, folders opening in place.
+    var isCompact = false
+    var onNewSpace: () -> Void
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
-    @Environment(TabOrganizerManager.self) private var tabOrganizerManager
     @Environment(\.nookSettings) private var nookSettings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isNewTabHovering = false
+    @State private var isTitleHovering = false
     @State private var isUserScrolling = false
     @State private var showsScrollIndicator = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.nookSidebarPalette) private var palette
     /// FORK: the scroll position, for the slim indicator drawn below (the system one is too thick).
     @State private var scrollMetrics = SlimScrollMetrics()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(spaceID: UUID, isActive: Bool, isSidebarHovered: Binding<Bool>) {
+    init(spaceID: UUID, isActive: Bool, isSidebarHovered: Binding<Bool>, isCompact: Bool = false, onNewSpace: @escaping () -> Void = {}) {
+        self.isCompact = isCompact
+        self.onNewSpace = onNewSpace
         self.spaceID = spaceID
         self.isActive = isActive
         self._isSidebarHovered = isSidebarHovered
@@ -55,33 +61,264 @@ struct SpaceView: View {
     }
 
     private var innerWidth: CGFloat {
-        max(outerWidth - NookDesign.Spacing.sidebarInset * 2, 0)
+        // The whole rail takes drops: a 36 pt strip lost a drag that wandered a few points sideways.
+        if isCompact { return SidebarWidth.rail }
+        return max(outerWidth - NookDesign.Spacing.sidebarInset * 2, 0)
     }
 
     var body: some View {
+        if isCompact { compactBody } else { fullBody }
+    }
+
+    /// As the full list, in order: the space folder, what is pinned apart from it, New Tab, then the tabs.
+    private var compactBody: some View {
         let rows = tabs.rows(space: spaceID)
-        // A folded pinned section still shows its selected tab, as Arc does.
-        let selected = windowState.spaceID == spaceID ? windowState.selectedItemID : nil
-        let pinned = rows.filter {
-            $0.section == .pinned && (!tabs.isPinnedCollapsed(space: spaceID) || $0.id == selected)
+        let split = splitPair(in: rows)
+        return ScrollView(.vertical) {
+            VStack(spacing: NookDesign.Spacing.xs) {
+                pinnedArea(rows: rows, split: split)
+                sectionList(.tabs(spaceID: spaceID), rows: rows.filter { $0.section == .tabs }, split: split, showsTail: true)
+            }
+            .frame(width: innerWidth)
+            .padding(.vertical, NookDesign.Spacing.sm)
+            .frame(maxWidth: .infinity)
+            .background(SystemScrollerHider())
         }
+        // `.never`, not `.hidden`: a Mac set to always show scroll bars ignores the latter.
+        .scrollIndicators(.never)
+    }
+
+    // MARK: - Space folder and pinned section
+
+    /// The space's folder (its title and the tabs in it), what is pinned apart from it, and New Tab.
+    @ViewBuilder
+    private func pinnedArea(rows: [Row], split: SplitPair?) -> some View {
+        let pinned = rows.filter { $0.section == .pinned }
+        let cut = pinned.firstIndex { $0.depth == 0 && $0.item.pinnedApart == true } ?? pinned.endIndex
+        let collapsed = tabs.isPinnedCollapsed(space: spaceID)
+        // A folded folder still shows its selected tab, as Arc does.
+        let selected = windowState.spaceID == spaceID ? windowState.selectedItemID : nil
+        let inFolder = pinned[..<cut].filter { !collapsed || $0.id == selected }
+        let apart = Array(pinned[cut...])
+
+        VStack(spacing: 0) {
+            if isCompact {
+                pinnedCell(collapsed: collapsed)
+            } else {
+                SpaceSwitcherTitle(spaceID: spaceID, onNewSpace: onNewSpace)
+            }
+            if !inFolder.isEmpty {
+                sectionList(.pinned(spaceID: spaceID), rows: inFolder, split: split, showsTail: false)
+            }
+        }
+        .padding(.horizontal, isCompact ? 0 : NookDesign.Spacing.xs)
+        .padding(.vertical, NookDesign.Spacing.xxs)
+        .frame(maxWidth: .infinity)
+        .background { folderShade(top: true, bottom: true) }
+        // The whole folder lights up for a drop on its title, rather than a box inside it.
+        .overlay {
+            if dragSession.isDragging, dragSession.activeZone == .target(.pinned(spaceID: spaceID)) {
+                NookDesign.Radius.shape(NookDesign.Tab.radius + NookDesign.Spacing.xxs)
+                    .strokeBorder(tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
+                    .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.sm : nil)
+                    .allowsHitTesting(false)
+            }
+        }
+
+        if !apart.isEmpty {
+            sectionRule
+            sectionList(.pinned(spaceID: spaceID), rows: apart, split: split, showsTail: false,
+                        zone: .apart(spaceID: spaceID))
+        }
+        sectionRule
+        // Its slot, so showing where to pin moves nothing under the pointer.
+        if dragSession.isDragging {
+            pinSlot
+        } else if isCompact {
+            IconCell(title: "New Tab", action: { commandPalette.open() }) {
+                NookSymbol("plus", size: NookDesign.Size.favicon)
+            }
+            .contextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
+        } else {
+            newTabButton
+                .contextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
+        }
+    }
+
+    /// On New Tab, so the pinned section can get a folder while it is still empty.
+    private func newPinnedFolder(after: UUID?) -> some View {
+        Button {
+            tabs.createFolderForRename(in: .pinned(spaceID: spaceID), after: after, apart: true)
+        } label: {
+            Label("New Pinned Folder", nookIcon: "folder.badge.plus")
+        }
+    }
+
+    private var sectionRule: some View {
+        Group {
+            // A divider tinted over its own grey came out nearly solid.
+            if let palette { Rectangle().fill(palette.line).frame(height: NookDesign.Size.hairlineWidth) } else { Divider() }
+        }
+        .padding(.horizontal, NookDesign.Spacing.md)
+    }
+
+    private var pinSlot: some View {
+        let zone = DropZoneID.apartSlot(spaceID: spaceID)
+        return NookDropZoneHostView(zoneID: zone, manager: dragSession, onDrop: { id in
+            tabs.pin(id, space: spaceID, apart: true, in: windowState)
+        }) {
+            emptySectionSlot(isActive: dragSession.activeZone == zone)
+                .overlay {
+                    if !isCompact {
+                        Text("Drag here to pin")
+                            .font(NookDesign.Font.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: innerWidth)
+        }
+    }
+
+    /// The darker ground a folder and what is in it sit on: the space's, and any open folder's.
+    private func folderShade(top: Bool, bottom: Bool) -> some View {
+        let radius = NookDesign.Tab.radius + NookDesign.Spacing.xxs
+        return UnevenRoundedRectangle(topLeadingRadius: top ? radius : 0, bottomLeadingRadius: bottom ? radius : 0,
+                                      bottomTrailingRadius: bottom ? radius : 0, topTrailingRadius: top ? radius : 0, style: .continuous)
+            .fill(palette?.field ?? Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08))
+            .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.sm : nil)
+    }
+
+    private func pinnedCell(collapsed: Bool) -> some View {
+        let parent = Parent.pinned(spaceID: spaceID)
+        let zone = DropZoneID.target(parent)
+        // What is in the space folder, not what is pinned below it.
+        let inside = tabs.children(of: parent).filter { $0.pinnedApart != true }
+        return NookDropZoneHostView(zoneID: zone, manager: dragSession, onDrop: { id in
+            tabs.pin(id, space: spaceID, apart: false, in: windowState)
+        }) {
+            IconCell(title: tabs.space(spaceID)?.name ?? "Pinned", height: NookDesign.Tab.height, plain: true, action: {
+                guard !inside.isEmpty else { return }
+                windowState.multiSelection.clear()
+                withAnimation(NookDesign.Motion.spring) { tabs.setPinnedCollapsed(!collapsed, space: spaceID) }
+            }) {
+                // As the title row: a chevron under the pointer when there is something to fold.
+                if isTitleHovering, !inside.isEmpty {
+                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                        .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                } else {
+                    spaceMark
+                }
+            }
+            .onHoverTracking { isTitleHovering = $0 }
+            .padding(.vertical, NookDesign.Tab.verticalInset)
+            .accessibilityValue(collapsed ? "Closed" : "Open")
+        }
+        .fixedSize()
+        .contextMenu {
+            Button {
+                tabs.setPinnedCollapsed(false, space: spaceID)
+                tabs.createFolderForRename(in: parent, after: inside.last?.id)
+            } label: {
+                Label("New Folder", nookIcon: "folder.badge.plus")
+            }
+            if windowState.privateTree == nil, let space = tabs.space(spaceID) {
+                Divider()
+                SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
+                    .environmentObject(browserManager)
+                    .environment(windowState)
+                    .environment(tabs)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var spaceMark: some View {
+        if let space = tabs.space(spaceID) {
+            if space.isAgent {
+                Image(systemName: "sparkles").foregroundStyle(NookDesign.Surface.agentGradient)
+            } else if SpaceIcon.isDot(space.icon) {
+                Circle().fill(space.accentColor).frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
+            } else {
+                SpaceIcon(space.icon).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Marks the icon cell a drop would go into.
+    private var dropRing: some View {
+        NookDesign.Radius.shape(NookDesign.Tab.radius)
+            .strokeBorder(tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
+            .frame(width: NookDesign.Size.chromeControl, height: NookDesign.Tab.height)
+    }
+
+    private func folderCell(_ item: Item, isDropTarget: Bool) -> some View {
+        let open = tabs.isOpen(folder: item.id)
+        let inside = contents(of: .folder(itemID: item.id))
+        // An open folder's icons sit on its ground; the folder's own cell draws no second box there.
+        return folderIcon(title: tabs.title(for: item), open: open, inside: inside, plain: open && !inside.isEmpty && !isDropTarget) {
+            // Nothing stays selected out of sight.
+            if open { windowState.multiSelection.clear() }
+            withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) }
+        }
+        // Ringed while a drag would drop into it.
+        .overlay { if isDropTarget { dropRing } }
+        .contextMenu {
+            FolderContextMenu(itemID: item.id, onRename: { SidebarRenameState.shared.itemID = item.id })
+                .environment(windowState)
+                .environment(tabs)
+        }
+        // The icon has no room for a name field, so the full row opens beside it.
+        .popover(isPresented: Binding(get: { SidebarRenameState.shared.itemID == item.id },
+                                      set: { if !$0, SidebarRenameState.shared.itemID == item.id { SidebarRenameState.shared.itemID = nil } }),
+                 arrowEdge: .trailing) {
+            TabFolderView(item: item, spaceID: spaceID)
+                .frame(width: 220)
+                .padding(NookDesign.Spacing.md)
+                .spacePopover(tabs.space(spaceID)?.accentColor)
+                .environment(windowState)
+                .environment(tabs)
+        }
+    }
+
+    /// A folder as one cell, as tall as a tab row so dragging counts it as one.
+    private func folderIcon(title: String, open: Bool, inside: [Item], plain: Bool, action: @escaping () -> Void) -> some View {
+        let selected = windowState.selectedItemID
+        return IconCell(title: title, selected: !open && inside.contains { $0.id == selected }, height: NookDesign.Tab.height,
+                        plain: plain, action: action) {
+            NookSymbol("folder", size: NookDesign.Size.favicon)
+                .foregroundStyle(open ? palette?.ink ?? tabs.space(spaceID)?.accentColor ?? .primary : .primary)
+                .overlay(alignment: .bottomTrailing) {
+                    if !open {
+                        Text("\(inside.filter { !$0.isFolder }.count)")
+                            .font(NookDesign.Font.micro)
+                            .padding(.horizontal, NookDesign.Spacing.xxs)
+                            .background(.black.opacity(0.7), in: Capsule())
+                            .foregroundStyle(.white)
+                            .offset(x: NookDesign.Spacing.sm, y: NookDesign.Spacing.sm)
+                    }
+                }
+        }
+        .padding(.vertical, NookDesign.Tab.verticalInset)
+        .accessibilityValue(open ? "Open" : "Closed")
+    }
+
+    /// Everything inside, at any depth.
+    private func contents(of parent: Parent) -> [Item] {
+        tabs.children(of: parent).flatMap { [$0] + contents(of: .folder(itemID: $0.id)) }
+    }
+
+    @ViewBuilder
+    private var fullBody: some View {
+        let rows = tabs.rows(space: spaceID)
         let regular = rows.filter { $0.section == .tabs }
         let split = splitPair(in: rows)
 
         ScrollView(.vertical) {
             VStack(spacing: NookDesign.Spacing.sectionGap) {
-                // An empty pinned section shows a drop slot only while a drag is on.
-                if !pinned.isEmpty {
-                    sectionList(.pinned(spaceID: spaceID), rows: pinned, split: split, showsTail: false)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
-                }
-
-                VStack(spacing: NookDesign.Spacing.sectionGap) {
-                    separatorAndNewTab(regular: regular, hasPinned: rows.contains { $0.section == .pinned })
-                    sectionList(.tabs(spaceID: spaceID), rows: regular, split: split, showsTail: true)
-                }
+                pinnedArea(rows: rows, split: split)
+                sectionList(.tabs(spaceID: spaceID), rows: regular, split: split, showsTail: true)
             }
-            .animation(reduceMotion || dragSession.isDragging ? nil : NookDesign.Motion.tabClose, value: pinned.isEmpty)
             .frame(minWidth: 0, maxWidth: innerWidth, alignment: .leading)
             // Inset the rows, not the scroll viewport: the indicator belongs at the sidebar edge.
             .padding(.horizontal, NookDesign.Spacing.sidebarInset)
@@ -139,10 +376,13 @@ struct SpaceView: View {
 
     // MARK: - Sections
 
-    private func sectionList(_ section: Parent, rows allRows: [Row], split: SplitPair?, showsTail: Bool) -> some View {
+    private func sectionList(_ section: Parent, rows allRows: [Row], split: SplitPair?, showsTail: Bool,
+                             zone: DropZoneID? = nil) -> some View {
         // The pair is one row at its anchor; the other half's own row is hidden.
         let rows = split.map { split in allRows.filter { !split.contains($0.id) || $0.id == split.anchorID } } ?? allRows
-        let zone = DropZoneID.section(section)
+        // The pinned section is two lists: the space folder's, and the one pinned apart from it.
+        let apart: Bool? = if case .pinned = section { if case .apart = zone { true } else { false } } else { nil }
+        let zone = zone ?? .section(section)
         let position = dragSession.dropPosition?.zone == zone ? dragSession.dropPosition : nil
         let isSource = dragSession.isDragging && dragSession.sourceZone == zone
         let isDestination = position != nil || (isSource && dragSession.dropPosition == nil && dragSession.activeZone == zone)
@@ -157,21 +397,29 @@ struct SpaceView: View {
             layout: .rows(rows),
             manager: dragSession,
             onDrop: { itemID, position in
-                let group = tabs.selectedItems(in: windowState)
-                let land = { tabs.drop(itemID, at: position, section: section, rows: rows) }
-                if group.contains(itemID) {
-                    tabs.dropGroup(group, dragged: itemID, drop: land)
-                    windowState.multiSelection.clear()
-                } else {
-                    land()
+                tabs.drop(itemID, in: windowState, apart: apart) {
+                    tabs.drop(itemID, at: position, section: section, rows: rows)
                 }
             }
         ) {
             VStack(spacing: 0) {
                 let content = Group {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        // Only a folder with rows showing: a lone row left by a folded section,
+                        // or an empty folder, would sit in a stray box.
+                        let open = (row.item.isFolder || row.hasChildren) && tabs.isOpen(folder: row.item.id)
+                        let deeper = index + 1 < rows.count && rows[index + 1].depth > row.depth
+                        let shaded = (row.depth > 0 && index > 0) || (open && deeper)
                         rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
-                            .padding(.leading, CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
+                            .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
+                            // A row's own fill stays inside its folder's ground.
+                            .padding(.horizontal, shaded && !isCompact ? NookDesign.Spacing.xs : 0)
+                            .background {
+                                if shaded {
+                                    folderShade(top: row.depth == 0,
+                                                bottom: index == rows.count - 1 || rows[index + 1].depth == 0)
+                                }
+                            }
                             .transition(.asymmetric(
                                 insertion: .identity,
                                 removal: .opacity
@@ -208,11 +456,14 @@ struct SpaceView: View {
                         .frame(minHeight: NookDesign.Size.dropTail, maxHeight: .infinity)
                 }
             }
-            .frame(minWidth: 0, maxWidth: innerWidth, alignment: .leading)
+            // Icons stay centred: the plain stack a drag swaps in is only as wide as its rows.
+            .frame(minWidth: 0, maxWidth: innerWidth, alignment: isCompact ? .center : .leading)
             .overlay(alignment: .topLeading) {
                 if !dragSession.isFinishingDrag, let gap = boundary, preview.gapIndex != nil {
                     dropLine
                         .padding(.leading, dropLineIndent)
+                        // Icon sidebar: as wide as a cell and centred on it, at any depth.
+                        .padding(.horizontal, isCompact ? (SidebarWidth.rail - NookDesign.Size.chromeControl) / 2 : 0)
                         .offset(y: CGFloat(gap) * NookDesign.Tab.stride)
                         .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: gap)
                         .allowsHitTesting(false)
@@ -222,7 +473,8 @@ struct SpaceView: View {
             // Rows have their own menus; this one covers the gaps and the tail of the section.
             .contextMenu {
                 Button {
-                    tabs.createFolderForRename(in: section, after: tabs.children(of: section).last?.id)
+                    // After the list's last top row, so a new pinned folder stays in this list.
+                    tabs.createFolderForRename(in: section, after: allRows.last { $0.depth == 0 }?.item.id)
                 } label: {
                     Label("New Folder", nookIcon: "folder.badge.plus")
                 }
@@ -235,14 +487,14 @@ struct SpaceView: View {
             .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
             .foregroundStyle(isActive ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
             .background(NookDesign.Radius.shape(NookDesign.Radius.md).fill(isActive ? NookDesign.Surface.fillPressed : Color.clear))
-            .frame(height: NookDesign.Tab.height)
+            .frame(width: isCompact ? NookDesign.Size.chromeControl : nil, height: NookDesign.Tab.height)
             .padding(.vertical, NookDesign.Tab.verticalInset)
             .animation(NookDesign.Motion.quick, value: isActive)
     }
 
     /// Leading inset of a drop line. The overlay spans the row including its depth padding.
     private var dropLineIndent: CGFloat {
-        CGFloat(dragSession.dropDepth) * NookDesign.Spacing.folderIndent
+        isCompact ? 0 : CGFloat(dragSession.dropDepth) * NookDesign.Spacing.folderIndent
     }
 
     private var dropLine: some View {
@@ -261,7 +513,7 @@ struct SpaceView: View {
     @ViewBuilder
     private func rowView(_ row: Row, zone: DropZoneID, split: SplitPair?, isDropTarget: Bool) -> some View {
         if let split, row.id == split.anchorID {
-            SplitTabRow(left: split.left, right: split.right, zoneID: zone)
+            SplitTabRow(left: split.left, right: split.right, zoneID: zone, compact: isCompact)
         } else {
             let session = tabs.session(for: row.item.id)
             let group = windowState.multiSelection.contains(row.id) ? tabs.selectedItems(in: windowState) : []
@@ -272,7 +524,12 @@ struct SpaceView: View {
                 zoneID: zone,
                 manager: dragSession
             ) {
-                if row.item.isFolder {
+                if isCompact, row.item.isFolder {
+                    folderCell(row.item, isDropTarget: isDropTarget)
+                } else if isCompact {
+                    SpaceTab(item: row.item, hasChildren: row.hasChildren, compact: true)
+                        .iconSidebarLabel(tabs.title(for: row.item))
+                } else if row.item.isFolder {
                     TabFolderView(item: row.item, spaceID: spaceID, isDropTarget: isDropTarget)
                 } else {
                     SpaceTab(item: row.item, hasChildren: row.hasChildren)
@@ -303,39 +560,7 @@ struct SpaceView: View {
         return SplitPair(left: left, right: right, anchorID: anchor)
     }
 
-    // MARK: - Separator and New Tab
-
-    private func separatorAndNewTab(regular: [Row], hasPinned: Bool) -> some View {
-        let looseTabs = regular.filter { $0.depth == 0 && !$0.item.isFolder }.map(\.item.id)
-        let kept = [windowState.selectedItemID, windowState.split?.leftItemID, windowState.split?.rightItemID].compactMap { $0 }
-        let clearable = tabs.tabsToClear(in: spaceID, keeping: kept)
-        let hasPinned = tabs.rows(space: spaceID).contains { $0.section == .pinned }
-        return VStack(spacing: NookDesign.Spacing.xs) {
-            // FORK: as in Arc, the rule appears only when there are pinned tabs to separate.
-            if false && hasPinned { SpaceSeparator( // FORK: the rule is gone; Clear Today is in the Tabs menu
-                isHovering: $isSidebarHovered,
-                // Clear keeps the window's current tabs; a tab goes with its whole trail.
-                onClear: { clearable.forEach(tabs.remove) },
-                onOrganize: nookSettings.tabOrganizerEnabled && tabOrganizerManager.isAvailable ? {
-                    Task {
-                        await tabOrganizerManager.organizeTabs(in: spaceID, using: tabs)
-                    }
-                } : nil,
-                isOrganizing: tabOrganizerManager.isOrganizing,
-                tabCount: looseTabs.count,
-                clearCount: clearable.count
-            )
-            .padding(.horizontal, NookDesign.Spacing.md) }
-
-            if !hasPinned, dragSession.isDragging {
-                // Reuse the New Tab slot, so revealing an empty pin target cannot push the
-                // whole list down beneath the pointer at the start of a drag.
-                sectionList(.pinned(spaceID: spaceID), rows: [], split: nil, showsTail: false)
-            } else {
-                newTabButton
-            }
-        }
-    }
+    // MARK: - New Tab
 
     private var newTabButton: some View {
         Button {
@@ -357,7 +582,7 @@ struct SpaceView: View {
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Tab.height)
             .frame(maxWidth: .infinity)
-            .background(isNewTabHovering ? NookDesign.Surface.hover : Color.clear)
+            .background(isNewTabHovering ? palette?.hover ?? NookDesign.Surface.hover : Color.clear)
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
             .padding(.vertical, NookDesign.Tab.verticalInset)

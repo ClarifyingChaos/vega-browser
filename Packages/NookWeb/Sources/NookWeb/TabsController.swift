@@ -71,9 +71,11 @@ public final class TabsController {
         flushSync()
         try store.scheduleRestore(name)
     }
-    @ObservationIgnored private(set) var undoStack: [Change] = []
-    /// Collects the changes of one multi-item intent into a single undo step (`grouped`).
-    @ObservationIgnored private var undoGroup: Change?
+    /// Moves and pins, newest last, for `undoLast`. Each step holds where things were before each edit in it.
+    @ObservationIgnored var moveSteps: [MoveStep] = []
+    /// Collects the edits of one multi-item intent into a single undo step (`grouped`).
+    @ObservationIgnored private var openStep: [[Placed]]?
+    @ObservationIgnored var isUndoingMove = false
     @ObservationIgnored private var isTerminating = false
 
     private struct HeldReport { var url: URL?; var title: String? }
@@ -216,21 +218,34 @@ public final class TabsController {
         store.flush()
     }
 
-    /// Runs `body` so every tree edit in it is one undo step.
+    /// Runs `body` so every move in it is one undo step.
     func grouped(_ body: () -> Void) {
-        guard undoGroup == nil else { return body() }
-        undoGroup = Change()
+        guard openStep == nil else { return body() }
+        openStep = []
         body()
-        let change = undoGroup ?? Change()
-        undoGroup = nil
-        pushUndo(change)
+        let edits = openStep ?? []
+        openStep = nil
+        remember(edits)
     }
 
-    func pushUndo(_ change: Change) {
-        guard !change.isEmpty else { return }
-        if undoGroup != nil { undoGroup?.merge(change); return }
-        undoStack.append(change)
-        if undoStack.count > Self.undoLimit { undoStack.removeFirst(undoStack.count - Self.undoLimit) }
+    func remember(_ edits: [[Placed]]) {
+        guard !edits.isEmpty, !isUndoingMove else { return }
+        if openStep != nil { openStep?.append(contentsOf: edits); return }
+        let moved = edits.first?.first?.id
+        let privateWindow = moved.flatMap { id in privateWindows.first { $0.privateTree?.item(id) != nil } }?.id
+        moveSteps.append(MoveStep(date: Date(), privateWindow: privateWindow, edits: edits))
+        if moveSteps.count > Self.undoLimit { moveSteps.removeFirst(moveSteps.count - Self.undoLimit) }
+    }
+
+    /// Where an item and everything in it sit, parents first.
+    func placements(_ ids: [UUID], _ owner: Owner) -> [Placed] {
+        let tree = tree(owner)
+        return ids.flatMap { tree.subtree(of: $0) }.compactMap { id in
+            guard let item = tree.item(id) else { return nil }
+            let siblings = tree.children(of: item.parent).map(\.id)
+            let after = siblings.firstIndex(of: id).flatMap { $0 > 0 ? siblings[$0 - 1] : nil }
+            return Placed(id: id, parent: item.parent, after: after, apart: item.pinnedApart == true)
+        }
     }
 
     /// Where an item or space lives.
@@ -268,17 +283,16 @@ public final class TabsController {
         }
     }
 
-    /// Runs one tree edit. Main-tree edits push their undo change and save; private edits never save.
+    /// Runs one tree edit. Main-tree edits save; private edits never do.
     /// Tree errors are logged and leave state unchanged.
     @discardableResult
-    func perform(_ owner: Owner, _ label: String, undoable: Bool = true, _ body: (inout TabTree) throws -> Change) -> Change? {
+    func perform(_ owner: Owner, _ label: String, _ body: (inout TabTree) throws -> Change) -> Change? {
         do {
             switch owner {
             case .main:
                 var copy = tree
                 let change = try body(&copy)
                 tree = copy
-                if undoable { pushUndo(change) }
                 // Assigning device notifies every observer, so only do it when pruning dropped something.
                 var pruned = device
                 pruned.prune(against: tree)
@@ -673,7 +687,7 @@ public final class TabsController {
         guard tree(owner).scope(of: itemID) == .synced else {
             // didCommit, didFinish and SPA reports repeat the same URL; an unchanged one must not republish the tree.
             if case .tab(let current, _) = tree(owner).item(itemID)?.kind, current == url { return }
-            perform(owner, "setURL", undoable: false) { try $0.setURL(itemID, url) }
+            perform(owner, "setURL") { try $0.setURL(itemID, url) }
             return
         }
         // Private windows keep no open-page state.
@@ -693,7 +707,7 @@ public final class TabsController {
             return
         }
         if case .tab(_, let current) = tree(owner).item(itemID)?.kind, current == title { return }
-        perform(owner, "setPageTitle", undoable: false) { try $0.setPageTitle(itemID, title) }
+        perform(owner, "setPageTitle") { try $0.setPageTitle(itemID, title) }
     }
 
     // MARK: - Device State Edits

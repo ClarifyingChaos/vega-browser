@@ -24,7 +24,7 @@ final class MediaControlsManager {
 
     /// List of media host domains that support media controls
     /// Add new domains here to expand support to other platforms
-    private let mediaHosts: [String] = [
+    private static let mediaHosts: [String] = [
         "youtube.com",
         "youtu.be"
         // Future: Add more platforms like "vimeo.com", "twitch.tv", etc.
@@ -48,7 +48,7 @@ final class MediaControlsManager {
     func findActiveMediaTab() -> PageSession? {
         // Fast path: check if the cached tab is still actively playing media
         if let cached = _cachedActiveMediaTab,
-           isMediaHostURL(cached.url),
+           Self.isMediaHostURL(cached.url),
            (cached.hasPlayingAudio || cached.hasPlayingVideo) {
             return cached
         }
@@ -62,7 +62,7 @@ final class MediaControlsManager {
         let allTabs = browserManager.tabs.sessions
 
         for tab in allTabs {
-            let isMediaHost = isMediaHostURL(tab.url)
+            let isMediaHost = Self.isMediaHostURL(tab.url)
             let hasAudio = tab.hasPlayingAudio
             let hasVideo = tab.hasPlayingVideo
 
@@ -89,7 +89,7 @@ final class MediaControlsManager {
     }
 
     /// Check if a URL is from a supported media host
-    private func isMediaHostURL(_ url: URL) -> Bool {
+    static func isMediaHostURL(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         return mediaHosts.contains(where: { host.contains($0) })
     }

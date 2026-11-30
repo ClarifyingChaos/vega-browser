@@ -227,7 +227,7 @@ extension BrowserManager: TabEventObserver {
         else { return }
 
         // No sidebar means nothing to anchor to, so fall back to the system PiP window.
-        guard windowState.isSidebarVisible, let controller = windowState.sidebarPiPController else {
+        guard windowState.showsVideoDock(nookSettings), let controller = windowState.sidebarPiPController else {
             PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true)
             return
         }
@@ -258,7 +258,7 @@ extension BrowserManager: TabEventObserver {
             let source = windowRegistry?.windows.values.compactMap(\.sidebarPiPController)
                 .first(where: { $0 !== target && $0.isShowing }),
             source.session?.isPrivate == false, source.isReady,
-            source.isFloating || windowState.isSidebarVisible
+            source.isFloating || windowState.showsVideoDock(nookSettings)
         else { return }
         target.adopt(from: source)
     }

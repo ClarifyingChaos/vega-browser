@@ -37,7 +37,23 @@ extension TabTree {
         try validate(parent: parent, placing: nil, isFolder: true)
         var change = Change()
         let order = placeKey(in: parent, after: after, excluding: id, change: &change, now: now)
-        record(&change, item: Item(id: id, parent: parent, order: order, kind: .folder, customTitle: title, modifiedAt: now))
+        var folder = Item(id: id, parent: parent, order: order, kind: .folder, customTitle: title, modifiedAt: now)
+        // Made next to an item pinned apart, it stays with it.
+        if case .pinned = parent { folder.pinnedApart = after.flatMap { item($0) }?.pinnedApart }
+        record(&change, item: folder)
+        return change
+    }
+
+    /// Puts pinned items below the space's folder, or back in it. Anything else is left alone.
+    @discardableResult
+    public mutating func setPinnedApart(_ ids: [UUID], _ apart: Bool, now: Date = Date()) -> Change {
+        var change = Change()
+        for id in ids {
+            guard var target = item(id), case .pinned = target.parent, (target.pinnedApart == true) != apart else { continue }
+            target.pinnedApart = apart ? true : nil
+            target.modifiedAt = now
+            record(&change, item: target)
+        }
         return change
     }
 
@@ -99,6 +115,8 @@ extension TabTree {
         var change = Change()
         for trail in trails { promoteChildren(of: trail, change: &change, now: now) }
         moving.order = placeKey(in: parent, after: after, excluding: id, change: &change, now: now)
+        // Which pinned group it is in is decided where it lands, not where it was.
+        if moving.parent != parent { moving.pinnedApart = nil }
         moving.parent = parent
         moving.modifiedAt = now
         record(&change, item: moving)

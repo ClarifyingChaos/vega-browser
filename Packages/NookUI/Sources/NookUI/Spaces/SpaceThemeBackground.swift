@@ -62,7 +62,7 @@ public struct SpaceChromeBackground: View {
                     }
                 }
         } else {
-            NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
+            NookDesign.Surface.containerGradient(accent: accent, isActive: isActive, whiteCards: settings.sidebarWhiteCards)
         }
     }
 
@@ -112,7 +112,36 @@ extension Color {
     }
 }
 
+/// Hands what it wraps the space's sidebar colours and text tints, in the appearance it is shown in.
+private struct SidebarPaletteScope: ViewModifier {
+    /// Nil where there are none: a private window, the Agent space.
+    let accent: Color?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.nookSettings) private var settings
+
+    func body(content: Content) -> some View {
+        if let accent {
+            let palette = SidebarPalette(accent: accent, cards: settings.sidebarWhiteCards, dark: colorScheme == .dark)
+            content
+                .environment(\.nookSidebarPalette, palette)
+                .foregroundStyle(palette.ink, palette.second, palette.third)
+        } else {
+            content
+        }
+    }
+}
+
 extension View {
+    /// The sidebar colours of `space`: its theme's first colour at full strength, else its accent.
+    public func sidebarPalette(for space: SpaceRecord?) -> some View {
+        let accent = space.flatMap { space -> Color? in
+            guard !space.isAgent else { return nil }
+            if let point = space.theme?.points.first { return Color(SpaceTheme.puckColor(point, dark: false)) }
+            return space.accentColor
+        }
+        return modifier(SidebarPaletteScope(accent: accent))
+    }
+
     /// Forces the theme's light or dark appearance on the chrome it wraps. Pages are not
     /// wrapped: a site keeps following the system, as in Arc.
     public func spaceThemeAppearance(_ theme: SpaceTheme?) -> some View {

@@ -18,6 +18,7 @@ struct URLBarView: View {
     @EnvironmentObject private var hoverManager: HoverSidebarManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) var nookSettings
+    @Environment(\.nookSidebarPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering: Bool = false
     @State private var showCheckmark: Bool = false
@@ -88,7 +89,7 @@ struct URLBarView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(colorScheme == .dark
                       ? Color.white.opacity(splitItemID == nil ? (isHovering ? 0.10 : 0.15) : 0)
-                      : Color.black.opacity(splitItemID == nil ? 0.08 : 0))
+                      : splitItemID == nil ? palette?.field ?? Color.black.opacity(0.08) : .clear)
         }
         // FORK: the load tint, in the space's colour (see PageLoadingProgressBar).
         .background(alignment: .leading) {

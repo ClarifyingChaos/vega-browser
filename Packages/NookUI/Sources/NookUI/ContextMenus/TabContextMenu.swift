@@ -85,6 +85,15 @@ public struct TabContextMenu: View {
                 windowState.multiSelection.clear()
                 tabs.pin(unpinned, to: .pinned(spaceID: spaceID))
             } label: {
+                Label("Pin \(unpinned.count) Tabs to Space", nookIcon: "pin")
+            }
+            Button {
+                windowState.multiSelection.clear()
+                tabs.drop(itemID, in: nil, apart: nil) {
+                    tabs.pin(unpinned, to: .pinned(spaceID: spaceID))
+                    tabs.setPinnedApart(unpinned, true)
+                }
+            } label: {
                 Label("Pin \(unpinned.count) Tabs", nookIcon: "pin")
             }
         }
@@ -144,6 +153,12 @@ public struct TabContextMenu: View {
                 tabs.pin(itemID, to: .pinned(spaceID: spaceID))
             } label: {
                 Label("Pin to Space", nookIcon: "pin")
+            }
+            // Below the space folder, on its own.
+            Button {
+                tabs.pin(itemID, space: spaceID, apart: true, in: windowState)
+            } label: {
+                Label("Pin", nookIcon: "pin")
             }
         }
 

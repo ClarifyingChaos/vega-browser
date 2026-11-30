@@ -103,9 +103,21 @@ public extension View {
     /// Tab card shared by sidebar rows, split rows and native drag previews: the theme-tinted
     /// selection fill, a hover fill, and a continuous `Tab.radius` shape.
     func nookTabSurface(selected: Bool, hovered: Bool = false) -> some View {
+        modifier(TabSurface(selected: selected, hovered: hovered))
+    }
+}
+
+private struct TabSurface: ViewModifier {
+    let selected: Bool
+    let hovered: Bool
+    @Environment(\.nookSidebarPalette) private var palette
+
+    func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
-        return clipShape(shape)
-            .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.hover : .clear))
+        let fill = selected ? palette?.selection ?? NookDesign.Surface.selection
+            : hovered ? palette?.hover ?? NookDesign.Surface.hover : .clear
+        content.clipShape(shape)
+            .background(shape.fill(fill))
             .contentShape(shape)
     }
 }

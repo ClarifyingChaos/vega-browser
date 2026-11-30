@@ -6,6 +6,30 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.1 (2026-11-30)
+
+### New
+- **A pinned section of its own:** each space's name and pinned tabs now sit together as the space folder. Below it, drag tabs and folders onto the New Tab slot, choose Pin on a tab, or right-click New Tab for a New Pinned Folder, to keep them pinned apart; they stay visible when the space folder is folded. Tabs already pinned stay in the space folder.
+- **Undo for moving and pinning:** Command-Z takes back the last move or pin, or reopens the last closed tab, whichever happened later.
+
+### Changes
+- **Icons-only sidebar, tidied:** Favorites sit in one cell, folders and the space's pinned tabs open in place under their cells, only the current space shows (click it for the list), and names appear on hover. Open lists and cards take the space's colour.
+- **It does what the full sidebar does:** dragging tabs and folders in and out, pinning by dragging onto the space's cell, new pinned folders from its menu, reordering favorites, child tabs, selecting several tabs, tab, folder and space menus, close and sound buttons on tab icons, media controls, Cast, save password, updates, notes, the bottom bar's menu on a right click of the Library, and swiping between spaces.
+- **Appearance settings** have a live preview above shorter rows.
+- **Sidebar colours:** in light and dark themes the sidebar carries more of the space's colour, with deeper fields, folders and text. Appearance has a White cards style instead.
+- Highlights no longer draw a box inside the folder's box.
+- With the sidebar on the right, the title row mirrors the left one: reload, back, forward, the sidebar button, then the window buttons with close at the edge.
+- The floating sidebar is easier to tell apart from the page.
+- Recent downloads open when the pointer rests on the Library icon.
+- The media, Cast and save password cards are translucent instead of black.
+
+### Fixes
+- The Library's first heading is no longer cut off, and the line under its search field is gone.
+
+### Privacy and security
+- Nothing new leaves your Mac. The one new saved detail, whether a pinned tab sits below the space folder, is kept with your pinned tabs and syncs only if you have sync on.
+- The history behind Command-Z is kept in memory only and is gone when Vega quits. A private window's moves can only be undone in that window.
+
 ## Vega 1.9.0 (2026-11-29)
 
 ### New

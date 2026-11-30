@@ -44,7 +44,6 @@ struct SidebarHoverOverlayView: View {
 
                 if hoverManager.isOverlayVisible {
                     SpacesSideBarView()
-                        .spaceThemeAppearance(overlayTheme)
                         .frame(width: windowState.shownSidebarWidth(nookSettings))
                         .environmentObject(browserManager)
                         .environment(windowState)
@@ -53,14 +52,16 @@ struct SidebarHoverOverlayView: View {
                         .frame(maxHeight: .infinity)
                         // Clip the floating surface, not descendants: the expanded address
                         // panel is anchored here but deliberately extends over the page.
-                        // FORK: the floating sidebar sits over the page, so it is Liquid Glass tinted with
-                        // the space's color (HIG, Sidebars), not an opaque card.
-                        .nookGlassSurface(in: NookDesign.Radius.shape(cornerRadius), tint: overlayTint)
+                        // FORK: the floating sidebar sits over the page, so it is a solid panel in the space's colour
+                        // with a bright edge: through glass, its names got lost in whatever lay behind.
+                        .modifier(FloatingSidebarSurface(accent: overlayAccent, radius: cornerRadius))
+                        .spaceThemeAppearance(overlayTheme)
                         // The system's buttons ride into the panel (WindowView); Vega's have to be part of it, or
                         // the panel covers them.
                         .windowButtons(nookSettings.windowButtonStyle, stacked: windowState.showsIconSidebar(nookSettings),
-                                       shown: nookSettings.sidebarPosition == .left
-                                           && (windowState.showsIconSidebar(nookSettings) || nookSettings.windowButtonStyle != .standard)
+                                       onRight: nookSettings.sidebarPosition == .right,
+                                       shown: (windowState.showsIconSidebar(nookSettings) || nookSettings.sidebarPosition == .right
+                                               || nookSettings.windowButtonStyle != .standard)
                                            && windowState.window?.styleMask.contains(.fullScreen) != true)
                         .nookElevation(.floating)
                         .alwaysArrowCursor()
@@ -82,7 +83,22 @@ struct SidebarHoverOverlayView: View {
         return browserManager.tabs.space(spaceID)?.theme
     }
 
-    private var overlayTint: Color {
-        (windowState.isIncognito ? SpaceGradient.incognito.primaryColor : browserManager.gradientColorManager.accentColor).opacity(0.35)
+    private var overlayAccent: Color {
+        windowState.isIncognito ? SpaceGradient.incognito.primaryColor : browserManager.gradientColorManager.accentColor
+    }
+}
+
+private struct FloatingSidebarSurface: ViewModifier {
+    let accent: Color
+    let radius: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = NookDesign.Radius.shape(radius)
+        content
+            .background(shape.fill(Color.spacePanel(accent, dark: colorScheme == .dark))
+                .shadow(color: .black.opacity(0.45), radius: 24, y: 10))
+            .overlay(shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.3) : Color.black.opacity(0.18), lineWidth: 1)
+                .allowsHitTesting(false))
     }
 }

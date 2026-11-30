@@ -14,6 +14,7 @@ import NookWeb
 /// Shown once after an update, in the update notification's slot. The whole card opens the
 /// Updates page in Settings; the corner button dismisses it. Either way it is gone until the next version.
 struct SidebarWhatsNewCard: View {
+    @Environment(\.nookBareCard) private var isBare
     @EnvironmentObject var browserManager: BrowserManager
     @State private var isHovering = false
 
@@ -34,7 +35,7 @@ struct SidebarWhatsNewCard: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, NookDesign.Spacing.lg)
-                .padding(.vertical, NookDesign.Spacing.md)
+                .padding(.vertical, isBare ? NookDesign.Spacing.lg : NookDesign.Spacing.md)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -52,7 +53,7 @@ struct SidebarWhatsNewCard: View {
                     .padding(NookDesign.Spacing.xs)
                 }
             }
-            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .sidebarCardSurface(bare: isBare)
             .onHoverTracking { isHovering = $0 }
             .animation(NookDesign.Motion.quick, value: isHovering)
             .transition(.opacity.combined(with: .move(edge: .bottom)))

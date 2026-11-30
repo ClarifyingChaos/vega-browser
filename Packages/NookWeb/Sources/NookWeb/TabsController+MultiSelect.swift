@@ -10,10 +10,14 @@ import Foundation
 import NookTabsCore
 
 extension TabsController {
-    /// The window's multi-selected tabs in sidebar order. Empty unless two or more are visible.
+    /// The window's multi-selected tabs in sidebar order. Empty unless two or more are. Folded folders count: the
+    /// icon sidebar selects in a list beside one, whatever the full sidebar shows.
     public func selectedItems(in window: BrowserWindowState) -> [UUID] {
         guard let spaceID = window.spaceID, window.multiSelection.ids.count > 1 else { return [] }
-        let ids = rows(space: spaceID).map(\.id).filter(window.multiSelection.contains)
+        func all(under parent: Parent) -> [UUID] {
+            children(of: parent).flatMap { [$0.id] + all(under: .folder(itemID: $0.id)) }
+        }
+        let ids = (all(under: .pinned(spaceID: spaceID)) + all(under: .tabs(spaceID: spaceID))).filter(window.multiSelection.contains)
         return ids.count > 1 ? ids : []
     }
 
@@ -42,6 +46,36 @@ extension TabsController {
                 previous = id
             }
         }
+    }
+
+    /// Which side of the space folder pinned items sit on.
+    public func setPinnedApart(_ itemIDs: [UUID], _ apart: Bool) {
+        guard let owner = itemIDs.first.flatMap({ owner(ofItem: $0) }) else { return }
+        let before = placements(itemIDs, owner)
+        guard perform(owner, "setPinnedApart", { $0.setPinnedApart(itemIDs, apart) }) != nil else { return }
+        if placements(itemIDs, owner) != before { remember([before]) }
+    }
+
+    /// A drop in the sidebar, taking the rest of a selection along when the dragged item is part of it. `apart` puts
+    /// what lands in the pinned section inside the space folder or below it. One undo step.
+    public func drop(_ itemID: UUID, in window: BrowserWindowState?, apart: Bool?, land: () -> Void) {
+        let selected = window.map { selectedItems(in: $0) } ?? []
+        let ids = selected.contains(itemID) ? selected : [itemID]
+        grouped {
+            if ids.count > 1 {
+                dropGroup(ids, dragged: itemID, drop: land)
+                window?.multiSelection.clear()
+            } else {
+                land()
+            }
+            if let apart { setPinnedApart(ids, apart) }
+        }
+    }
+
+    /// Pins to the end of the space folder, or of the pinned section below it.
+    public func pin(_ itemID: UUID, space spaceID: UUID, apart: Bool, in window: BrowserWindowState?) {
+        let parent = Parent.pinned(spaceID: spaceID)
+        drop(itemID, in: window, apart: apart) { pin(itemID, to: parent) }
     }
 
     /// A folder where the first item sits, holding all of them.

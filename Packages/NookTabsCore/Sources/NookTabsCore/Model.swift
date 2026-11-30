@@ -78,6 +78,9 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     public var deletedAt: Date?
     /// Unused here; see `LiveSource`.
     public var live: LiveSource?
+    /// On a pinned section's own item: pinned below the space's folder rather than in it. Nil is in the folder, where
+    /// everything pinned before this was; an older Vega ignores it and shows one list.
+    public var pinnedApart: Bool?
 
     public init(id: UUID = UUID(), parent: Parent, order: OrderKey, kind: ItemKind, customTitle: String? = nil, modifiedAt: Date = Date(), deletedAt: Date? = nil, live: LiveSource? = nil) {
         self.id = id

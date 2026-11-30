@@ -37,6 +37,8 @@ struct SpacesSideBarView: View {
 
     var body: some View {
         sidebarContent
+            // The parts outside the space pages: title row, address bar, bottom bar and the icon sidebar.
+            .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) })
             .contentShape(Rectangle())
             // Through a panel's cover: a hidden sidebar is held open by this.
             .onHoverTracking(throughCover: true) { state in
@@ -79,10 +81,18 @@ struct SpacesSideBarView: View {
             // The library floats over the window (`LibraryOverlay`), so the sidebar keeps its content.
             if windowState.spaceDraftTheme != nil {
                 SpaceCreationSidebar()
-                    .padding(.top, nookSettings.sidebarPosition == .left ? NookDesign.Spacing.sidebarTop : NookDesign.Spacing.sidebarInset)
+                    .padding(.top, NookDesign.Spacing.sidebarTop)
                     .transition(.opacity)
             } else if nookSettings.sidebarIconsOnly {
                 IconSidebar(onNewSpace: showSpaceCreationDialog)
+                    // Dragging needs to know where the sidebar is, as in the full one.
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear
+                                .onAppear { updateSidebarScreenFrame(geo) }
+                                .onChange(of: geo.frame(in: .global)) { _, _ in updateSidebarScreenFrame(geo) }
+                        }
+                    )
                     .transition(.opacity)
             } else {
                 mainSidebarContent
@@ -97,12 +107,6 @@ struct SpacesSideBarView: View {
 
     private var mainSidebarContent: some View {
         return VStack(spacing: NookDesign.Spacing.sectionGap) {
-            // History buttons: share the traffic-light row on the left, their own row on the right.
-            if nookSettings.sidebarPosition != .left {
-                titleRow
-                    .padding(.horizontal, NookDesign.Spacing.sidebarInset)
-            }
-
             // Header (URL bar and its anchored suggestions)
             SidebarHeader(isSidebarHovered: isSidebarHovered)
                 .environmentObject(browserManager)
@@ -189,15 +193,14 @@ struct SpacesSideBarView: View {
             .environment(windowState)
             .allowsHitTesting(!windowState.isExtensionLibraryVisible)
         }
-        // Extra top padding when sidebar is on the left to avoid overlapping native traffic light buttons
-        .padding(.top, nookSettings.sidebarPosition == .left ? NookDesign.Spacing.sidebarTop : NookDesign.Spacing.sidebarInset)
+        // Room for the title row, which shares its line with the window buttons on whichever side the sidebar is.
+        .padding(.top, NookDesign.Spacing.sidebarTop)
         .overlay(alignment: .topLeading) {
-            if nookSettings.sidebarPosition == .left {
-                titleRow
-                    .frame(height: NookDesign.Spacing.sidebarTop)
-                    .padding(.leading, NookDesign.SidebarChrome.trafficLightsInset)
-                    .padding(.trailing, 6) // FORK: Arc's reload button ends 6 pt from the edge
-            }
+            titleRow
+                .frame(height: NookDesign.Spacing.sidebarTop)
+                // FORK: Arc's reload button ends 6 pt from the edge.
+                .padding(.leading, nookSettings.sidebarPosition == .left ? NookDesign.SidebarChrome.trafficLightsInset : 6)
+                .padding(.trailing, nookSettings.sidebarPosition == .left ? 6 : NookDesign.SidebarChrome.trafficLightsInset)
         }
         .padding(.bottom, 5) // FORK: Arc's bottom bar ends 9 pt from the window edge (40 pt bar, 32 pt buttons)
         .background(
@@ -438,17 +441,11 @@ struct SpacesSideBarView: View {
                 .padding(.bottom, NookDesign.Spacing.sectionGap)
             }
 
-            // Between favorites and pinned tabs, as in Arc.
-            SpaceSwitcherTitle(spaceID: space.id, onNewSpace: showSpaceCreationDialog)
-                .environment(tabs)
-                .environment(windowState)
-                .padding(.horizontal, NookDesign.Spacing.sidebarInset)
-                .padding(.bottom, NookDesign.Spacing.sectionGap)
-
             SpaceView(
                 spaceID: space.id,
                 isActive: windowState.spaceID == space.id,
-                isSidebarHovered: $isSidebarHovered
+                isSidebarHovered: $isSidebarHovered,
+                onNewSpace: showSpaceCreationDialog
             )
             // Pages are separate hosting views and inherit nothing; a split row needs `tabs`.
             .environmentObject(browserManager)
@@ -478,24 +475,35 @@ struct SpacesSideBarView: View {
         }
     }
 
+    /// Toggle then history from the window buttons outwards, so a sidebar on the right mirrors one on the left.
     private func titleRow(showsHistory: Bool) -> some View {
-        HStack(spacing: NookDesign.SidebarChrome.gap) {
-            Button {
-                browserManager.toggleSidebar(for: windowState)
-            } label: {
-                AnimatedIcon("sidebar", fallback: nookSettings.sidebarPosition == .left ? "sidebar.left" : "sidebar.right")
-                    .scaleEffect(x: nookSettings.sidebarPosition == .left ? 1 : -1)
-            }
-            .accessibilityLabel("Toggle Sidebar")
-            .nookSidebarIconButtons()
-            .sidebarViewMenu(nookSettings)
+        let onRight = nookSettings.sidebarPosition == .right
+        let history = showsHistory && !nookSettings.topBarAddressView
+        return HStack(spacing: NookDesign.SidebarChrome.gap) {
+            if !onRight { sidebarToggle }
+            if onRight, history { historyButtons(reloadFirst: true) }
             Spacer(minLength: 0)
-            if showsHistory, !nookSettings.topBarAddressView {
-                SidebarHistoryButtons()
-                    .environmentObject(browserManager)
-                    .environment(windowState)
-            }
+            if !onRight, history { historyButtons(reloadFirst: false) }
+            if onRight { sidebarToggle }
         }
+    }
+
+    private var sidebarToggle: some View {
+        Button {
+            browserManager.toggleSidebar(for: windowState)
+        } label: {
+            AnimatedIcon("sidebar", fallback: nookSettings.sidebarPosition == .left ? "sidebar.left" : "sidebar.right")
+                .scaleEffect(x: nookSettings.sidebarPosition == .left ? 1 : -1)
+        }
+        .accessibilityLabel("Toggle Sidebar")
+        .nookSidebarIconButtons()
+        .sidebarViewMenu(nookSettings)
+    }
+
+    private func historyButtons(reloadFirst: Bool) -> some View {
+        SidebarHistoryButtons(reloadFirst: reloadFirst)
+            .environmentObject(browserManager)
+            .environment(windowState)
     }
 
     // MARK: - Dialogs
@@ -583,6 +591,8 @@ private struct SpaceThemeScope: ViewModifier {
         let space = tabs.space(spaceID)
         let theme = isIncognito || space?.isAgent == true ? nil : space?.theme
         content
+            // Inside the forced scheme below, which decides whether the light colours apply.
+            .sidebarPalette(for: isIncognito ? nil : space)
             .environment(\.nookUsesDefaultSpaceTheme, space?.theme == nil)
             .transformEnvironment(\.colorScheme) { scheme in
                 switch theme?.mode {

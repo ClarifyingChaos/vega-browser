@@ -65,7 +65,11 @@ final class NookDragPreviewWindow: NSWindow {
         let grabFraction = manager.sourceRowFrame.width > 0 ? manager.grabOffset.x / manager.sourceRowFrame.width : 0.5
         // Follow both pointer axes, including inside the sidebar. Drop targets choose
         // the insertion slot; they must never pin the floating card to the sidebar edge.
-        let x = point.x - cardWidth * grabFraction
+        // Beside the pointer for an icon-sidebar cell: on it, the card hid the drop ring and line.
+        let isIconCell = !isTile && manager.sourceRowFrame.width <= NookDesign.Size.chromeControl
+        let beside = NookDesign.Size.chromeControl / 2
+        let x = !isIconCell ? point.x - cardWidth * grabFraction
+            : manager.isInRightHalf ? point.x - beside - cardWidth : point.x + beside
         let y = point.y - manager.grabOffset.y - cardHeight / 2
         let frame = CGRect(x: x - inset, y: y - inset, width: cardWidth + inset * 2, height: cardHeight + inset * 2)
         if frame.size != self.frame.size { setFrame(frame, display: true) }
@@ -98,6 +102,8 @@ private struct NookDragPreviewContent: View {
         GeometryReader { geometry in
             let inset = NookDesign.Tab.previewPadding
             let size = CGSize(width: max(1, geometry.size.width - inset * 2), height: max(1, geometry.size.height - inset * 2))
+            // An icon-sidebar cell has room for the icon alone, centred.
+            let iconOnly = isTile || size.width <= NookDesign.Size.chromeControl
             ZStack {
                 // Keep the space's colored material under the same selected-tab surface.
                 SpaceChromeBackground(theme: manager.draggedTheme, accent: manager.draggedAccent, isActive: true, blursBehind: false)
@@ -112,7 +118,7 @@ private struct NookDragPreviewContent: View {
                             .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                             .foregroundStyle(.secondary)
                     }
-                    if !isTile {
+                    if !iconOnly {
                         Text(manager.draggedItem?.title ?? "")
                             .font(NookDesign.Tab.font)
                             .lineLimit(1)
@@ -127,8 +133,8 @@ private struct NookDragPreviewContent: View {
                         }
                     }
                 }
-                .padding(.horizontal, NookDesign.Spacing.rowPadding)
-                            }
+                .padding(.horizontal, iconOnly ? 0 : NookDesign.Spacing.rowPadding)
+            }
             .frame(width: size.width, height: size.height)
             .clipShape(NookDesign.Radius.shape(isTile ? NookDesign.Radius.lg : NookDesign.Tab.radius))
             .shadow(color: .black.opacity(NookDesign.Tab.liftShadowOpacity), radius: NookDesign.Tab.liftShadowRadius, y: NookDesign.Tab.liftShadowY)

@@ -23,8 +23,6 @@ struct SpacesListItem: View {
     /// Draw a plain dot whatever the icon; the Agent space keeps its mark.
     let forceDot: Bool
 
-    @State private var showThemePicker = false
-    @State private var showsIconPicker = false
     @State private var showsName = false
     @State private var nameTask: Task<Void, Never>?
     @Environment(\.tabActions) private var actions
@@ -80,33 +78,7 @@ struct SpacesListItem: View {
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .padding(.vertical, NookDesign.Spacing.sm)
         }
-        .popover(isPresented: $showThemePicker, arrowEdge: .top) {
-            SpaceThemeEditor(space: space)
-                .environment(tabs)
-        }
-        .popover(isPresented: $showsIconPicker) {
-            SpaceIconPicker(icon: Binding(
-                get: { tabs.space(space.id)?.icon ?? space.icon },
-                set: { tabs.updateSpace(space.id, name: nil, icon: $0, accentHex: nil) }
-            ), onSelect: { showsIconPicker = false })
-        }
-        .contextMenu {
-            if !space.isAgent {
-                Button("Change Icon or Emoji…", systemImage: "face.smiling") {
-                    DispatchQueue.main.async { showsIconPicker = true }
-                }
-                Divider()
-            }
-            SpaceContextMenu(
-                space: space,
-                onEditThemeColor: { showThemePicker = true },
-                canDelete: tabs.switchableSpaces(for: windowState).count > 1,
-                onOpenSettings: { actions?.openSpaceSettings() },
-                onDeleteSpace: { tabs.deleteSpace(space.id) }
-            )
-            .environment(tabs)
-            .environment(\.tabActions, actions)
-        }
+        .spaceMenu(space)
     }
 
     // MARK: - Dot
@@ -133,5 +105,50 @@ struct SpacesListItem: View {
             .fill(space.accentColor.opacity(0.45 + 0.55 * selection))
             .frame(width: size, height: size)
             .animation(NookDesign.Motion.standard, value: isActive)
+    }
+}
+
+extension View {
+    /// A space's right-click menu with the pickers it opens: the full sidebar's dot and the icon sidebar's cell.
+    public func spaceMenu(_ space: SpaceRecord) -> some View { modifier(SpaceMenu(space: space)) }
+}
+
+private struct SpaceMenu: ViewModifier {
+    let space: SpaceRecord
+    @Environment(TabsController.self) private var tabs
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(\.tabActions) private var actions
+    @State private var showThemePicker = false
+    @State private var showsIconPicker = false
+
+    func body(content: Content) -> some View {
+        content
+            .popover(isPresented: $showThemePicker, arrowEdge: .top) {
+                SpaceThemeEditor(space: space)
+                    .environment(tabs)
+            }
+            .popover(isPresented: $showsIconPicker) {
+                SpaceIconPicker(icon: Binding(
+                    get: { tabs.space(space.id)?.icon ?? space.icon },
+                    set: { tabs.updateSpace(space.id, name: nil, icon: $0, accentHex: nil) }
+                ), onSelect: { showsIconPicker = false })
+            }
+            .contextMenu {
+                if !space.isAgent {
+                    Button("Change Icon or Emoji…", systemImage: "face.smiling") {
+                        DispatchQueue.main.async { showsIconPicker = true }
+                    }
+                    Divider()
+                }
+                SpaceContextMenu(
+                    space: space,
+                    onEditThemeColor: { showThemePicker = true },
+                    canDelete: tabs.switchableSpaces(for: windowState).count > 1,
+                    onOpenSettings: { actions?.openSpaceSettings() },
+                    onDeleteSpace: { tabs.deleteSpace(space.id) }
+                )
+                .environment(tabs)
+                .environment(\.tabActions, actions)
+            }
     }
 }

@@ -16,15 +16,15 @@ import NookWeb
 /// The row being renamed inline. Shared so a context menu can start a rename on its row.
 @MainActor
 @Observable
-final class SidebarRenameState {
-    static let shared = SidebarRenameState()
-    var itemID: UUID?
+public final class SidebarRenameState {
+    public static let shared = SidebarRenameState()
+    public var itemID: UUID?
 }
 
 extension TabsController {
     /// Creates a "New Folder" under `parent` after `after` and starts renaming it inline.
-    public func createFolderForRename(in parent: Parent, after: UUID?) {
-        guard let folderID = createFolder(title: "New Folder", in: parent, after: after) else { return }
+    public func createFolderForRename(in parent: Parent, after: UUID?, apart: Bool = false) {
+        guard let folderID = createFolder(title: "New Folder", in: parent, after: after, apart: apart) else { return }
         if case .folder(let outer) = parent { openFolder(outer) }
         SidebarRenameState.shared.itemID = folderID
     }

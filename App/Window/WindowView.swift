@@ -53,8 +53,9 @@ struct WindowView: View {
             LibraryPushContainer(
                 lightsVisible: windowState.isSidebarVisible || hoverSidebarManager.isOverlayVisible || nookSettings.topBarAddressView, // FORK: the toolbar has room for them
                 // FORK: in the hover panel the buttons sit inside it, as in Arc (the panel is inset 8 pt).
-                lightsShift: !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible && nookSettings.sidebarPosition == .left
-                    ? CGSize(width: NookDesign.Spacing.md, height: NookDesign.Spacing.md) : .zero) {
+                lightsShift: !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible
+                    ? CGSize(width: nookSettings.sidebarPosition == .left ? NookDesign.Spacing.md : -NookDesign.Spacing.md,
+                             height: NookDesign.Spacing.md) : .zero) {
                 SidebarWebViewStack()
             }
             .environmentObject(browserManager)
@@ -104,6 +105,10 @@ struct WindowView: View {
             }
         }
 
+        .overlayPreferenceValue(IconSidebarLabelKey.self) { label in
+            IconSidebarLabelOverlay(label: label)
+                .zIndex(7100)
+        }
         .overlayPreferenceValue(FavoritePreviewAnchorKey.self) { anchor in
             FavoritePreviewOverlay(anchor: anchor)
                 .zIndex(7000)

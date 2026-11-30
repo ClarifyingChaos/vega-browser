@@ -13,6 +13,7 @@ import NookUI
 import NookSettings
 
 struct SidebarUpdateNotification: View {
+    @Environment(\.nookBareCard) private var isBare
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) var settingsManager
@@ -61,7 +62,9 @@ struct SidebarUpdateNotification: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
 
-                    if isExpanded {
+                    // In a panel of its own the card stays open: growing on hover resizes the panel, which moves
+                    // the card from under the pointer, which shrinks it again.
+                    if isExpanded || isBare {
                         Button(action: {
                             installUpdate(wasDownloaded: availability.isDownloaded)
                         }) {
@@ -103,7 +106,7 @@ struct SidebarUpdateNotification: View {
                 }
                 .padding(.horizontal, NookDesign.Spacing.lg)
                 .padding(.vertical, NookDesign.Spacing.lg)
-                .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                .sidebarCardSurface(bare: isBare)
                 .frame(maxWidth: .infinity)
                 .onHoverTracking { hovering in
                     isHovering = hovering

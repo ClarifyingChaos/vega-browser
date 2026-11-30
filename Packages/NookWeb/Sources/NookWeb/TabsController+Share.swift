@@ -51,8 +51,8 @@ public extension TabsController {
                 let id = UUID()
                 if let text = node.url {
                     guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil else { continue }
-                    if perform(owner, "import tab", undoable: false, { try $0.createTab(id: id, url: url, title: title, in: parent, after: after) }) != nil { after = id }
-                } else if perform(owner, "import folder", undoable: false, { try $0.createFolder(id: id, title: title, in: parent, after: after) }) != nil {
+                    if perform(owner, "import tab", { try $0.createTab(id: id, url: url, title: title, in: parent, after: after) }) != nil { after = id }
+                } else if perform(owner, "import folder", { try $0.createFolder(id: id, title: title, in: parent, after: after) }) != nil {
                     after = id
                     add(node.children, to: .folder(itemID: id))
                 }

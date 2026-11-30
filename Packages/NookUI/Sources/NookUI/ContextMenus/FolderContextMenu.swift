@@ -12,7 +12,7 @@ import NookWeb
 
 /// Shared context menu for sidebar folders. Used both by the folder
 /// header's hover menu and by its right-click menu.
-struct FolderContextMenu: View {
+public struct FolderContextMenu: View {
     let itemID: UUID
     let onRename: () -> Void
 
@@ -20,7 +20,7 @@ struct FolderContextMenu: View {
 
     @Environment(TabsController.self) private var tabs
 
-    init(
+    public init(
         itemID: UUID,
         onRename: @escaping () -> Void
     ) {
@@ -28,7 +28,7 @@ struct FolderContextMenu: View {
         self.onRename = onRename
     }
 
-    var body: some View {
+    public var body: some View {
         Group {
             Button(action: onRename) {
                 Label("Rename Folder", nookIcon: "pencil")
@@ -83,10 +83,7 @@ struct FolderContextMenu: View {
             if $0.isFolder != $1.isFolder { return $0.isFolder }
             return tabs.title(for: $0).localizedCaseInsensitiveCompare(tabs.title(for: $1)) == .orderedAscending
         }
-        var previous: UUID?
-        for child in sorted {
-            tabs.move(child.id, to: parent, after: previous)
-            previous = child.id
-        }
+        // One move, so one undo.
+        tabs.move(sorted.map(\.id), to: parent, after: nil)
     }
 }

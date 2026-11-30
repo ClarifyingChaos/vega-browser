@@ -28,6 +28,7 @@ private struct MediaControlsTabTitle: View {
 }
 
 struct MediaControlsView: View {
+    @Environment(\.nookBareCard) private var isBare
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(WindowRegistry.self) private var windowRegistry
@@ -46,7 +47,8 @@ struct MediaControlsView: View {
 
     // Width thresholds for collapsing behavior
     private var effectiveWidth: CGFloat {
-        windowState.sidebarWidth - 16 // Account for horizontal padding
+        // Beside the icon sidebar the card has a panel's full width, whatever the sidebar's.
+        isBare ? .infinity : windowState.sidebarWidth - 16 // Account for horizontal padding
     }
 
     private var shouldShowFavicon: Bool {
@@ -247,15 +249,9 @@ struct MediaControlsView: View {
                 }
                 // Flexible gaps must shrink before the bar consumes the sidebar's outer inset.
                 .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
-                        .fill(Color.black)
-                )
-                .overlay(
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
-                        .stroke(Color.white.opacity(0.2), lineWidth: 0.5)
-                )
+                // In a panel of its own the space around it is the same on every side.
+                .padding(.vertical, isBare ? 10 : 4)
+                .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), bare: isBare)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity)
                 .onHoverTracking { hovering in
@@ -313,7 +309,7 @@ struct MediaControlsView: View {
             !browserManager.tabs.isOnScreen(tab.itemID),
             let webView = browserManager.getWebView(for: tab.itemID, in: windowState.id) ?? tab.assignedWebView
         else { return }
-        guard windowState.isSidebarVisible else { return PiPManager.shared.setPiP(true, for: tab, webView: webView) }
+        guard windowState.showsVideoDock(browserManager.nookSettings) else { return PiPManager.shared.setPiP(true, for: tab, webView: webView) }
         if tab.hasPiPActive { PiPManager.shared.setPiP(false, for: tab, webView: webView) }
         controller.enter(session: tab, webView: webView, automatic: false) {
             PiPManager.shared.setPiP(true, for: tab, webView: webView)

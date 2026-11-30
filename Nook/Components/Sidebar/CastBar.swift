@@ -16,6 +16,7 @@ import NookWeb
 import NookUI
 
 struct CastBar: View {
+    @Environment(\.nookBareCard) private var isBare
     @Environment(BrowserWindowState.self) private var windowState
 
     var body: some View {
@@ -36,9 +37,9 @@ struct CastBar: View {
                 .help("Close")
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(NookDesign.Radius.shape(NookDesign.Radius.md).fill(Color.black))
-        .overlay(NookDesign.Radius.shape(NookDesign.Radius.md).stroke(Color.white.opacity(0.2), lineWidth: 0.5))
+        // In a panel of its own the space around it is the same on every side.
+        .padding(.vertical, isBare ? 10 : 4)
+        .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), bare: isBare)
         .padding(.horizontal, NookDesign.Spacing.sidebarInset)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Cast")

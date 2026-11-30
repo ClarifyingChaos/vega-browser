@@ -41,6 +41,8 @@ public struct TabFolderView: View {
 
     public var body: some View {
         Button(action: {
+            // Nothing stays selected out of sight.
+            if isOpen { windowState.multiSelection.clear() }
             withAnimation(NookDesign.Motion.spring) {
                 tabs.toggleFolder(item.id)
             }
@@ -97,7 +99,9 @@ public struct TabFolderView: View {
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Tab.height)
             .frame(maxWidth: .infinity)
-            .nookTabSurface(selected: isDropTarget, hovered: isHovering)
+            .nookTabSurface(selected: isDropTarget,
+                            // Open with something in it, the folder sits on its own ground: no second box on hover.
+                            hovered: isHovering && !(isOpen && !tabs.children(of: .folder(itemID: item.id)).isEmpty))
         }
         .buttonStyle(NookTabButtonStyle())
         .padding(.vertical, NookDesign.Tab.verticalInset)

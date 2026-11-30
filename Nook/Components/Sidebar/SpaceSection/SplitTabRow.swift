@@ -12,6 +12,8 @@ struct SplitTabRow: View {
     let right: Item
     /// The drop zone the halves drag from.
     let zoneID: DropZoneID
+    /// The icon sidebar's form: both favicons in one cell.
+    var compact = false
 
     @Environment(BrowserWindowState.self) private var windowState
     @State private var isHovering = false
@@ -23,14 +25,14 @@ struct SplitTabRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            SplitHalfTab(item: left, zoneID: zoneID)
+            SplitHalfTab(item: left, zoneID: zoneID, compact: compact)
             Rectangle()
                 .fill(NookDesign.Surface.hairline)
                 .frame(width: NookDesign.Size.hairlineWidth)
                 .padding(.vertical, NookDesign.Spacing.sm)
-            SplitHalfTab(item: right, zoneID: zoneID)
+            SplitHalfTab(item: right, zoneID: zoneID, compact: compact)
         }
-        .frame(height: NookDesign.Tab.height)
+        .frame(width: compact ? NookDesign.Size.chromeControl : nil, height: NookDesign.Tab.height)
         .nookTabSurface(selected: isActive, hovered: isHovering)
         .padding(.vertical, NookDesign.Tab.verticalInset)
         .onHoverTracking { isHovering = $0 }
@@ -40,6 +42,7 @@ struct SplitTabRow: View {
 private struct SplitHalfTab: View {
     let item: Item
     let zoneID: DropZoneID
+    let compact: Bool
 
     @Environment(TabsController.self) private var tabs
     @ObservedObject private var dragSession = NookDragSessionManager.shared
@@ -52,7 +55,12 @@ private struct SplitHalfTab: View {
             zoneID: zoneID,
             manager: dragSession
         ) {
-            SplitHalfLabel(item: item)
+            if compact {
+                SplitHalfLabel(item: item, compact: true)
+                    .iconSidebarLabel(tabs.title(for: item))
+            } else {
+                SplitHalfLabel(item: item)
+            }
         }
         .opacity(dragSession.draggedItem?.tabId == item.id ? NookDesign.Surface.unloadedOpacity : 1)
     }

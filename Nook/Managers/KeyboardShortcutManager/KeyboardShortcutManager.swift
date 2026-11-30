@@ -550,7 +550,7 @@ class KeyboardShortcutManager {
                     }
                 }
             case .undoCloseTab:
-                if let window { tabs.reopenLastClosed(in: window) }
+                if let window { tabs.undoLast(in: window) }
             case .nextTab, .previousTab:
                 guard let window else { break }
                 let step = action == .nextTab ? 1 : -1

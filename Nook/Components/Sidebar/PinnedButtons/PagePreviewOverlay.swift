@@ -18,6 +18,7 @@ struct PagePreviewOverlay: View {
 
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
+    @ObservedObject private var drag = NookDragSessionManager.shared
 
     /// The row the card is up for, and the pending timer that will raise it.
     @State private var shownID: UUID?
@@ -34,7 +35,8 @@ struct PagePreviewOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             // The library covers the sidebar the card belongs to, so no card over it.
-            if !windowState.isSidebarMenuVisible, let id = shownID, let anchor = anchors[id], let item = tabs.item(id) {
+            // Nor during a drag, where it would hide the place being dropped on.
+            if !windowState.isSidebarMenuVisible, !drag.isDragging, let id = shownID, let anchor = anchors[id], let item = tabs.item(id) {
                 let row = proxy[anchor]
                 let edge = NookDesign.Spacing.md
                 let onLeft = row.midX < proxy.size.width / 2

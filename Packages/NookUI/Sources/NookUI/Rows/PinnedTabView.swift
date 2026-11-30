@@ -29,6 +29,7 @@ public struct PinnedTabView<Icon: View>: View {
 
     @State private var isHovered: Bool = false
     @State private var glow: CGImage?
+    @Environment(\.nookSidebarPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -70,7 +71,7 @@ public struct PinnedTabView<Icon: View>: View {
                         .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
                         .allowsHitTesting(false)
                 }
-                if isActive, let colors {
+                if isActive, palette == nil, let colors {
                     if let glow, !isDimmed {
                         glowImage(glow)
                             .mask(NookDesign.Radius.shape(NookDesign.Radius.lg)
@@ -92,7 +93,7 @@ public struct PinnedTabView<Icon: View>: View {
             .frame(height: NookDesign.Size.favoriteTile)
             .frame(minWidth: NookDesign.Size.favoriteTile)
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
-            .modifier(TileSelection(isActive: isActive, themed: colors != nil))
+            .modifier(TileSelection(isActive: isActive, themed: colors != nil || palette != nil))
         }
         // The action is a selection, safe to run on the press and again on the release.
         .buttonStyle(NookPressButtonStyle(onPress: action))
@@ -126,6 +127,7 @@ public struct PinnedTabView<Icon: View>: View {
     //MARK: - Colors
     /// Unthemed and selected: clear, since `nookRowSelection` draws the raised surface.
     private var backgroundColor: Color {
+        if let palette { return isActive ? palette.selection : isHovered ? palette.fieldHover : palette.field }
         if let colors {
             if isActive { return NookDesign.Surface.favoriteSelectedFill(dark: colorScheme == .dark, dimmed: isDimmed) }
             return Color(isHovered ? colors.hoverFill : colors.fill)

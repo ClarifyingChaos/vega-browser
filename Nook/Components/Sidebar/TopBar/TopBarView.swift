@@ -28,6 +28,11 @@ struct TopBarView: View {
     @State private var isHovering: Bool = false
     @State private var previousTabId: UUID? = nil
 
+    private func lightsInset(on side: SidebarPosition) -> CGFloat {
+        !windowState.isSidebarVisible && (browserManager.nookSettings?.sidebarPosition ?? .left) == side
+            ? NookDesign.SidebarChrome.trafficLightsInset - TopBarMetrics.horizontalPadding : TopBarMetrics.horizontalPadding
+    }
+
     var body: some View {
         let cornerRadius: CGFloat = nookSettings.hideWebContentBorder ? 0 : NookDesign.Radius.page
 
@@ -61,8 +66,9 @@ struct TopBarView: View {
                 }
 
             }
-            .padding(.leading, windowState.isSidebarVisible ? TopBarMetrics.horizontalPadding : NookDesign.SidebarChrome.trafficLightsInset - TopBarMetrics.horizontalPadding)
-            .padding(.trailing, TopBarMetrics.horizontalPadding)
+            // With the sidebar hidden, the window buttons sit in this bar on the sidebar's side.
+            .padding(.leading, lightsInset(on: .left))
+            .padding(.trailing, lightsInset(on: .right))
             .padding(.vertical, TopBarMetrics.verticalPadding)
             .frame(maxWidth: .infinity)
             .frame(height: TopBarMetrics.height)

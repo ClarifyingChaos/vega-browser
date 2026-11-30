@@ -21,6 +21,10 @@ public struct SpaceTab: View {
     var menuContext: TabMenuContext = .sidebar
     /// A tab with a trail of child tabs draws a chevron that collapses it, as a folder row does.
     var hasChildren = false
+    /// The icon sidebar's form: the favicon alone, with every click, menu and preview the full row has.
+    var compact = false
+    /// The tabs a Shift-click runs over, where they are not the sidebar's own rows.
+    var rangeIDs: [UUID]?
 
     @State private var isHovering: Bool = false
     @State private var isCloseHovering: Bool = false
@@ -36,17 +40,23 @@ public struct SpaceTab: View {
     @Environment(TabsController.self) private var tabs
     private var session: PageSession? { tabs.session(for: item.id) }
     private var isRenaming: Bool { renameState.itemID == item.id }
+    /// The icon alone has no room for a name field; it opens beside it.
+    private var renamesInline: Bool { isRenaming && !compact }
     private var isUnloaded: Bool { session?.isUnloaded ?? true }
 
 
     public init(
         item: Item,
         menuContext: TabMenuContext = .sidebar,
-        hasChildren: Bool = false
+        hasChildren: Bool = false,
+        compact: Bool = false,
+        rangeIDs: [UUID]? = nil
     ) {
         self.item = item
         self.menuContext = menuContext
         self.hasChildren = hasChildren
+        self.compact = compact
+        self.rangeIDs = rangeIDs
     }
 
     /// The folder row's chevron; clicking it collapses the trail without selecting the tab.
@@ -74,7 +84,7 @@ public struct SpaceTab: View {
                 return
             }
             if clickHolds(.shift) {
-                windowState.multiSelection.extend(to: item.id, rows: tabs.sectionTabIDs(containing: item.id, in: windowState), current: current)
+                windowState.multiSelection.extend(to: item.id, rows: rangeIDs ?? tabs.sectionTabIDs(containing: item.id, in: windowState), current: current)
                 return
             }
             windowState.multiSelection.clear()
@@ -88,7 +98,7 @@ public struct SpaceTab: View {
             }
         }) {
             HStack(spacing: NookDesign.Spacing.md) {
-                if hasChildren { trailChevron }
+                if hasChildren, !compact { trailChevron }
                 ItemFavicon(item: item, session: session)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
@@ -104,7 +114,7 @@ public struct SpaceTab: View {
                         }
                     }
                     .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
-                if let session, session.hasAudioContent || session.hasPlayingAudio || session.isAudioMuted {
+                if !compact, let session, session.hasAudioContent || session.hasPlayingAudio || session.isAudioMuted {
                     Button(action: { session.toggleMute() }) {
                         AnimatedIcon("volume", fallback: session.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                      size: 16, ink: .secondary,
@@ -116,19 +126,10 @@ public struct SpaceTab: View {
                     .help(session.isAudioMuted ? "Unmute" : "Mute")
                 }
 
-                if isRenaming {
-                    TextField("", text: $draftName)
-                        .font(NookDesign.Tab.font)
-                        .foregroundStyle(.primary)
-                        .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
-                        .textFieldStyle(.plain)
-                        .onSubmit { commitRename() }
-                        .onEscapeKey { renameState.itemID = nil }
-                        .focused($isTextFieldFocused)
-                        .onAppear {
-                            if draftName.isEmpty { draftName = title }
-                            isTextFieldFocused = true
-                        }
+                if compact {
+                    EmptyView()
+                } else if isRenaming {
+                    nameField(title)
                 } else {
                     // Hidden shrinkable copy sizes the row; the visible copy is laid out at
                     // full width and faded, so long titles never widen the row.
@@ -155,7 +156,7 @@ public struct SpaceTab: View {
                 }
             }
             .overlay(alignment: .trailing) {
-                if isHovering {
+                if isHovering, !compact {
                     HStack(spacing: 0) {
                         // Resets a pinned tab whose page left its pinned URL; sits left of close and fades in with it.
                         if showsReset {
@@ -174,12 +175,7 @@ public struct SpaceTab: View {
                         // Synced loaded tabs: "-" unloads the page; unloaded synced tabs: "x" removes the item;
                         // tabs section: "x" closes.
                         let useUnload = tabs.isSynced(item.id) && !isUnloaded
-                        Button(action: {
-                            // FORK: a tab's own children stay as tabs when it closes; remove only an unloaded synced item.
-                            if useUnload { tabs.unload(item.id) } else if tabs.isSynced(item.id) { tabs.remove(item.id) } else { tabs.close(item.id) }
-                            // The next row slides under the pointer; let it show its close button.
-                            HoverResync.request(after: NookDesign.Motion.tabCloseDuration)
-                        }) {
+                        Button(action: { dismiss(unloading: useUnload) }) {
                             Group {
                                 if useUnload { NookSymbol("minus", size: 15).font(NookDesign.Font.secondary) }
                                 else { AnimatedIcon("error", fallback: "xmark", size: 14) }
@@ -197,16 +193,45 @@ public struct SpaceTab: View {
                     }
                 }
             }
-            .padding(.horizontal, NookDesign.Spacing.rowPadding)
+            .padding(.horizontal, compact ? 0 : NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Tab.height)
-            .frame(minWidth: 0, maxWidth: .infinity)
+            .frame(width: compact ? NookDesign.Size.chromeControl : nil)
+            .frame(minWidth: 0, maxWidth: compact ? nil : .infinity)
+            .contentShape(Rectangle())
             .overlay {
-                if isRenaming {
+                if renamesInline {
                     NookDesign.Radius.shape(NookDesign.Tab.radius)
                         .strokeBorder(accentColor, lineWidth: NookDesign.Size.hairlineWidth)
                 }
             }
             .nookTabSurface(selected: isCurrentTab || isMultiSelected, hovered: isHovering)
+            // The icon has no room beside it, so close and sound sit on its corners, over the surface that would clip them.
+            .overlay(alignment: .topTrailing) {
+                if compact, isHovering {
+                    let useUnload = tabs.isSynced(item.id) && !isUnloaded
+                    badge(useUnload ? "Unload" : "Close", action: { dismiss(unloading: useUnload) }) {
+                        if useUnload { NookSymbol("minus", size: 11) } else { AnimatedIcon("error", fallback: "xmark", size: 11) }
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if compact, let session, session.hasAudioContent || session.hasPlayingAudio || session.isAudioMuted {
+                    badge(session.isAudioMuted ? "Unmute" : "Mute", action: { session.toggleMute() }) {
+                        AnimatedIcon("volume", fallback: session.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                                     size: 12, ink: .primary, toggled: session.isAudioMuted)
+                    }
+                }
+            }
+            // The full row's chevron, for a tab with child tabs.
+            .overlay(alignment: .bottomLeading) {
+                if compact, hasChildren {
+                    let isOpen = tabs.isOpen(folder: item.id)
+                    badge(isOpen ? "Hide Child Tabs" : "Show Child Tabs",
+                          action: { withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) } }) {
+                        NookSymbol("chevron.right", size: 11).rotationEffect(.degrees(isOpen ? 90 : 0))
+                    }
+                }
+            }
             // Developer Mode on this tab's site, marked as Arc marks it.
             .overlay {
                 if nookSettings.isDeveloperSite(tabs.currentURL(for: item)?.host) {
@@ -218,6 +243,13 @@ public struct SpaceTab: View {
         .buttonStyle(NookTabButtonStyle(onPress: selectOnPress))
         // Hovering raises a preview card beside the row (drawn by the window), not a tooltip repeating the name.
         .anchorPreference(key: TabHoverAnchorKey.self, value: .bounds) { isHovering && !isRenaming ? [item.id: $0] : [:] }
+        .accessibilityLabel(title)
+        .popover(isPresented: Binding(get: { compact && isRenaming }, set: { if !$0 { commitRename() } }), arrowEdge: .trailing) {
+            nameField(title)
+                .frame(width: 220)
+                .padding(NookDesign.Spacing.md)
+                .spacePopover(tabs.spaceID(of: item.id).flatMap { tabs.space($0) }?.accentColor)
+        }
         .padding(.vertical, NookDesign.Tab.verticalInset)
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {
@@ -247,6 +279,42 @@ public struct SpaceTab: View {
     }
 
     private var accentColor: Color { actions?.accentColor ?? .accentColor }
+
+    private func dismiss(unloading: Bool) {
+        // FORK: a tab's own children stay as tabs when it closes; remove only an unloaded synced item.
+        if unloading { tabs.unload(item.id) } else if tabs.isSynced(item.id) { tabs.remove(item.id) } else { tabs.close(item.id) }
+        // The next row slides under the pointer; let it show its close button.
+        HoverResync.request(after: NookDesign.Motion.tabCloseDuration)
+    }
+
+    private func badge<Icon: View>(_ title: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+        Button(action: action) {
+            icon()
+                .foregroundStyle(.primary)
+                .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+                .background(.background, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+                .overlay(NookDesign.Radius.shape(NookDesign.Radius.sm).strokeBorder(NookDesign.Surface.hairline))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+    }
+
+    private func nameField(_ title: String) -> some View {
+        TextField("", text: $draftName)
+            .font(NookDesign.Tab.font)
+            .foregroundStyle(.primary)
+            .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
+            .textFieldStyle(.plain)
+            .onSubmit { commitRename() }
+            .onEscapeKey { renameState.itemID = nil }
+            .focused($isTextFieldFocused)
+            .onAppear {
+                if draftName.isEmpty { draftName = title }
+                isTextFieldFocused = true
+            }
+    }
 
     /// The row text: tidied (`TidyTitles`), and a search page's site in a softer tone after its query.
     private func label(_ title: String) -> Text {

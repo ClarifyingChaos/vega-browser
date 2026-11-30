@@ -23,7 +23,7 @@ extension TabsController {
     public func ensureAgentSpace(loginsFrom window: BrowserWindowState?) -> UUID? {
         if let existing = agentSpaceID { return existing }
         var made: UUID?
-        perform(.main, "agentSpace", undoable: false) { tree in
+        perform(.main, "agentSpace") { tree in
             guard let result = tree.ensureAgentSpace(loginsFrom: window?.spaceID) else { throw TreeError.missingSpace }
             made = result.id
             return result.change

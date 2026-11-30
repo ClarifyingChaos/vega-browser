@@ -83,6 +83,9 @@ final class NookDragSessionManager: ObservableObject {
 
     var isDragging: Bool { draggedItem != nil }
 
+    /// Whether the pointer is in the right half of the window the drag began in.
+    var isInRightHalf: Bool { sourceWindow.map { cursorScreenLocation.x > $0.frame.midX } ?? false }
+
     var isCursorInSidebar: Bool {
         guard sidebarScreenFrame.width > 0 else { return false }
         return cursorScreenLocation.x >= sidebarScreenFrame.minX &&
@@ -363,6 +366,11 @@ final class NookDragSessionManager: ObservableObject {
                     y: zoneScreenFrame.maxY - CGFloat(gap + 1) * NookDesign.Tab.stride + NookDesign.Tab.verticalInset,
                     width: max(1, zoneScreenFrame.width - CGFloat(dropDepth) * NookDesign.Spacing.folderIndent),
                     height: NookDesign.Tab.height)
+                // An icon-sidebar cell lands centred, not stretched over the rail.
+                if sourceRowFrame.width <= NookDesign.Size.chromeControl {
+                    target?.origin.x = zoneScreenFrame.midX - sourceRowFrame.width / 2
+                    target?.size.width = sourceRowFrame.width
+                }
             }
         }
         let generation = dragGeneration

@@ -543,7 +543,9 @@ extension TabsController {
         // ponytail: only the moved item is reported, not tabs inside a moved folder.
         let oldWindow = regularWindows.first { displayOrder(in: $0).contains(itemID) }
         let oldIndex = oldWindow.flatMap { displayOrder(in: $0).firstIndex(of: itemID) }
+        let before = placements([itemID], owner)
         guard perform(owner, "move", { try $0.move(itemID, to: parent, after: after, currentURL: currentURL) }) != nil else { return }
+        if placements([itemID], owner) != before { remember([before]) }
         guard case .main = owner else { return }
         let isSynced = tree.scope(of: itemID) == .synced
         if current != nil {
@@ -573,7 +575,8 @@ extension TabsController {
 
     /// Appends to a pinned section (`.pinned`) or favorites (`.favorites`).
     public func pin(_ itemID: UUID, to parent: Parent) {
-        move(itemID, to: parent, after: children(of: parent).last?.id)
+        // Not after itself: pinning what is already last sent it to the top.
+        move(itemID, to: parent, after: children(of: parent).last { $0.id != itemID }?.id)
     }
 
     /// Moves a pinned tab or favorite to the top of its space's tabs section.
@@ -672,7 +675,7 @@ extension TabsController {
     // MARK: - Folders
 
     @discardableResult
-    public func createFolder(title: String, in parent: Parent, after: UUID?) -> UUID? {
+    public func createFolder(title: String, in parent: Parent, after: UUID?, apart: Bool = false) -> UUID? {
         let owner: TabsController.Owner?
         switch parent {
         case .favorites(let spaceID), .pinned(let spaceID), .tabs(let spaceID): owner = self.owner(ofSpace: spaceID)
@@ -680,7 +683,11 @@ extension TabsController {
         }
         guard let owner else { return nil }
         let id = UUID()
-        guard perform(owner, "createFolder", { try $0.createFolder(id: id, title: title, in: parent, after: after) }) != nil else {
+        guard perform(owner, "createFolder", {
+            var change = try $0.createFolder(id: id, title: title, in: parent, after: after)
+            if apart { change.merge($0.setPinnedApart([id], true)) }
+            return change
+        }) != nil else {
             return nil
         }
         openFolder(id)
@@ -731,10 +738,9 @@ extension TabsController {
         perform(owner, "updateSpace") { try $0.updateSpace(spaceID, name: name, icon: icon, accentHex: accentHex) }
     }
 
-    /// Not undoable: the editor writes on every drag step, and each would be an undo entry.
     public func setTheme(_ theme: SpaceTheme, forSpace spaceID: UUID) {
         guard let owner = owner(ofSpace: spaceID), spaceID != agentSpaceID else { return }
-        perform(owner, "setTheme", undoable: false) { try $0.setTheme(spaceID, theme: theme) }
+        perform(owner, "setTheme") { try $0.setTheme(spaceID, theme: theme) }
     }
 
     public func moveSpace(_ spaceID: UUID, after: UUID?) {
@@ -852,7 +858,7 @@ extension TabsController {
     public func apply(_ change: Change) {
         let before = Set(tree.items.keys.filter { tree.item($0) != nil })
         moveSelectionOff(Set(change.items.compactMap { id, value in value == nil || value?.deletedAt != nil ? id : nil }))
-        perform(.main, "apply", undoable: false) { tree in tree.apply(change) }
+        perform(.main, "apply") { tree in tree.apply(change) }
         for id in before where tree.item(id) == nil { endSession(id) }
         // Items the change brought back must not also reopen from the history.
         let restored = Set(change.items.keys.filter { !before.contains($0) && tree.item($0) != nil })

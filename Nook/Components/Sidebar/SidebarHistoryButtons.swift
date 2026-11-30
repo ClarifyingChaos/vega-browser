@@ -15,6 +15,8 @@ import NookUI
 /// narrow for them drops them from the row. Stacked in the icon sidebar.
 struct SidebarHistoryButtons: View {
     var vertical = false
+    /// Reload, back, forward: the row of a sidebar on the right.
+    var reloadFirst = false
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
 
@@ -23,29 +25,43 @@ struct SidebarHistoryButtons: View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: NookDesign.Spacing.rowGap))
             : AnyLayout(HStackLayout(spacing: NookDesign.SidebarChrome.gap))
         layout {
-            Button(action: goBack) { AnimatedIcon("arrow-left", fallback: "arrow.left") }
-                .accessibilityLabel("Go Back")
-                .disabled(!canGoBack)
-                .contextMenu {
-                    NavigationHistoryContextMenu(historyType: .back, windowState: windowState)
-                }
-            Button(action: goForward) { AnimatedIcon("arrow-right", fallback: "arrow.right") }
-                .accessibilityLabel("Go Forward")
-                .disabled(!canGoForward)
-                .contextMenu {
-                    NavigationHistoryContextMenu(historyType: .forward, windowState: windowState)
-                }
-            Button(action: reloadOrStop) {
-                // No `.symbolEffect(.replace)` here: it held the main thread about 130 ms at each end of a load.
-                if session?.isLoading == true {
-                    AnimatedIcon("error", fallback: "xmark")
-                } else {
-                    AnimatedIcon("rotate-cw", fallback: "arrow.clockwise")
-                }
-            }
-            .accessibilityLabel(session?.isLoading == true ? "Stop Loading" : "Reload")
+            if reloadFirst { reload }
+            arrows
+            if !reloadFirst { reload }
         }
-        .nookSidebarIconButtons(size: vertical ? 36 : NookDesign.SidebarChrome.button)
+        .nookSidebarIconButtons(size: vertical ? NookDesign.Size.iconButton : NookDesign.SidebarChrome.button)
+    }
+
+    @ViewBuilder
+    private var arrows: some View {
+        Button(action: goBack) { AnimatedIcon("arrow-left", fallback: "arrow.left") }
+            .accessibilityLabel("Go Back")
+            .iconSidebarLabel(vertical ? "Back" : nil)
+            .disabled(!canGoBack)
+            .contextMenu {
+                NavigationHistoryContextMenu(historyType: .back, windowState: windowState)
+            }
+        Button(action: goForward) { AnimatedIcon("arrow-right", fallback: "arrow.right") }
+            .accessibilityLabel("Go Forward")
+            .iconSidebarLabel(vertical ? "Forward" : nil)
+            .disabled(!canGoForward)
+            .contextMenu {
+                NavigationHistoryContextMenu(historyType: .forward, windowState: windowState)
+            }
+    }
+
+    @ViewBuilder
+    private var reload: some View {
+        Button(action: reloadOrStop) {
+            // No `.symbolEffect(.replace)` here: it held the main thread about 130 ms at each end of a load.
+            if session?.isLoading == true {
+                AnimatedIcon("error", fallback: "xmark")
+            } else {
+                AnimatedIcon("rotate-cw", fallback: "arrow.clockwise")
+            }
+        }
+        .accessibilityLabel(session?.isLoading == true ? "Stop Loading" : "Reload")
+        .iconSidebarLabel(vertical ? (session?.isLoading == true ? "Stop Loading" : "Reload") : nil)
     }
 
     /// Nil while another window holds the page: its controls stay inert until Move Here.

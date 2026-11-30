@@ -8,7 +8,12 @@ extension TabTree {
         let groups = childrenByParent()
         var rows: [Row] = []
         func walk(_ parent: Parent, depth: Int, section: SidebarSection) {
-            for child in groups[parent] ?? [] {
+            var children = groups[parent] ?? []
+            // The space folder's items come first, then those pinned apart from it.
+            if case .pinned = parent {
+                children = children.filter { $0.pinnedApart != true } + children.filter { $0.pinnedApart == true }
+            }
+            for child in children {
                 let hasChildren = !child.isFolder && groups[.folder(itemID: child.id)] != nil
                 rows.append(Row(item: child, depth: depth, section: section, hasChildren: hasChildren))
                 if child.isFolder || hasChildren, openFolders.contains(child.id) {

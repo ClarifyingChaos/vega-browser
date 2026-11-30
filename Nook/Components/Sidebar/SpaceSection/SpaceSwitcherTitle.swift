@@ -18,7 +18,6 @@ struct SpaceSwitcherTitle: View {
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var nookSettings
-    @Environment(\.openSettings) private var openSettings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isHovering = false
 
@@ -33,15 +32,8 @@ struct SpaceSwitcherTitle: View {
         if let space = currentSpace {
             // Also the pin target for a space whose pinned section is empty.
             let pinned = Parent.pinned(spaceID: space.id)
-            let isDropTarget = dragSession.isDragging && dragSession.activeZone == .target(pinned)
             NookDropZoneHostView(zoneID: .target(pinned), manager: dragSession, onDrop: { itemID in
-                let group = tabs.selectedItems(in: windowState)
-                if group.contains(itemID) {
-                    tabs.pin(group, to: pinned)
-                    windowState.multiSelection.clear()
-                } else {
-                    tabs.pin(itemID, to: pinned)
-                }
+                tabs.pin(itemID, space: space.id, apart: false, in: windowState)
             }) {
                 HStack(spacing: 0) {
                     // As in Arc: the row folds the pinned section, the ellipsis holds the space menu.
@@ -60,7 +52,7 @@ struct SpaceSwitcherTitle: View {
                     .buttonStyle(.plain)
                     if isHovering, windowState.privateTree == nil {
                         Menu {
-                            menuContent(current: space)
+                            SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
                         } label: {
                             NookSymbol("ellipsis", size: 16)
                                 .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
@@ -75,9 +67,9 @@ struct SpaceSwitcherTitle: View {
                     }
                 }
                 .padding(.horizontal, NookDesign.Spacing.rowPadding)
-                // Same box and hover fill as a tab row.
+                // A tab row's height, with no fill of its own: it already sits on the space folder's ground, which
+                // shows the drop (`SpaceView`).
                 .frame(height: NookDesign.Tab.height)
-                .nookTabSurface(selected: false, hovered: isHovering || isDropTarget)
                 .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .onHoverTracking { isHovering = $0 }
             }
@@ -85,7 +77,7 @@ struct SpaceSwitcherTitle: View {
     }
 
     private func hasPinned(_ space: SpaceRecord) -> Bool {
-        !tabs.children(of: .pinned(spaceID: space.id)).isEmpty
+        tabs.children(of: .pinned(spaceID: space.id)).contains { $0.pinnedApart != true }
     }
 
     private func toggleCollapsed(_ space: SpaceRecord) {
@@ -131,9 +123,18 @@ struct SpaceSwitcherTitle: View {
                 .nookTrailingFade()
         }
     }
+}
 
-    @ViewBuilder
-    private func menuContent(current: SpaceRecord) -> some View {
+/// The space's menu: switch space, other profiles' windows, new space and settings.
+struct SpaceTitleMenu: View {
+    @Environment(TabsController.self) private var tabs
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(\.openSettings) private var openSettings
+    let current: SpaceRecord
+    let onNewSpace: () -> Void
+
+    var body: some View {
         ForEach(tabs.switchableSpaces(for: windowState)) { space in
             Button {
                 tabs.setSpace(space.id, in: windowState)

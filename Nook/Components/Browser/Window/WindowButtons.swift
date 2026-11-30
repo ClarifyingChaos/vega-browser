@@ -16,6 +16,8 @@ import NookWeb
 struct WindowButtons: View {
     let style: WindowButtonStyle
     let vertical: Bool
+    /// Close at the right end, for a row on the window's right.
+    var mirrored = false
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.controlActiveState) private var activeState
     @State private var isHovering = false
@@ -40,7 +42,7 @@ struct WindowButtons: View {
         // 23 pt from one centre to the next, as Vega places the system's.
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 11)) : AnyLayout(HStackLayout(spacing: 11))
         layout {
-            ForEach(Self.kinds) { kind in
+            ForEach(mirrored ? Self.kinds.reversed() : Self.kinds) { kind in
                 Button {
                     if let window = windowState.window { kind.run(window) }
                 } label: {
@@ -116,13 +118,14 @@ extension View {
         }
     }
 
-    /// Vega's buttons where the system's sit; stacked, centred at the top of the icon sidebar.
-    func windowButtons(_ style: WindowButtonStyle, stacked: Bool, shown: Bool = true) -> some View {
-        overlay(alignment: .topLeading) {
+    /// Vega's buttons where the system's sit, on the sidebar's side; stacked, centred at the top of the icon sidebar.
+    func windowButtons(_ style: WindowButtonStyle, stacked: Bool, onRight: Bool, shown: Bool = true) -> some View {
+        overlay(alignment: onRight ? .topTrailing : .topLeading) {
             if shown {
-                WindowButtons(style: style, vertical: stacked)
+                WindowButtons(style: style, vertical: stacked, mirrored: onRight && !stacked)
                     // Where the system's sit: the first centred 20 pt in, on the title row's centre line.
-                    .padding(.leading, stacked ? (SidebarWidth.rail - WindowButtons.diameter) / 2 : 20 - WindowButtons.diameter / 2)
+                    .padding(onRight ? .trailing : .leading,
+                             stacked ? (SidebarWidth.rail - WindowButtons.diameter) / 2 : 20 - WindowButtons.diameter / 2)
                     .padding(.top, (NookDesign.Spacing.sidebarTop - WindowButtons.diameter) / 2)
             }
         }
@@ -133,6 +136,11 @@ extension BrowserWindowState {
     /// Whether the sidebar is icons alone right now. Create a Space needs the full width, so it widens for that.
     func showsIconSidebar(_ settings: NookSettingsService) -> Bool {
         settings.sidebarIconsOnly && spaceDraftTheme == nil
+    }
+
+    /// Whether a video can dock in the sidebar: it shows, and in full. Otherwise it floats in the system window.
+    func showsVideoDock(_ settings: NookSettingsService?) -> Bool {
+        isSidebarVisible && settings.map(showsIconSidebar) != true
     }
 
     /// The width the sidebar takes on screen: the icon sidebar's, whatever width is kept for the full one.
