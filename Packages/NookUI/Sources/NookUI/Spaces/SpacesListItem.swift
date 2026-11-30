@@ -13,6 +13,7 @@ import NookTabsCore
 import NookWeb
 
 struct SpacesListItem: View {
+    @Environment(\.nookSidebarPalette) private var palette
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
 
@@ -102,7 +103,7 @@ struct SpacesListItem: View {
     private var plainDot: some View {
         let size = dotSize + (activeDotSize - dotSize) * selection
         return Circle()
-            .fill(space.accentColor.opacity(0.45 + 0.55 * selection))
+            .fill((palette?.mark ?? space.accentColor).opacity(0.45 + 0.55 * selection))
             .frame(width: size, height: size)
             .animation(NookDesign.Motion.standard, value: isActive)
     }

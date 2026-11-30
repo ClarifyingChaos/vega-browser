@@ -48,17 +48,13 @@ struct SiteSettingsButton: View {
                     dataDomain = nil
                     Task { dataDomain = await CacheManager.siteDataDomain(host: host, in: store) }
                 }
-                .alert("Clear data for \(dataDomain ?? host)?", isPresented: $confirmClear) {
-                    Button("Clear", role: .destructive) {
-                        guard let store = session.webView?.configuration.websiteDataStore else { return }
-                        Task {
-                            await CacheManager.clearSiteData(host: host, in: store)
-                            session.webView?.reload()
-                        }
+                .nookConfirm("Clear data for \(dataDomain ?? host)?", message: "You'll be signed out of \(dataDomain ?? host) and its subdomains.",
+                             confirm: "Clear", isPresented: $confirmClear) {
+                    guard let store = session.webView?.configuration.websiteDataStore else { return }
+                    Task {
+                        await CacheManager.clearSiteData(host: host, in: store)
+                        session.webView?.reload()
                     }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("You'll be signed out of \(dataDomain ?? host) and its subdomains.")
                 }
         }
     }

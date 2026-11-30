@@ -18,6 +18,7 @@ public struct TabFolderView: View {
     /// True while a drag would drop into this folder.
     var isDropTarget: Bool = false
 
+    @Environment(\.nookSidebarPalette) private var palette
     @State private var isHovering: Bool = false
     @State private var draftName: String = ""
     @FocusState private var nameFieldFocused: Bool
@@ -56,7 +57,7 @@ public struct TabFolderView: View {
 
                 Image(systemName: isOpen ? "folder.fill" : "folder")
                     .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
-                    .foregroundStyle(tabs.space(spaceID)?.accentColor ?? .secondary)
+                    .foregroundStyle(palette?.mark ?? tabs.space(spaceID)?.accentColor ?? .secondary)
 
                 if isRenaming {
                     TextField("", text: $draftName)

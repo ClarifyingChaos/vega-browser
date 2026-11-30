@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import NookUI
 import WebKit
 import AppKit
 
@@ -84,7 +85,7 @@ final class WebStoreScriptHandler: NSObject, WKScriptMessageHandler {
     }
 
     private func showErrorNotification(error: Error) {
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.messageText = "Installation Failed"
         alert.informativeText = error.localizedDescription
         alert.alertStyle = .warning

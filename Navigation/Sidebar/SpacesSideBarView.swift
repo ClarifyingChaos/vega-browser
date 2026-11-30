@@ -125,14 +125,10 @@ struct SpacesSideBarView: View {
                     .frame(minHeight: NookDesign.Size.bottomBar)
                     .zIndex(0)
             }
-            // Site Controls floats over the sidebar, and a click on it also reached the list underneath ("New Tab"
-            // opened). While it is up, what it can cover takes no clicks.
-            .allowsHitTesting(!windowState.isExtensionLibraryVisible)
 
             // FORK: the space's notes (Arc-style).
             NotesSection()
                 .environment(windowState)
-                .allowsHitTesting(!windowState.isExtensionLibraryVisible)
 
             // Downloads menu hover overlay
             if showDownloadsMenu, !browserManager.downloadManager.recentDownloads.isEmpty {
@@ -180,7 +176,6 @@ struct SpacesSideBarView: View {
             MediaControlsView()
                 .environmentObject(browserManager)
                 .environment(windowState)
-                .allowsHitTesting(!windowState.isExtensionLibraryVisible)
 
             // Bottom bar (menu, spaces indicators, new space)
             SidebarBottomBar(
@@ -191,7 +186,6 @@ struct SpacesSideBarView: View {
             )
             .environmentObject(browserManager)
             .environment(windowState)
-            .allowsHitTesting(!windowState.isExtensionLibraryVisible)
         }
         // Room for the title row, which shares its line with the window buttons on whichever side the sidebar is.
         .padding(.top, NookDesign.Spacing.sidebarTop)

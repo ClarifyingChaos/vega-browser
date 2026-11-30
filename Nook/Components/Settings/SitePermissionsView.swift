@@ -36,13 +36,11 @@ struct SitePermissionsView: View {
         Form {
             if let selected { detail(selected) } else { list }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .navigationTitle("Site Permissions")
-        .confirmationDialog("Reset every site\u{2019}s settings?", isPresented: $confirmingResetAll) {
-            Button("Reset All", role: .destructive) { allHosts.forEach(reset) }
-        } message: {
-            Text("Camera and microphone answers, content settings and ad blocking exceptions go back to Vega\u{2019}s defaults.")
-        }
+        .nookConfirm("Reset every site\u{2019}s settings?",
+                     message: "Camera and microphone answers, content settings and ad blocking exceptions go back to Vega\u{2019}s defaults.",
+                     confirm: "Reset All", isPresented: $confirmingResetAll) { allHosts.forEach(reset) }
     }
 
     // MARK: - List

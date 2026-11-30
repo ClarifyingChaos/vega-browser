@@ -62,6 +62,7 @@ struct ExtensionSetPicker: View {
                     Text($0.label).tag($0.set)
                 }
             }
+            .vegaRow("Extensions")
         }
     }
 }

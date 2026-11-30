@@ -21,8 +21,6 @@ public struct SettingsTweaksTab: View {
     public var body: some View {
         @Bindable var settings = nookSettings
         Form {
-            SettingsHero(symbol: "wand.and.stars", title: "Tweaks", detail: "Small fixes for sites you use every day.")
-
             // Same rows as Site Search in General.
             Section {
                 ForEach(settings.mediaDownloadSites, id: \.self) { site in
@@ -46,8 +44,6 @@ public struct SettingsTweaksTab: View {
                 }
             } header: {
                 Text("Download Button")
-            } footer: {
-                Text("Shows a download button on photos and videos, and saves the largest size the page offers to Downloads. Subdomains are included.")
             }
 
             Section {
@@ -55,27 +51,20 @@ public struct SettingsTweaksTab: View {
                 Toggle("Hide suggested posts", isOn: $settings.facebookHideSuggested)
             } header: {
                 Text("Facebook")
-            } footer: {
-                Text("Removes the Reels carousel, and posts from pages and people you don't follow. Friends and followed pages stay.")
             }
 
             Section {
                 Toggle("Sort feeds by Hot", isOn: $settings.redditSortHot)
             } header: {
                 Text("Reddit")
-            } footer: {
-                Text("Opens the home feed, subreddits and custom feeds sorted by Hot instead of Best. Choosing another sort still works.")
             }
 
 
             YouTubeSettingsSections()
         }
-        .formStyle(.grouped)
-        .alert("Add Site", isPresented: $showingAddSite) {
-            TextField("Add a site (e.g. instagram.com)", text: $newSite)
-            Button("Add", action: add)
-                .disabled(SiteRoutingRule.normalizeDomain(newSite).isEmpty)
-            Button("Cancel", role: .cancel) { newSite = "" }
+        .formStyle(.vega)
+        .vegaDialog("Add Site", text: $newSite, placeholder: "instagram.com", isPresented: $showingAddSite) {
+            [VegaDialogButton("Add", action: add), VegaDialogButton("Cancel") { newSite = "" }]
         }
     }
 

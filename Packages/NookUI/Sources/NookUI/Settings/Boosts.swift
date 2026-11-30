@@ -128,27 +128,22 @@ public struct BoostPanel: View {
                 message = "The file could not be read."
             }
         }
-        .alert("Import Boosts?", isPresented: Binding(get: { !pending.isEmpty }, set: { if !$0 { pending = [] } })) {
-            Button("Import") {
+        .vegaDialog("Import Boosts?", message: importSummary,
+                    isPresented: Binding(get: { !pending.isEmpty }, set: { if !$0 { pending = [] } })) {
+            [VegaDialogButton("Import") {
                 settings.boosts.append(contentsOf: pending.prefix(max(0, Boost.maxCount - settings.boosts.count)))
-                pending = []
-            }
-            Button("Cancel", role: .cancel) { pending = [] }
-        } message: {
-            let hosts = Set(pending.map(\.host)).sorted().joined(separator: ", ")
-            let scripts = pending.contains { !$0.script.isEmpty } ? " Scripts are imported turned off." : ""
-            Text("\(pending.count) Boost(s) for \(hosts).\(scripts)")
+            }, VegaDialogButton("Cancel")]
         }
-        .alert("CSS Not Saved", isPresented: $baitWarning) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Rules that mention player-ads were removed. Hiding it makes YouTube refuse to play.")
-        }
-        .alert("Can't Import", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message ?? "")
-        }
+        .vegaDialog("CSS Not Saved", message: "Rules that mention player-ads were removed. Hiding it makes YouTube refuse to play.",
+                    isPresented: $baitWarning) { [VegaDialogButton("OK")] }
+        .vegaDialog("Can't Import", message: message ?? "",
+                    isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { [VegaDialogButton("OK")] }
+    }
+
+    private var importSummary: String {
+        let hosts = Set(pending.map(\.host)).sorted().joined(separator: ", ")
+        let scripts = pending.contains { !$0.script.isEmpty } ? " Scripts are imported turned off." : ""
+        return "\(pending.count) Boost(s) for \(hosts).\(scripts)"
     }
 
     // MARK: - Header

@@ -9,12 +9,12 @@ const start = swift.indexOf("// Nook popup guard");
 const source = swift.slice(start, swift.indexOf('"""', start)).replaceAll("\\\\", "\\");
 
 /** A page at `from` that was just clicked, on a link to `link` or on something that is not a link. */
-function page(from, link, reports = [], clicked = true) {
+function page(from, link, reports = [], clicked = true, isActive = false) {
     const clicks = [];
     const handler = { postMessage: (body) => { if (body) reports.push(body.blocked); return Promise.resolve(false); } };
     const window = { open: () => "opened", webkit: { messageHandlers: { vegaPopupPolicy: handler } } };
     const context = {
-        window, location: new URL(from), URL, Date, innerWidth: 1000, innerHeight: 800,
+        window, location: new URL(from), URL, Date, innerWidth: 1000, innerHeight: 800, navigator: { userActivation: { isActive } },
         addEventListener: (_, listener) => clicks.push(listener), document: { addEventListener() {} },
         HTMLAnchorElement: Object.assign(function () {}, { prototype: { click() {}, dispatchEvent() {} } }),
     };
@@ -42,7 +42,8 @@ for (const url of [
     "https://drive.google.com.evil.test/",
     "https://sites.google.com/view/x",
 ]) {
-    assert(!drive(url), `Drive may not open ${url}`);
+    // Drive is a work app, so your click there opens it; with none, only Drive's own file hosts do.
+    assert(!page("https://drive.google.com/drive/my-drive", null, [], false)(url), `Drive may not open ${url} unclicked`);
 }
 assert(!page("https://sites.google.com/view/x")("https://drive.usercontent.google.com/download"), "only Drive and Docs");
 assert(page("https://example.com/", "https://other.test/")("https://other.test/"), "the clicked link still opens");
@@ -60,6 +61,30 @@ assert(!page("https://shop.example.com/orders")("blob:https://ads.example.net/6f
 // A blank window opens here; the app judges where it goes.
 assert(page("https://shop.example.com/orders")("about:blank"), "blank opens");
 assert(!page("https://shop.example.com/orders")("about:srcdoc"), "only about:blank");
+// Mail and work apps: what you click opens, link or button. Without a click nothing does.
+for (const work of ["https://mail.google.com/mail/u/0", "https://calendar.google.com/", "https://outlook.office.com/mail", "https://app.slack.com/client"]) {
+    assert(page(work)("https://anything.example.net/"), `${work} opens what you clicked`);
+    assert(!page(work, null, [], false)("https://anything.example.net/"), `${work} opens nothing unclicked`);
+}
+// A click inside another origin's frame (a calendar card) is not seen, but the browser says it happened.
+assert(page("https://mail.google.com/", null, [], false, true)("https://anything.example.net/"), "a live activation counts at work");
+assert(!page("https://example.com/", null, [], false, true)("https://anything.example.net/"), "elsewhere it does not");
+assert(!page("https://mail.google.com.evil.test/")("https://anything.example.net/"), "a look-alike is not a mail app");
+// Meetings open from any site after a click, and only then.
+for (const url of ["https://meet.google.com/abc", "https://us02web.zoom.us/j/1", "https://acme.webex.com/meet/x", "https://teams.microsoft.com/l/meetup-join/1"]) {
+    assert(page("https://example.com/")(url), `${url} opens`);
+    // zoom.us is also on the older sign-in list, which does not ask for a click.
+    if (!url.includes("zoom.us")) assert(!page("https://example.com/", null, [], false)(url), `${url} needs a click`);
+}
+assert(!page("https://example.com/")("https://zoom.us.evil.test/j/1"), "a look-alike is not a meeting");
+// The page and the app name the same sites.
+const swiftSites = readFileSync(new URL("../Packages/NookBlocker/Sources/NookBlocker/TrustedSites.swift", import.meta.url), "utf8");
+for (const [, name] of swiftSites.match(/mailAndWork = \[[\s\S]*?\]/)[0].matchAll(/"([^"]+)"/g)) {
+    assert(page(`https://${name}/`)("https://anything.example.net/"), `the guard knows ${name}`);
+}
+for (const [, name] of swiftSites.match(/meetings = \[[^\]]*\]/)[0].matchAll(/"([^"]+)"/g)) {
+    assert(page("https://example.com/")(`https://${name.startsWith(".") ? "x" + name : name}/`), `the guard knows ${name}`);
+}
 console.log("popup guard: all checks passed");
 
 // A mail app: the click is in the message frame, the app's own frame opens the window. Frames of one site share

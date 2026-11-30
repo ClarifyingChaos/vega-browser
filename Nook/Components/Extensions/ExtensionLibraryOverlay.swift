@@ -8,10 +8,11 @@
 
 import SwiftUI
 import NookDesign
+import NookSettings
 import NookUI
 import NookWeb
 
-/// Where the URL bar's overflow button sits, reported so the overlay can hang off it.
+/// Where the URL bar's overflow button sits, reported so Site Controls can open from it.
 struct ExtensionLibraryAnchorKey: PreferenceKey {
     static var defaultValue: Anchor<CGRect>?
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
@@ -19,139 +20,165 @@ struct ExtensionLibraryAnchorKey: PreferenceKey {
     }
 }
 
-/// The extension library and its overflow menu, drawn inside the window rather than in an
-/// `NSPanel`: a key panel gets a heavier window shadow that squares off at its own edge, and
-/// in-window needs no event monitors to dismiss.
-struct ExtensionLibraryOverlay: View {
+/// Where the blocked pop-up indicator sits, reported so its notice can open from it.
+struct PopupFlagAnchorKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>?
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+/// A system popover hung from a button elsewhere in the window, on the space's colour as every popover beside the
+/// sidebar is. A window of its own, so a click in it never reaches what is under it.
+private struct AnchoredPopover<Content: View>: View {
     let anchor: Anchor<CGRect>?
+    @Binding var isPresented: Bool
+    @ViewBuilder let content: () -> Content
 
-    @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
-    @State private var isShowingMoreMenu = false
-    @State private var appeared = false
-
-    private let menuWidth = ExtensionLibraryView.width
-    private let gap: CGFloat = 10
-    private let notchWidth: CGFloat = 24
-    private let notchHeight: CGFloat = 8
+    @Environment(TabsController.self) private var tabs
+    @Environment(\.nookSettings) private var settings
 
     var body: some View {
         GeometryReader { proxy in
-            if windowState.isExtensionLibraryVisible,
-               let settings = browserManager.nookSettings,
-               let anchor {
-                let buttonFrame = proxy[anchor]
-
-                ZStack(alignment: .topLeading) {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture { close() }
-
-                    HStack(alignment: .top, spacing: gap) {
-                        ExtensionLibraryView(
-                            browserManager: browserManager,
-                            windowState: windowState,
-                            settings: settings,
-                            onDismiss: { close() },
-                            onShowMoreMenu: { isShowingMoreMenu.toggle() }
-                        )
-                        .frame(width: menuWidth)
-                        .padding(.top, notchHeight)
-                        // FORK: Arc's dark panel with its notch pointing at the button, as one glass
-                        // shape; the panel stays dark in a light theme, as Arc's does.
-                        .environment(\.colorScheme, .dark)
-                        .nookGlassSurface(
-                            in: NotchedPanel(radius: NookDesign.Radius.xl, notchX: buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size),
-                                             notchWidth: notchWidth, notchHeight: notchHeight),
-                            tint: .black.opacity(0.22))
-                        // Grows out of the button rather than appearing whole.
-                        .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(
-                            x: (buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size)) / menuWidth, y: 0))
-                        .opacity(appeared ? 1 : 0)
-                        .onAppear {
-                            withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }
-                        }
-                        .onDisappear { appeared = false }
-
-                        if isShowingMoreMenu {
-                            MoreMenuView(
-                                browserManager: browserManager,
-                                windowState: windowState,
-                                onDismiss: { isShowingMoreMenu = false }
-                            )
-                            .environment(\.colorScheme, .dark)
-                            .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg), tint: .black.opacity(0.22))
-                            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
-                        }
-                    }
-                    .fixedSize()
-                    .environment(\.nookAboveHoverCover, true)
-                    .offset(x: originX(buttonFrame: buttonFrame, container: proxy.size),
-                            y: buttonFrame.maxY + 2)
+            // With no button on screen (the sidebar hidden), it opens from the window's top corner.
+            let frame = anchor.map { proxy[$0] } ?? CGRect(x: 76, y: 22, width: 1, height: 1)
+            Color.clear
+                .frame(width: frame.width, height: frame.height)
+                .allowsHitTesting(false)
+                .popover(isPresented: $isPresented, arrowEdge: edge) {
+                    content()
+                        .spacePopover(windowState.spaceID.flatMap { tabs.space($0) }?.accentColor)
                 }
-                .animation(NookDesign.Motion.quick, value: isShowingMoreMenu)
-                .transition(.opacity)
-                .onAppear { HoverCover.set(true, in: windowState.window as? NSWindow) }
-                .onDisappear { HoverCover.set(false, in: windowState.window as? NSWindow) }
-                .onExitCommand { close() }
-                .onChange(of: windowState.selectedItemID) { _, _ in close() }
-                // The Library covers the button this hangs from.
-                .onChange(of: windowState.isSidebarMenuVisible) { _, open in if open { close() } }
-            }
+                .position(x: frame.midX, y: frame.midY)
         }
         .ignoresSafeArea()
     }
 
-    /// Centred under the button, clamped so a narrow window cannot push it off screen. Centring
-    /// uses the library's own width, not the pair's, so the library stays put when the overflow
-    /// menu opens beside it.
-    private func originX(buttonFrame: CGRect, container: CGSize) -> CGFloat {
-        let preferred = buttonFrame.midX - menuWidth / 2
-        let maxX = max(gap, container.width - menuWidth - gap)
-        return min(max(gap, preferred), maxX)
+    private var edge: Edge {
+        if anchor == nil || settings.topBarAddressView { return .bottom }
+        return settings.sidebarPosition == .right ? .leading : .trailing
+    }
+}
+
+/// Site Controls and its overflow menu.
+struct ExtensionLibraryOverlay: View {
+    let anchor: Anchor<CGRect>?
+    /// A hidden sidebar held open by the pointer stays while its panel is up.
+    let hover: HoverSidebarManager
+
+    @EnvironmentObject var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @State private var isShowingMoreMenu = false
+
+    var body: some View {
+        if let settings = browserManager.nookSettings {
+            AnchoredPopover(anchor: anchor, isPresented: Binding(
+                get: { windowState.isExtensionLibraryVisible },
+                set: { windowState.isExtensionLibraryVisible = $0 })) {
+                HStack(alignment: .top, spacing: 0) {
+                    ExtensionLibraryView(
+                        browserManager: browserManager,
+                        windowState: windowState,
+                        settings: settings,
+                        onDismiss: { close() },
+                        onShowMoreMenu: { isShowingMoreMenu.toggle() }
+                    )
+                    if isShowingMoreMenu {
+                        MoreMenuView(
+                            browserManager: browserManager,
+                            windowState: windowState,
+                            onDismiss: { isShowingMoreMenu = false }
+                        )
+                        .padding([.vertical, .trailing], NookDesign.Spacing.lg)
+                    }
+                }
+                .onDisappear { isShowingMoreMenu = false }
+            }
+            .onChange(of: windowState.isExtensionLibraryVisible) { _, open in hover.setSiteSettingsOpen(open, in: windowState.id) }
+            .onChange(of: windowState.selectedItemID) { _, _ in close() }
+            // The Library covers the button this hangs from.
+            .onChange(of: windowState.isSidebarMenuVisible) { _, open in if open { close() } }
+        }
     }
 
     private func close() {
         isShowingMoreMenu = false
-        withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
-            windowState.isExtensionLibraryVisible = false
-        }
+        windowState.isExtensionLibraryVisible = false
     }
 }
 
-/// A rounded panel with a notch on its top edge, drawn as one path so glass fills it whole.
-struct NotchedPanel: InsettableShape {
-    var radius: CGFloat
-    /// The notch's centre, in the panel's own coordinates.
-    var notchX: CGFloat
-    var notchWidth: CGFloat
-    var notchHeight: CGFloat
-    var insetAmount: CGFloat = 0
+/// Says a click's window was blocked, the moment it is, from the indicator. Clicking elsewhere leaves it blocked.
+struct PopupNoticeOverlay: View {
+    let anchor: Anchor<CGRect>?
+    let hover: HoverSidebarManager
 
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
-        let top = r.minY + notchHeight, rad = radius
-        let cx = min(max(notchX, r.minX + rad + notchWidth / 2), r.maxX - rad - notchWidth / 2)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + rad, y: top))
-        p.addLine(to: CGPoint(x: cx - notchWidth / 2, y: top))
-        p.addQuadCurve(to: CGPoint(x: cx, y: r.minY), control: CGPoint(x: cx - notchWidth * 0.18, y: r.minY))
-        p.addQuadCurve(to: CGPoint(x: cx + notchWidth / 2, y: top), control: CGPoint(x: cx + notchWidth * 0.18, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - rad, y: top))
-        p.addArc(tangent1End: CGPoint(x: r.maxX, y: top), tangent2End: CGPoint(x: r.maxX, y: top + rad), radius: rad)
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - rad))
-        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.maxX - rad, y: r.maxY), radius: rad)
-        p.addLine(to: CGPoint(x: r.minX + rad, y: r.maxY))
-        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.maxY - rad), radius: rad)
-        p.addLine(to: CGPoint(x: r.minX, y: top + rad))
-        p.addArc(tangent1End: CGPoint(x: r.minX, y: top), tangent2End: CGPoint(x: r.minX + rad, y: top), radius: rad)
-        p.closeSubpath()
-        return p
+    @EnvironmentObject var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(WindowRegistry.self) private var windowRegistry
+
+    private var session: PageSession? { browserManager.tabs.selectedSession(in: windowState) }
+
+    private var shows: Bool {
+        session?.showsPopupNotice == true && !windowState.isExtensionLibraryVisible
+            && windowRegistry.activeWindowId == windowState.id
     }
 
-    func inset(by amount: CGFloat) -> NotchedPanel {
-        var copy = self
-        copy.insetAmount += amount
-        return copy
+    var body: some View {
+        AnchoredPopover(anchor: anchor, isPresented: Binding(get: { shows }, set: { if !$0 { session?.showsPopupNotice = false } })) {
+            if let session, let blocked = session.blockedPopup {
+                VStack(spacing: NookDesign.Spacing.lg) {
+                    VStack(spacing: NookDesign.Spacing.xxs) {
+                        Text("Pop-up blocked").font(NookDesign.Font.label)
+                        Text(blocked.host ?? blocked.absoluteString)
+                            .font(NookDesign.Font.secondary)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(blocked.absoluteString)
+                    }
+                    PopupChoiceButtons(session: session)
+                }
+                .padding(NookDesign.Spacing.lg)
+                .frame(width: 244)
+            }
+        }
+        .onChange(of: shows) { _, open in if open { hover.setSiteSettingsOpen(true, in: windowState.id) } else if !windowState.isExtensionLibraryVisible { hover.setSiteSettingsOpen(false, in: windowState.id) } }
+    }
+}
+
+/// Open this one, or allow this site's from now on. Neither takes Return: a key already on its way opens nothing.
+struct PopupChoiceButtons: View {
+    let session: PageSession
+    var done: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: NookDesign.Spacing.md) {
+            button("Open", prominent: true) { session.openBlockedPopup() }
+            button("Always allow", prominent: false) {
+                guard let host = session.url.host else { return }
+                // Opened first: allowing the site forgets the blocked address.
+                session.openBlockedPopup()
+                SitePreferences.shared.update(host) { $0.allowsPopups = true }
+                session.popupChoiceChanged()
+            }
+        }
+    }
+
+    private func button(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            session.showsPopupNotice = false
+            done()
+        } label: {
+            Text(title)
+                .font(NookDesign.Font.label)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 32)
+                .background(prominent ? Color.accentColor : Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        }
+        .buttonStyle(.plain)
     }
 }

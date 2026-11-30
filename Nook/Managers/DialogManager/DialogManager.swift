@@ -226,45 +226,27 @@ struct StandardDialog<Header: View, Content: View, Footer: View>: View {
 }
 
 struct DialogHeader: View {
-    @EnvironmentObject var gradientColorManager: GradientColorManager
-    let icon: String
     let title: String
     let subtitle: String?
 
+    /// `icon` is taken for the callers' sake and not drawn: Vega's dialogs open with their words.
     init(icon: String, title: String, subtitle: String? = nil) {
-        self.icon = icon
         self.title = title
         self.subtitle = subtitle
     }
     var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(gradientColorManager.accentColor.opacity(0.1))
-                    .frame(width: 48, height: 48)
-
-                Image(systemName: icon)
-                    .font(NookDesign.Font.titleLarge)
-                    .foregroundStyle(gradientColorManager.accentColor).frame(
-                        width: 48,
-                        height: 48
-                    )
+        VStack(spacing: NookDesign.Spacing.sm) {
+            Text(title)
+                .font(NookDesign.Font.heading)
+                .foregroundStyle(.primary)
+            if let subtitle {
+                Text(subtitle)
+                    .font(NookDesign.Font.body)
+                    .foregroundStyle(.secondary)
             }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(NookDesign.Font.heading)
-                    .foregroundStyle(.primary)
-
-                if let subtitle = subtitle {
-                    Text(subtitle)
-                        .font(NookDesign.Font.body)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .multilineTextAlignment(.leading)
         }
-        .padding(.top, 8)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -304,8 +286,6 @@ struct DialogFooter: View {
                     )
             }
 
-            Spacer()
-
             HStack(spacing: 8) {
                 ForEach(Array(rightButtons.indices), id: \.self) { index in
                     let button = rightButtons[index]
@@ -328,6 +308,7 @@ struct DialogFooter: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 

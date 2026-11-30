@@ -26,22 +26,19 @@ struct ExtensionsSettingsView: View {
 
     var body: some View {
         Form {
-            // FORK: Vega's page (mockup docs/mockups/extensions-settings.html, Layout A): the two ways to add an
-            // extension under the title, profiles as a menu, then installed and Safari extensions.
-            SettingsHero(symbol: "puzzlepiece.extension", title: "Extensions", detail: "Add, turn off or remove browser extensions.") {
-                HStack(spacing: NookDesign.Spacing.md) {
-                    Button("From a File…", nookIcon: "folder.badge.plus") {
-                        extensionManager.showExtensionInstallDialog(presenter: presentConsent)
+            Section {
+                LabeledContent("Add an extension") {
+                    HStack(spacing: NookDesign.Spacing.md) {
+                        Button("From a File…", nookIcon: "folder.badge.plus") {
+                            extensionManager.showExtensionInstallDialog(presenter: presentConsent)
+                        }
+                        .help("A folder, or a ZIP, CRX or XPI file")
+                        Button("Chrome Web Store", nookIcon: "arrow.up.forward.app") {
+                            openWebStore()
+                        }
+                        .help("Install from an extension's page in the store")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .help("A folder, or a ZIP, CRX or XPI file")
-                    Button("Chrome Web Store", nookIcon: "arrow.up.forward.app") {
-                        openWebStore()
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Install from an extension's page in the store")
                 }
-                .controlSize(.large)
             }
 
             if sets.count > 1, let shownSet {
@@ -52,13 +49,9 @@ struct ExtensionsSettingsView: View {
                                 .tag(choice.set)
                         }
                     }
-                    .pickerStyle(.menu)
+                    .vegaRow("Showing extensions for")
                 } header: {
                     Text("Profiles")
-                } footer: {
-                    Text("Synced profiles share extensions and their data. Set this for each profile in Settings › Spaces.")
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -120,24 +113,12 @@ struct ExtensionsSettingsView: View {
                         .foregroundStyle(.primary)
                         .disabled(isScanningSafari)
                 }
-            } footer: {
-                Text("Safari extensions come with Mac apps. Install the app and its extension shows up here.")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
-        .alert(
-            Text("Remove \(pendingRemoval?.name ?? "")?"),
-            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
-            presenting: pendingRemoval
-        ) { ext in
-            Button("Remove", role: .destructive) {
-                extensionManager.uninstallExtension(ext.id)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Its data in Vega, such as sign-ins and settings, is deleted.")
+        .formStyle(.vega)
+        .nookConfirm("Remove \(pendingRemoval?.name ?? "")?", message: "Its data in Vega, such as sign-ins and settings, is deleted.",
+                     confirm: "Remove", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
+            if let ext = pendingRemoval { extensionManager.uninstallExtension(ext.id) }
         }
         .sheet(item: $consent) { pending in
             ExtensionPermissionView(

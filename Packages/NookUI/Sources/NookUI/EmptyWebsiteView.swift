@@ -29,7 +29,8 @@ public struct EmptyWebsiteView: View {
                 let isActive = windowRegistry.activeWindowId == windowState.id
 
                 let theme = windowState.isIncognito ? nil : windowState.spaceDraftTheme ?? space?.theme
-                SpaceChromeBackground(theme: theme, accent: accent, isActive: isActive)
+                let vivid = !windowState.isIncognito && space?.isAgent != true
+                SpaceChromeBackground(theme: theme, accent: accent, isActive: isActive, vivid: vivid)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
                     .nookElevation(.raised)
                     .animation(NookDesign.Motion.standard, value: isActive)
@@ -42,7 +43,7 @@ public struct EmptyWebsiteView: View {
 
                     Text("Ah, peace.")
                         .font(NookDesign.Font.title)
-                        .foregroundColor(colorScheme == .dark ? .white.opacity(0.7) : .black.opacity(0.6))
+                        .foregroundColor(colorScheme == .dark || !windowState.isIncognito ? .white.opacity(0.8) : .black.opacity(0.6))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

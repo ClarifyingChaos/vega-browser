@@ -2,6 +2,35 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.2 (2026-11-30)
+
+### New
+
+- **Sidebar colours:** a vivid light sidebar and a deep tinted dark one, with a colour strength for each. The White cards style is gone.
+- **Appearance:** the preview now draws a Vega window with your space's own favorites, folders and tabs. Choose a space and change its colour, intensity, grain and theme here, and set up the assistant.
+- **Blocked pop-ups:** a small notice appears the moment a click's window is blocked, with Open and Always allow. The icon-only sidebar has its own indicator.
+- **Ask before filling passwords:** once per session, or every time, in Settings › Passwords.
+
+### Changes
+
+- **Settings:** roomier pages with lines the full width of each box, fewer descriptions, and shorter warnings.
+- **Dialogs:** Vega's own, with centred words and buttons, sized to what they hold.
+- **Site Controls:** a roomier popover in the space's colour.
+- **Expanded sidebar:** no separator lines between its parts.
+
+### Fixes
+
+- Links, buttons and meeting invitations in mail and work apps open instead of being blocked as pop-ups.
+- Clicks no longer pass through Site Controls to what is under it.
+- The recent downloads list beside the icon sidebar no longer has a bent arrow.
+
+### Privacy and security
+
+- **Passwords now unlock once per session by default.** Touch ID or your Mac password is asked on the first fill, then not again until Vega quits, the Mac sleeps or locks, or another user takes over. Anyone at your unlocked Mac can fill during a session. Choose "Every time" for the earlier behaviour. Filling still needs your own click, private windows never fill, and seeing or copying a password in Settings still asks.
+- **Pop-up blocking is looser in two places.** After a click, mail and work apps (such as Gmail, Google Calendar and Docs, Outlook, Teams, Slack, Zoho, Proton, Yahoo and iCloud Mail) may open any site, and meeting pages (Meet, Zoom, Teams, Webex) open from any site. Both need your click. As before, the blocker runs beside the page's own code, so it cannot stop every hostile page.
+- **Dialogs:** Return presses the same choice as before, so Return still cancels where something would be deleted. Deleting a profile now defaults to Cancel too.
+- Some explanations under settings are shorter. What the settings do is unchanged unless listed here.
+
 ## Vega 1.9.1 (2026-11-30)
 
 ### New

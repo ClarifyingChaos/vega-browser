@@ -22,8 +22,6 @@ public struct SettingsAdBlockerTab: View {
     public var body: some View {
         @Bindable var settings = nookSettings
         Form {
-            SettingsHero(symbol: "shield.lefthalf.filled", title: "Ad Blocker", detail: "Block ads and trackers with the filter lists you choose.")
-
             // FORK: one group: the switch, then when the lists last updated with Update at the trailing edge.
             Section {
                 Toggle("Ad & Tracker Blocker", isOn: $settings.adBlockerEnabled)
@@ -60,8 +58,6 @@ public struct SettingsAdBlockerTab: View {
                         }
                     }
                 }
-            } footer: {
-                Text("Filter lists update automatically every 24 hours.")
             }
 
             if nookSettings.adBlockerEnabled {
@@ -110,15 +106,9 @@ public struct SettingsAdBlockerTab: View {
                             }
                         }
                     }
-
-                    Section {
-                        Text("Enabling additional lists improves blocking but increases memory usage.")
-                            .font(NookDesign.Font.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
     }
 }

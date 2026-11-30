@@ -119,7 +119,7 @@ struct SpaceView: View {
         .overlay {
             if dragSession.isDragging, dragSession.activeZone == .target(.pinned(spaceID: spaceID)) {
                 NookDesign.Radius.shape(NookDesign.Tab.radius + NookDesign.Spacing.xxs)
-                    .strokeBorder(tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
+                    .strokeBorder(palette?.mark ?? tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
                     .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.sm : nil)
                     .allowsHitTesting(false)
             }
@@ -154,12 +154,18 @@ struct SpaceView: View {
         }
     }
 
+    /// Between the sidebar's parts: a line in icons view, where nothing else tells them apart, else a gap.
+    @ViewBuilder
     private var sectionRule: some View {
-        Group {
-            // A divider tinted over its own grey came out nearly solid.
-            if let palette { Rectangle().fill(palette.line).frame(height: NookDesign.Size.hairlineWidth) } else { Divider() }
+        if isCompact {
+            Group {
+                // A divider tinted over its own grey came out nearly solid.
+                if let palette { Rectangle().fill(palette.line).frame(height: NookDesign.Size.hairlineWidth) } else { Divider() }
+            }
+            .padding(.horizontal, NookDesign.Spacing.md)
+        } else {
+            Color.clear.frame(height: NookDesign.Spacing.md)
         }
-        .padding(.horizontal, NookDesign.Spacing.md)
     }
 
     private var pinSlot: some View {
@@ -184,7 +190,7 @@ struct SpaceView: View {
         let radius = NookDesign.Tab.radius + NookDesign.Spacing.xxs
         return UnevenRoundedRectangle(topLeadingRadius: top ? radius : 0, bottomLeadingRadius: bottom ? radius : 0,
                                       bottomTrailingRadius: bottom ? radius : 0, topTrailingRadius: top ? radius : 0, style: .continuous)
-            .fill(palette?.field ?? Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08))
+            .fill(palette?.ground ?? Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08))
             .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.sm : nil)
     }
 
@@ -238,7 +244,7 @@ struct SpaceView: View {
             if space.isAgent {
                 Image(systemName: "sparkles").foregroundStyle(NookDesign.Surface.agentGradient)
             } else if SpaceIcon.isDot(space.icon) {
-                Circle().fill(space.accentColor).frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
+                Circle().fill(palette?.mark ?? space.accentColor).frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
             } else {
                 SpaceIcon(space.icon).foregroundStyle(.secondary)
             }
@@ -248,7 +254,7 @@ struct SpaceView: View {
     /// Marks the icon cell a drop would go into.
     private var dropRing: some View {
         NookDesign.Radius.shape(NookDesign.Tab.radius)
-            .strokeBorder(tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
+            .strokeBorder(palette?.mark ?? tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
             .frame(width: NookDesign.Size.chromeControl, height: NookDesign.Tab.height)
     }
 
@@ -287,7 +293,7 @@ struct SpaceView: View {
         return IconCell(title: title, selected: !open && inside.contains { $0.id == selected }, height: NookDesign.Tab.height,
                         plain: plain, action: action) {
             NookSymbol("folder", size: NookDesign.Size.favicon)
-                .foregroundStyle(open ? palette?.ink ?? tabs.space(spaceID)?.accentColor ?? .primary : .primary)
+                .foregroundStyle(open ? palette?.mark ?? tabs.space(spaceID)?.accentColor ?? .primary : .primary)
                 .overlay(alignment: .bottomTrailing) {
                     if !open {
                         Text("\(inside.filter { !$0.isFolder }.count)")

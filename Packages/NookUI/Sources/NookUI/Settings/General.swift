@@ -34,14 +34,11 @@ public struct SettingsGeneralTab: View {
     public var body: some View {
         @Bindable var settings = nookSettings
         Form {
-            SettingsHero(symbol: "gearshape", title: "General", detail: "Search engine, tabs, startup and how Vega performs.")
-
             Section {
                 SearchEngineList()
                 Button("Add Search Engine\u{2026}", nookIcon: "plus") { showingAddEngine = true }
                 Toggle(isOn: $settings.searchSuggestionsEnabled) {
-                    Text("Search suggestions")
-                    Text("Sends what you type to the engine. Never in private windows. Google only for now.")
+                    VegaLabel("Search suggestions", "Sends typing to the engine.")
                 }
             } header: {
                 Text("Search")
@@ -55,8 +52,7 @@ public struct SettingsGeneralTab: View {
                     Picker("Profile", selection: Binding(get: { accountProfile ?? currentProfileID }, set: { accountProfile = $0 })) {
                         ForEach(tabs.profiles) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
-                } footer: {
-                    Text("Each profile signs in to its own account and syncs on its own.")
+                    .vegaRow("Profile")
                 }
             }
             Section {
@@ -64,10 +60,6 @@ public struct SettingsGeneralTab: View {
                     .id(accountProfile ?? currentProfileID)
             } header: {
                 Text("Account")
-            } footer: {
-                if !GoogleAccount.forProfile(accountProfile ?? currentProfileID).isSignedIn {
-                    Text("Sign in to sync your spaces, favorites, open tabs and passwords between your Macs.")
-                }
             }
             SyncSection(profileID: accountProfile ?? currentProfileID)
                 .id(accountProfile ?? currentProfileID)
@@ -86,10 +78,9 @@ public struct SettingsGeneralTab: View {
                     Text("30 days").tag(720)
                     Text("Never").tag(0)
                 }
+                .vegaRow("Archive tabs after")
             } header: {
                 Text("Tabs")
-            } footer: {
-                Text("A link's tab sits under the page that opened it. A video left playing moves into a small window above the sidebar controls. Tabs you haven't opened in the archive time move to the Archive; pinned tabs and favorites stay put.")
             }
 
             Section {
@@ -104,14 +95,13 @@ public struct SettingsGeneralTab: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                .vegaRow("On startup")
                 #if os(macOS)
                 // Quitting and Sparkle updates are both macOS-only concepts.
                 Toggle("Warn before quitting Vega", isOn: $settings.askBeforeQuit)
                 #endif
             } header: {
                 Text("Startup")
-            } footer: {
-                Text(nookSettings.startupLoadMode.description)
             }
 
             #if os(macOS)
@@ -121,8 +111,6 @@ public struct SettingsGeneralTab: View {
                 Button("Run Setup…") { NotificationCenter.default.post(name: .vegaRunSetup, object: nil) }
             } header: {
                 Text("Setup")
-            } footer: {
-                Text("Walk through Vega's setup again. Only what you change is changed, and importing runs only if you ask.")
             }
             #endif
 
@@ -135,13 +123,12 @@ public struct SettingsGeneralTab: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                .vegaRow("Tab management")
                 Button("Unload All Inactive Tabs") {
                     tabs.unloadAllHidden()
                 }
             } header: {
                 Text("Performance")
-            } footer: {
-                Text(nookSettings.tabManagementMode.description)
             }
 
             // FORK: System Settings' editable list: plain rows you select, and one + / − bar under
@@ -190,11 +177,9 @@ public struct SettingsGeneralTab: View {
                 .buttonStyle(.bordered)
             } header: {
                 Text("Site Search")
-            } footer: {
-                Text("Type a prefix in the command palette and press Tab to search a site directly.")
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .sheet(isPresented: $showingAddSite) {
             SiteSearchEntryEditor(entry: nil) { newEntry in
                 nookSettings.siteSearchEntries.append(newEntry)
@@ -246,14 +231,16 @@ private struct SyncSection: View {
 
     var body: some View {
         Section {
-            Toggle("Sync my Macs", isOn: Binding(get: { sync.isEnabled }, set: { sync.isEnabled = $0 }))
+            Toggle(isOn: Binding(get: { sync.isEnabled }, set: { sync.isEnabled = $0 })) {
+                VegaLabel("Sync my Macs", "Encrypted with your passphrase.")
+            }
             if let line = sync.removedMessage {
                 Text(line).font(NookDesign.Font.secondary).foregroundStyle(.secondary)
             }
             // FORK: sync sends nothing until this Mac has the passphrase that seals it.
             if sync.isEnabled && sync.status == .needsPassphrase {
                 HStack {
-                    Text("Sync is paused. Choose a sync passphrase first: your spaces, favorites, tabs and settings are sealed with it before they leave this Mac, so iCloud, Google and the server can't read them.")
+                    Text("Sync is paused until you choose a passphrase.")
                         .font(NookDesign.Font.secondary).foregroundStyle(.orange)
                     Spacer()
                     Button("Set Passphrase\u{2026}") { settingUpPassphrase = true }
@@ -263,8 +250,9 @@ private struct SyncSection: View {
                 Picker("Sync with", selection: Binding(get: { sync.backend }, set: { sync.backend = $0 })) {
                     ForEach(SyncCoordinator.Backend.available) { Text($0.title).tag($0) }
                 }
+                .vegaRow("Sync with")
                 if sync.backend == .automatic && sync.status != .off {
-                    Text("Syncing through \(sync.active.title). If it can't be reached, Vega moves to the next place and tries the first again every minute.")
+                    Text("Syncing through \(sync.active.title).")
                         .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                     // FORK: a Mac on the fallback can't see Macs still on the server, so say why it left.
                     if sync.active != .server, let problem = sync.serverProblem {
@@ -281,11 +269,7 @@ private struct SyncSection: View {
                     }
                 }
                 Toggle("Keep open tabs the same on my Macs", isOn: Binding(get: { sync.mirrorsTabs }, set: { sync.mirrorsTabs = $0 }))
-                Text("Tabs you open or close on one Mac open or close on the others. Each Mac keeps its own selected tab.")
-                    .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                 Toggle("Also list open tabs under Spaces \u{203A} Tabs from Other Macs", isOn: Binding(get: { sync.sharesOpenTabs }, set: { sync.sharesOpenTabs = $0 }))
-                Text("Lists this Mac's open tabs, sealed with your sync passphrase so neither iCloud nor Google can read them. Your other Macs show them under Spaces › Tabs from Other Macs.")
-                    .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
             }
             if sync.isEnabled {
                 Toggle("Sync passwords", isOn: Binding(
@@ -296,19 +280,11 @@ private struct SyncSection: View {
                         else { sync.disablePasswords() }
                     }
                 ))
-                if sync.passwordsEnabled {
-                    HStack {
-                        Text(sync.passwordStatus ?? "Sealed with your sync passphrase before it leaves this Mac.")
-                            .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-                        Spacer()
+                if sync.passwordsEnabled || sync.hasPassphrase {
+                    LabeledContent {
                         Button("Change Passphrase\u{2026}") { changingPassphrase = true }
-                    }
-                } else if sync.hasPassphrase {
-                    HStack {
-                        Text("Your spaces, favorites, tabs and settings are sealed with your sync passphrase before they leave this Mac.")
-                            .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Change Passphrase\u{2026}") { changingPassphrase = true }
+                    } label: {
+                        VegaLabel("Passphrase", sync.passwordsEnabled ? sync.passwordStatus : nil)
                     }
                 }
                 if let step = sync.progress {
@@ -343,7 +319,7 @@ private struct SyncSection: View {
                             Button("Remove\u{2026}") { removing = device }
                         }
                     }
-                    Text("Removing a Mac stops syncing with it right away. It deletes its synced data the next time Vega opens on it and can reach the sync folder. If you sync passwords, Vega then asks for a new passphrase, which locks it out of them at once.")
+                    Text("Removing a Mac deletes its synced data.")
                         .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                 }
                 // Settings from the other Mac arrive in the background and apply at the next launch.
@@ -365,7 +341,8 @@ private struct SyncSection: View {
             Text("Sync")
         } footer: {
             if !sync.isEnabled { Text(detail) }
-            else { Text("Spaces, favorites, settings and open tabs are sealed with your sync passphrase, and so are passwords when you sync them: iCloud, Google and the Vega Sync server can't read them; only the names of your Macs and profile stay readable. A Mac with an older Vega still gets a readable copy of your spaces until it updates.") }
+            // A Mac that has not updated is the one way this data leaves readable.
+            else { Text("A Mac on an older Vega gets a readable copy of your spaces.") }
         }
         .nookConfirm("Remove \(removing?.name ?? "this Mac") from sync?",
                      message: "The next time Vega opens on it, it turns sync off and deletes the spaces, favorites, tabs, passwords, settings, history and website sign-ins it got through sync. Your other Macs keep theirs. It can join again by turning sync on.",
@@ -408,9 +385,6 @@ public struct GoogleAccountRow: View {
                     Text("This build has no Google sign-in set up.").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                 } else if google.isSigningIn {
                     Text("Finish signing in in your browser…").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-                } else {
-                    Text("Sync files go in a hidden folder of your Google Drive that only Vega can open.")
-                        .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -502,10 +476,10 @@ public struct SyncPassphraseSheet: View {
                     if let error { Text(error).foregroundStyle(.red) } else { Text(footer) }
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.vegaDialog)
+            .padding(.horizontal, NookDesign.Spacing.xl)
             HStack {
                 if working || (!checked && !changing) { ProgressView().controlSize(.small) }
-                Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                 Button(changing ? "Change" : sealOnly ? "Set Passphrase" : "Turn On") {
                     working = true
@@ -522,6 +496,7 @@ public struct SyncPassphraseSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(passphrase.count < 8 || working)
             }
+            .frame(maxWidth: .infinity)
             .padding(NookDesign.Spacing.xl)
         }
         .frame(width: 480)
@@ -555,8 +530,6 @@ private struct DownloadsSection: View {
             Toggle("Ask where to save each download", isOn: $asksEachTime)
         } header: {
             Text("Downloads")
-        } footer: {
-            Text(asksEachTime ? "Vega asks for a place and a name before each file is saved." : "Files are saved straight to this folder.")
         }
     }
 

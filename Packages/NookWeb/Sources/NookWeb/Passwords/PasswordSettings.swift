@@ -21,6 +21,10 @@ public final class PasswordSettings {
     public var autofill: Bool = UserDefaults.standard.object(forKey: "fork.passwords.autofill") as? Bool ?? true {
         didSet { defaults.set(autofill, forKey: "fork.passwords.autofill") }
     }
+    /// Ask before every fill, rather than once a session. Changing it ends the session.
+    public var askEveryTime: Bool = UserDefaults.standard.bool(forKey: PasswordGate.everyTimeKey) {
+        didSet { defaults.set(askEveryTime, forKey: PasswordGate.everyTimeKey); PasswordGate.shared.reset() }
+    }
     public var neverSaveHosts: [String] = UserDefaults.standard.stringArray(forKey: "fork.passwords.never") ?? [] {
         didSet { defaults.set(neverSaveHosts, forKey: "fork.passwords.never") }
     }

@@ -20,16 +20,19 @@ public struct SpaceChromeBackground: View {
     let isActive: Bool
     /// Off for small previews: each live behind-window blur is a WindowServer layer of its own.
     var blursBehind = true
+    /// A space's own sidebar ground. Off for private windows, the Agent space and small previews.
+    var vivid = false
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.nookSettings) private var settings
 
-    public init(theme: SpaceTheme?, accent: Color, isActive: Bool, blursBehind: Bool = true) {
+    public init(theme: SpaceTheme?, accent: Color, isActive: Bool, blursBehind: Bool = true, vivid: Bool = false) {
         self.theme = theme
         self.accent = accent
         self.isActive = isActive
         self.blursBehind = blursBehind
+        self.vivid = vivid
     }
 
     private var translucent: Bool { blursBehind && settings.themeTranslucency && !reduceTransparency }
@@ -44,11 +47,16 @@ public struct SpaceChromeBackground: View {
             let resolved = theme.resolve(systemDark: colorScheme == .dark, dimmed: !isActive)
             let twoTone = theme.points.count > 1
             LinearGradient(
-                colors: resolved.stops.map(Color.init),
+                colors: vivid ? vividStops(theme.points.map { SpaceTheme.puckColor($0, dark: false) }, dark: resolved.isDark,
+                                           // A space's intensity leans the chosen strength; 0.6, the default, leaves it.
+                                           lean: 0.7 + 0.5 * theme.intensity)
+                    : resolved.stops.map(Color.init),
                 startPoint: twoTone ? .topLeading : .top,
                 endPoint: twoTone ? .bottomTrailing : .bottom)
                 // Intensity is how much of the desktop shows through, as in Arc.
-                .opacity(!translucent ? 1 : NookDesign.Surface.themeTintOpacity(intensity: theme.intensity))
+                // White text needs most of the light ground kept.
+                .opacity(!translucent ? 1 : max(vivid && !resolved.isDark ? 0.75 : 0,
+                                               NookDesign.Surface.themeTintOpacity(intensity: theme.intensity)))
                 .background {
                     #if os(macOS)
                     if translucent { BehindWindowBlur(isDark: resolved.isDark) }
@@ -61,9 +69,20 @@ public struct SpaceChromeBackground: View {
                         FilmGrain(opacity: resolved.grain * NookDesign.Surface.themeGrainOpacity, overlay: resolved.overlay, blend: .normal)
                     }
                 }
+        } else if vivid, let rgb = ThemeRGB(accent) {
+            LinearGradient(colors: vividStops([rgb], dark: colorScheme == .dark), startPoint: .top, endPoint: .bottom)
         } else {
-            NookDesign.Surface.containerGradient(accent: accent, isActive: isActive, whiteCards: settings.sidebarWhiteCards)
+            NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
         }
+    }
+
+    /// One colour shades from top to bottom; several give a stop each. An inactive window fades a little.
+    private func vividStops(_ colours: [ThemeRGB], dark: Bool, lean: Double = 1) -> [Color] {
+        let chosen = (dark ? settings.sidebarStrengthDark : settings.sidebarStrengthLight) * lean
+        let strength = min(1, max(dark ? 0 : 0.4, chosen) - (isActive ? 0 : 0.2))
+        let grounds = colours.map { SidebarTone.ground($0, dark: dark, strength: strength) }
+        if grounds.count == 1 { return [Color(grounds[0].top), Color(grounds[0].bottom)] }
+        return grounds.map { Color($0.top) }
     }
 
     /// The desktop, blurred, under a veil as thick as the frost chosen, tinted with the space's colours.
@@ -112,6 +131,17 @@ extension Color {
     }
 }
 
+private extension ThemeRGB {
+    init?(_ color: Color) {
+        #if os(macOS)
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        self.init(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
+        #else
+        return nil
+        #endif
+    }
+}
+
 /// Hands what it wraps the space's sidebar colours and text tints, in the appearance it is shown in.
 private struct SidebarPaletteScope: ViewModifier {
     /// Nil where there are none: a private window, the Agent space.
@@ -120,8 +150,10 @@ private struct SidebarPaletteScope: ViewModifier {
     @Environment(\.nookSettings) private var settings
 
     func body(content: Content) -> some View {
-        if let accent {
-            let palette = SidebarPalette(accent: accent, cards: settings.sidebarWhiteCards, dark: colorScheme == .dark)
+        // Liquid Glass lets the desktop through, so the system's own text colours stay.
+        if let accent, !settings.chromeGlass {
+            let deep = ThemeRGB(accent).map { Color(SidebarTone.base($0)) } ?? accent
+            let palette = SidebarPalette(accent: deep, dark: colorScheme == .dark)
             content
                 .environment(\.nookSidebarPalette, palette)
                 .foregroundStyle(palette.ink, palette.second, palette.third)

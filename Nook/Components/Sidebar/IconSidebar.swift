@@ -64,6 +64,10 @@ struct IconSidebar: View {
                 Spacer()
             }
             cards
+            // Only while something is blocked: the address field that shows it is not in this view.
+            if tabs.selectedSession(in: windowState)?.blockedPopup != nil, !settings.topBarAddressView {
+                BlockedPopupButton(anchorsPanel: true)
+            }
             agentSpace
             currentSpace
             library
@@ -298,15 +302,17 @@ struct IconSidebar: View {
             }
         }
         .anchorPreference(key: DownloadsButtonAnchorKey.self, value: .bounds) { $0 }
-        .onHoverTracking { isOverLibrary = $0; showDownloads() }
-        .beside(tint: panel, isPresented: presenting(.downloads), onRight: onRight) {
-            SidebarMenuHoverDownloads(isVisible: true)
-                .padding(.vertical, NookDesign.Spacing.md)
-                .frame(width: Self.flyoutWidth)
-                .onHoverTracking(always: true) { isOverDownloads = $0; showDownloads() }
-                // The pointer closes this one; otherwise the first click on the Library cell only dismisses it.
-                .interactiveDismissDisabled()
-                .environmentObject(browserManager)
+        // The list covers what is under it from hover; this button must go on hearing the pointer.
+        .onHoverTracking(throughCover: true) { isOverLibrary = $0; showDownloads() }
+        // Drawn by the window beside this cell, not in a popover: there is no room under the last button for an arrow.
+        .anchorPreference(key: LibraryHoverCardKey.self, value: .bounds) { anchor in
+            guard flyout == .downloads else { return nil }
+            return LibraryHoverCard(anchor: anchor, tint: panel, content: AnyView(
+                SidebarMenuHoverDownloads(isVisible: true)
+                    .padding(.vertical, NookDesign.Spacing.md)
+                    .frame(width: Self.flyoutWidth)
+                    .onHoverTracking(always: true) { isOverDownloads = $0; showDownloads() }
+                    .environmentObject(browserManager)))
         }
         .contextMenu {
             Group {
@@ -355,7 +361,8 @@ struct IconSidebar: View {
     private var currentSpace: some View {
         if let space = windowState.spaceID.flatMap({ id in tabs.switchableSpaces(for: windowState).first { $0.id == id } }) {
             IconCell(title: space.name, height: NookDesign.Size.iconButton, labelled: flyout == nil, action: { flyout = .spaces }) {
-                SpaceIcon(space.icon).foregroundStyle(space.accentColor)
+                // On the sidebar's own colour; the flyout's dark panel below keeps each space's.
+                SpaceIcon(space.icon).foregroundStyle(palette?.mark ?? space.accentColor)
             }
             .spaceMenu(space)
             .beside(tint: panel, isPresented: presenting(.spaces), onRight: onRight) {
@@ -444,27 +451,6 @@ private extension View {
                 .presentationBackground(tint)
                 .preferredColorScheme(.dark)
         }
-    }
-}
-
-/// The favorites folder's mark: four sparkles on an 11-cell pixel grid.
-private struct FourSparkles: Shape {
-    /// 1.5 pt a cell, so every edge lands on a whole pixel of a 2x screen.
-    static let side: CGFloat = 16.5
-    private static let sparkle = ["..#..", ".###.", "#####", ".###.", "..#.."]
-
-    func path(in rect: CGRect) -> Path {
-        let cell = rect.width / 11
-        var path = Path()
-        for corner in [(0, 0), (6, 0), (0, 6), (6, 6)] {
-            for (y, row) in Self.sparkle.enumerated() {
-                for (x, mark) in row.enumerated() where mark == "#" {
-                    path.addRect(CGRect(x: rect.minX + CGFloat(corner.0 + x) * cell, y: rect.minY + CGFloat(corner.1 + y) * cell,
-                                        width: cell, height: cell))
-                }
-            }
-        }
-        return path
     }
 }
 
@@ -562,6 +548,55 @@ extension View {
     @ViewBuilder
     func sidebarDarkSurface<S: InsettableShape>(in shape: S, bare: Bool) -> some View {
         if bare { self } else { darkPanelContent().environment(\.colorScheme, .dark).nookGlassSurface(in: shape, tint: .black.opacity(0.22)) }
+    }
+}
+
+// MARK: - The Library's recent downloads
+
+/// The list shown while the pointer is on the Library cell, and where that cell is.
+struct LibraryHoverCard {
+    let anchor: Anchor<CGRect>
+    let tint: Color
+    let content: AnyView
+}
+
+struct LibraryHoverCardKey: PreferenceKey {
+    static var defaultValue: LibraryHoverCard?
+    static func reduce(value: inout LibraryHoverCard?, nextValue: () -> LibraryHoverCard?) {
+        value = nextValue() ?? value
+    }
+}
+
+/// That list as a card beside the cell, its bottom level with it, drawn in the window as the names are.
+struct LibraryHoverOverlay: View {
+    let card: LibraryHoverCard?
+    @Environment(\.nookSettings) private var settings
+    @Environment(BrowserWindowState.self) private var windowState
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let card {
+                let cell = proxy[card.anchor]
+                let onRight = settings.sidebarPosition == .right
+                let shape = NookDesign.Radius.shape(NookDesign.Radius.xl)
+                ZStack(alignment: .topLeading) {
+                    Color.clear.allowsHitTesting(false)
+                    card.content
+                        .darkPanelContent()
+                        .environment(\.colorScheme, .dark)
+                        .background(card.tint, in: shape)
+                        .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: NookDesign.Size.hairlineWidth))
+                        .nookElevation(.floating)
+                        .environment(\.nookAboveHoverCover, true)
+                        // Rows under the card would light up as the pointer crossed it.
+                        .onAppear { HoverCover.set(true, in: windowState.window as? NSWindow) }
+                        .onDisappear { HoverCover.set(false, in: windowState.window as? NSWindow) }
+                        .alignmentGuide(.leading) { size in onRight ? size.width - cell.minX + NookDesign.Spacing.md : -(cell.maxX + NookDesign.Spacing.md) }
+                        .alignmentGuide(.top) { size in size.height - cell.maxY }
+                }
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 

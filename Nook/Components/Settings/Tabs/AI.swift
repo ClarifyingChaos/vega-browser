@@ -43,30 +43,19 @@ struct SettingsAITab: View {
     var body: some View {
         @Bindable var settings = nookSettings
         Form {
-            SettingsHero(symbol: "sparkles", title: "AI", detail: "Tab organizer, providers and the assistant\u{2019}s tools.")
             // MARK: - Assistant
             Section {
-                toggleRow("AI Assistant", "Shows the chat button in the sidebar and toolbar", isOn: $settings.showAIAssistant)
-                toggleRow("Look It Up", "Shift-Return in the address bar searches DuckDuckGo, reads the top pages and writes one page from them", isOn: $settings.lookupEnabled)
+                toggleRow("AI Assistant", isOn: $settings.showAIAssistant)
+                toggleRow("Look It Up", "Searches DuckDuckGo.", isOn: $settings.lookupEnabled)
 
-                // FORK: where the chat opens. Either way it stays on the right and leaves the tab sidebar alone.
-                // A pull-down, not a pop-up: a pop-up opens its list over the selected item, covering the control.
-                HStack(alignment: .center) {
-                    rowLabel("Chat Position", "Floating keeps the page at full width; drag the card by its top edge")
-                    Spacer(minLength: NookDesign.Spacing.lg)
-                    Menu {
-                        // Plain buttons: the control's own label already names the current choice. Toggles here
-                        // drew dim and did nothing.
-                        Button("Sidebar") { settings.aiChatFloating = false }
-                        Button("Floating") { settings.aiChatFloating = true }
-                    } label: {
-                        Text(settings.aiChatFloating ? "Floating" : "Sidebar")
-                    }
-                    .menuStyle(.button)
-                    .fixedSize()
-                    .disabled(!settings.showAIAssistant)
-                    .accessibilityLabel("Chat Position")
+                // Either way the chat stays on the right and leaves the tab sidebar alone.
+                Picker("Chat position", selection: $settings.aiChatFloating) {
+                    Text("Sidebar").tag(false)
+                    Text("Floating").tag(true)
                 }
+                .pickerStyle(.segmented)
+                .vegaRow("Chat position")
+                .disabled(!settings.showAIAssistant)
             } header: {
                 Text("Assistant")
             }
@@ -75,18 +64,14 @@ struct SettingsAITab: View {
             // Tab Organizer, pinned-tab names, link previews and download names all run on Apple Intelligence, so
             // they share one section and one note when it is not available.
             Section {
-                toggleRow("Tab Organizer", "Group, rename, sort and deduplicate tabs", isOn: $settings.tabOrganizerEnabled)
-                toggleRow("Rename Pinned Tabs", "Shortens a tab\u{2019}s title when you pin it to a space", isOn: $settings.autoRenamePinnedTabs)
-                toggleRow("Link Previews", "Hold Shift while hovering a link to see a short summary", isOn: $settings.linkPreviews)
-                toggleRow("Tidy Downloads", "Names files like 387494876.pdf after the page they came from", isOn: $settings.tidyDownloads)
+                toggleRow("Tab Organizer", isOn: $settings.tabOrganizerEnabled)
+                toggleRow("Rename Pinned Tabs", isOn: $settings.autoRenamePinnedTabs)
+                toggleRow("Link Previews", isOn: $settings.linkPreviews)
+                toggleRow("Tidy Downloads", isOn: $settings.tidyDownloads)
             } header: {
                 Text("On This Mac")
             } footer: {
-                if let note = TabOrganizationModel.unavailableNote {
-                    Text(note)
-                } else {
-                    Text("Runs with Apple Intelligence on this Mac. Right-click a space or press \u{2318}\u{21E7}\u{2325}O to organize tabs.")
-                }
+                if let note = TabOrganizationModel.unavailableNote { Text(note) }
             }
             .disabled(TabOrganizationModel.unavailableNote != nil)
 
@@ -134,8 +119,6 @@ struct SettingsAITab: View {
                 }
             } header: {
                 Text("Providers")
-            } footer: {
-                Text("Private windows never send a page to a provider, whatever you choose here.")
             }
 
             // MARK: - Models
@@ -288,7 +271,7 @@ struct SettingsAITab: View {
                             .frame(width: 28, alignment: .trailing)
                     }
                 } label: {
-                    rowLabel("Temperature", "Lower is more focused, higher is more creative")
+                    Text("Temperature")
                 }
 
                 // Max tokens
@@ -373,6 +356,7 @@ struct SettingsAITab: View {
                         Text("Exa").tag("exa")
                     }
                     .pickerStyle(.menu)
+                    .vegaRow("Engine")
 
                     Picker("Context Size", selection: Binding(
                         get: { configService.generationConfig.webSearchContextSize },
@@ -387,6 +371,7 @@ struct SettingsAITab: View {
                         Text("High").tag("high")
                     }
                     .pickerStyle(.menu)
+                    .vegaRow("Context Size")
 
                     Picker("Max Results", selection: Binding(
                         get: { configService.generationConfig.webSearchMaxResults },
@@ -401,6 +386,7 @@ struct SettingsAITab: View {
                         Text("10").tag(10)
                     }
                     .pickerStyle(.menu)
+                    .vegaRow("Max Results")
                 }
             }
 
@@ -418,7 +404,7 @@ struct SettingsAITab: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                .pickerStyle(.menu)
+                .vegaRow("Execution mode")
 
                 // FORK: forty raw tool names behind one disclosure; most people never touch them.
                 DisclosureGroup("Individual Tools") {
@@ -477,29 +463,15 @@ struct SettingsAITab: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .environment(\.defaultMinListRowHeight, 52) // FORK: rows with a description need the room
     }
 
     // MARK: - Rows
 
     /// A title with its one-line explanation under it: the pattern of System Settings.
-    private func rowLabel(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(detail)
-                .font(NookDesign.Font.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    /// Label block on the left, switch centred against both lines on the right.
-    private func toggleRow(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
-        HStack(alignment: .center) {
-            rowLabel(title, detail)
-            Spacer(minLength: NookDesign.Spacing.lg)
-            Toggle(title, isOn: isOn).labelsHidden()
-        }
+    private func toggleRow(_ title: String, _ detail: String? = nil, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { VegaLabel(title, detail) }
     }
 
     // MARK: - Provider Row
@@ -632,7 +604,7 @@ struct SettingsAITab: View {
                 )) {
                     VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                         Text("Send the page to this provider").font(NookDesign.Font.secondary)
-                        Text("Off, it answers from your question alone.")
+                        Text("Never from private windows.")
                             .font(NookDesign.Font.caption).foregroundStyle(.secondary)
                     }
                 }

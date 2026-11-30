@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import NookUI
 import CryptoKit
 import Foundation
 import WebKit
@@ -146,7 +147,7 @@ final class AuthenticationManager: NSObject {
         }
         pendingCertificateDecisions[pendingKey] = [completion]
 
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.alertStyle = .warning
         alert.messageText = "The certificate for \(key) cannot be verified"
         alert.informativeText = known == nil

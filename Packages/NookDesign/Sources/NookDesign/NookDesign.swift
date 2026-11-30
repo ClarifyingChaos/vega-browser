@@ -344,25 +344,22 @@ public enum NookDesign {
         /// The top stop is a tint, not the raw accent, so it reads as light/washed out for every
         /// color. Inactive windows blend further toward that background, approximating the dimming
         /// NSVisualEffectView.followsWindowActiveState used to give the old blur for free.
-        /// `whiteCards`: the other sidebar style, quieter under its white fields.
-        public static func containerGradient(accent: Color, isActive: Bool, whiteCards: Bool = false) -> LinearGradient {
+        public static func containerGradient(accent: Color, isActive: Bool) -> LinearGradient {
             let topBlend = isActive ? 0.55 : 0.8
             #if os(macOS)
             let base = NSColor(accent)
-            // "Richer colour" keeps more of the space's colour, down to the bottom edge, in either appearance.
-            let lightTop = whiteCards ? 0.5 : 0.36
-            let darkTop = whiteCards ? topBlend : topBlend - 0.17
+            let lightTop = 0.36
+            let darkTop = topBlend - 0.17
             let end = Color(nsColor: NSColor(name: nil) { appearance in
                 guard appearance.bestMatch(from: [.darkAqua, .aqua]) == .aqua else {
                     var color = NSColor.windowBackgroundColor
                     appearance.performAsCurrentDrawingAppearance {
                         let window = NSColor.windowBackgroundColor
-                        color = whiteCards ? window : window.blended(withFraction: 0.12, of: base) ?? window
+                        color = window.blended(withFraction: 0.12, of: base) ?? window
                     }
                     return color
                 }
-                let ground = whiteCards ? NSColor(white: 0.95, alpha: 1) : .white
-                return ground.blended(withFraction: whiteCards ? 0.07 : 0.14, of: base) ?? ground
+                return NSColor.white.blended(withFraction: 0.14, of: base) ?? .white
             })
             // Blend per appearance: `blended` freezes `.windowBackgroundColor` to whatever
             // appearance is current when the body runs, which flips the top light/dark.

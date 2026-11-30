@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 
 extension BrowserManager {
@@ -87,13 +88,13 @@ extension BrowserManager {
         // Size first: a huge file is refused before it is read into memory.
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0, size < 4_000_000, let data = try? Data(contentsOf: url), let shared = TabsController.decodeSharedSpace(data) else {
-            let alert = NSAlert()
+            let alert = VegaAlert()
             alert.messageText = "That isn't a Vega space"
             alert.informativeText = "The file couldn't be read, or it was made by a newer version of Vega."
             alert.runModal()
             return
         }
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.messageText = "Add the space “\(shared.name)”?"
         alert.informativeText = "It has \(shared.tabCount) \(shared.tabCount == 1 ? "page" : "pages"). Nothing is opened until you click it, and no logins come with it."
         alert.addButton(withTitle: "Add Space")

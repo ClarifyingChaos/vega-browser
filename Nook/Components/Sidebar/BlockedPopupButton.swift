@@ -3,7 +3,8 @@
 //  BlockedPopupButton.swift
 //  Nook
 //
-//  Shown in the address field only after a pop-up was blocked: it opens Site Controls, where the row says which.
+//  Shown in the address field, or the icon sidebar, only after a pop-up was blocked: it opens Site Controls, which says
+//  which. Its notice (PopupNoticeOverlay) opens from here by itself.
 //
 
 import NookDesign
@@ -29,8 +30,9 @@ struct BlockedPopupButton: View {
             Circle().fill(.orange).frame(width: 6, height: 6).padding(NookDesign.Spacing.xs).allowsHitTesting(false)
         }
         .help("Pop-up blocked")
+        .anchorPreference(key: PopupFlagAnchorKey.self, value: .bounds) { $0 }
         if anchorsPanel {
-            button.anchorPreference(key: ExtensionLibraryAnchorKey.self, value: .bounds) { $0 }
+            button.transformAnchorPreference(key: ExtensionLibraryAnchorKey.self, value: .bounds) { $0 = $1 }
         } else {
             button
         }

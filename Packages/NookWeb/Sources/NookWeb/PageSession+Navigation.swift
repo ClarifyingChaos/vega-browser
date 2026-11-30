@@ -73,6 +73,8 @@ extension PageSession: WKNavigationDelegate {
         downloadsThisPage = 0
         moreDownloadsAllowed = nil
         blockedPopup = nil
+        showsPopupNotice = false
+        popupNotices = 0
         resetTranslation()
         isReaderActive = false
         holdsChosenFiles = false
@@ -600,15 +602,12 @@ extension PageSession: WKNavigationDelegate {
             return
         }
 
-        if navigationResponse.isForMainFrame, !blankPopupMayShow(navigationResponse.response) {
-            decisionHandler(.cancel)
-            return
+        guard navigationResponse.isForMainFrame else { return decisionHandler(.allow) }
+        blankPopupMayShow(navigationResponse.response) { [weak self] mayShow in
+            guard mayShow else { return decisionHandler(.cancel) }
+            self?.pageAskedNotToStore = http?.value(forHTTPHeaderField: "Cache-Control")?.lowercased().contains("no-store") == true
+            decisionHandler(.allow)
         }
-
-        if navigationResponse.isForMainFrame {
-            pageAskedNotToStore = http?.value(forHTTPHeaderField: "Cache-Control")?.lowercased().contains("no-store") == true
-        }
-        decisionHandler(.allow)
     }
 
     /// A clicked download goes, and so does a page's first. Further ones nobody clicked ask once per

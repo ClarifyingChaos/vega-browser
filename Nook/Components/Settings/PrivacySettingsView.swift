@@ -34,17 +34,13 @@ struct PrivacySettingsView: View {
         @Bindable var settings = nookSettings
 
         Form {
-            SettingsHero(symbol: "lock.shield", title: "Privacy", detail: "Tracking protection, history and the data websites store.")
-
             Section("Tracking") {
                 scopePicker(
                     "Enhanced fingerprinting protection",
-                    detail: "Makes it harder for sites to recognize your Mac. If a site breaks, turn it off in Site Controls.",
                     selection: $settings.enhancedFingerprintingProtection
                 )
                 scopePicker(
                     "Remove tracking from links",
-                    detail: "Strips tracking added to links you open.",
                     selection: $settings.removeTrackingFromLinks
                 )
                 .onChange(of: nookSettings.removeTrackingFromLinks) {
@@ -56,12 +52,7 @@ struct PrivacySettingsView: View {
                 // A real button, so VoiceOver and keyboard users can open it too.
                 Button { showSettingsSubPane(.sitePermissions) } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Site Permissions")
-                            Text("Camera, microphone, JavaScript, ad blocking and more, for each site")
-                                .font(NookDesign.Font.secondary)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text("Site Permissions")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         NookSymbol("chevron.right", size: 16)
                             .font(.system(size: 13, weight: .semibold))
@@ -82,7 +73,6 @@ struct PrivacySettingsView: View {
             Section("Security") {
                 settingToggle(
                     "HTTPS-Only Mode",
-                    detail: "Vega opens every site over HTTPS. A site that only works over HTTP opens after you say so.",
                     isOn: $settings.warnBeforeHTTP
                 )
             }
@@ -90,7 +80,6 @@ struct PrivacySettingsView: View {
             Section("Pop-ups") {
                 settingToggle(
                     "Block pop-up ads",
-                    detail: "Stops windows a page opens by script when you click or scroll, and windows that open on their own. Links you click and sign-in windows still open. Choose differently for one site in Site Controls or Site Permissions.",
                     isOn: $settings.blockScriptedPopups
                 )
             }
@@ -98,7 +87,7 @@ struct PrivacySettingsView: View {
             Section("Network") {
                 settingToggle(
                     "Hide my network address from WebRTC",
-                    detail: "Calls and video chats connect through a relay, so a site can't read your address. Some calls may not connect. Applies after you restart Vega.",
+                    detail: "Some calls may fail.",
                     isOn: $settings.webRTCRelayOnly
                 )
             }
@@ -106,7 +95,7 @@ struct PrivacySettingsView: View {
             Section("History") {
                 settingToggle(
                     "Search page text in history",
-                    detail: "Lets history search find words inside pages. Private windows and password pages are skipped.",
+                    detail: "Page text stays on this Mac.",
                     isOn: $settings.searchPageTextInHistory
                 )
                 .onChange(of: nookSettings.searchPageTextInHistory) { _, enabled in
@@ -117,20 +106,13 @@ struct PrivacySettingsView: View {
             Section {
                 settingToggle(
                     "Clear cookies, site data and history when Vega quits",
-                    detail: settings.clearDataOnQuit
-                        ? "On: each time you quit, Vega signs you out of every site and forgets cookies and history, so you sign in again next time. Saved passwords and your tabs stay. With Sync on, your other Macs use this setting too."
-                        : "Signs you out of sites each time you quit. Saved passwords and your tabs stay. With Sync on, your other Macs use this setting too.",
+                    detail: "Signs you out. Passwords and tabs stay.",
                     isOn: $settings.clearDataOnQuit
                 )
                 if settings.clearDataOnQuit {
                     // FORK: sites kept signed in when Vega clears data at quit.
                     HStack {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Keep signed in")
-                            Text("These sites keep their cookies and data when Vega quits.")
-                                .font(NookDesign.Font.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text("Keep signed in")
                         Spacer()
                         Button("Add Site…") { newKeptSite = ""; addingKeptSite = true }
                     }
@@ -165,17 +147,14 @@ struct PrivacySettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        .alert("Keep a Site Signed In", isPresented: $addingKeptSite) {
-            TextField("example.com", text: $newKeptSite)
-            Button("Add") {
+        .formStyle(.vega)
+        .vegaDialog("Keep a Site Signed In", message: "Its cookies and data stay when Vega quits.",
+                    text: $newKeptSite, placeholder: "example.com", isPresented: $addingKeptSite) {
+            [VegaDialogButton("Add") {
                 if let site = KeepSignedIn.normalize(newKeptSite), !nookSettings.keepSignedInSites.contains(site) {
                     nookSettings.keepSignedInSites.append(site)
                 }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its cookies and data stay when Vega quits, so you stay signed in.")
+            }, VegaDialogButton("Cancel")]
         }
         .nookConfirm("Clear your browsing history?", message: "Every page you visited is removed from history in all spaces. You can't undo this.",
                      confirm: "Clear History", isPresented: $confirmingClearHistory, action: clearBrowsingHistory)
@@ -187,13 +166,13 @@ struct PrivacySettingsView: View {
         }
     }
 
-    private func settingToggle(_ title: String, detail: String, isOn: Binding<Bool>) -> some View {
+    private func settingToggle(_ title: String, detail: String? = nil, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            settingLabel(title, detail: detail)
+            VegaLabel(title, detail)
         }
     }
 
-    private func scopePicker(_ title: String, detail: String, selection: Binding<ProtectionScope>) -> some View {
+    private func scopePicker(_ title: String, selection: Binding<ProtectionScope>) -> some View {
         LabeledContent {
             // Hidden copies hold the widest option's width, so the text beside it doesn't reflow.
             ZStack(alignment: .trailing) {
@@ -205,7 +184,7 @@ struct PrivacySettingsView: View {
             }
             .fixedSize()
         } label: {
-            settingLabel(title, detail: detail)
+            Text(title)
         }
     }
 
@@ -216,15 +195,6 @@ struct PrivacySettingsView: View {
             }
         }
         .labelsHidden()
-    }
-
-    private func settingLabel(_ title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-            Text(title)
-            Text(detail)
-                .font(NookDesign.Font.caption)
-                .foregroundStyle(.secondary)
-        }
     }
 
     // MARK: - Website Data Rows

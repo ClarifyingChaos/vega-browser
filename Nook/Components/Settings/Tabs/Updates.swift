@@ -71,8 +71,6 @@ struct UpdatesSettingsView: View {
 
     var body: some View {
         Form {
-            SettingsHero(symbol: "arrow.down.circle", title: "Updates", detail: "Vega keeps itself up to date. Every version's changes are listed below.", logotype: "vega-logotype")
-
             Section {
                 LabeledContent("Version", value: "Vega \(version) (\(build))")
                 if let update = browserManager.updateAvailability {
@@ -113,8 +111,6 @@ struct UpdatesSettingsView: View {
                         updater?.automaticallyDownloadsUpdates = on
                     }
                 ))
-            } footer: {
-                Text("Vega checks every hour, downloads a new version in the background and tells you in the sidebar. It installs when you restart.")
             }
 
             Section {
@@ -127,21 +123,13 @@ struct UpdatesSettingsView: View {
                         updater?.resetUpdateCycle()
                     }
                 )) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("Get beta updates")
-                        Text("Try new features a little early. A beta can have rough edges; turn this off to go back to the next regular release.")
-                            .font(NookDesign.Font.caption).foregroundStyle(.secondary)
-                    }
+                    Text("Get beta updates")
                 }
                 Toggle(isOn: Binding(
                     get: { crashReports },
                     set: { on in crashReports = on; UserDefaults.standard.set(on, forKey: CrashReporter.optInKey) }
                 )) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("Offer to send crash reports")
-                        Text("After a crash, Vega offers a short report (version, macOS, where it crashed: no pages, passwords or history) that you read and send yourself.")
-                            .font(NookDesign.Font.caption).foregroundStyle(.secondary)
-                    }
+                    VegaLabel("Offer to send crash reports", "No pages, passwords or history.")
                 }
             }
 
@@ -174,8 +162,7 @@ struct UpdatesSettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        .environment(\.defaultMinListRowHeight, 52) // rows with a description need the room
+        .formStyle(.vega)
         .onAppear { automatic = updater?.automaticallyDownloadsUpdates ?? true }
     }
 

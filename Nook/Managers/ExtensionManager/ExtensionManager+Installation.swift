@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import NookUI
 import Foundation
 import os
 import SwiftData
@@ -1052,7 +1053,7 @@ extension ExtensionManager {
     }
 
     private func showErrorAlert(details: String) {
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.messageText = "Extension Installation Failed"
         alert.informativeText = details
         alert.alertStyle = .warning

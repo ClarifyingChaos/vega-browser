@@ -27,6 +27,7 @@ public struct YouTubeSettingsSections: View {
                         Text("\(count)").tag(count)
                     }
                 }
+                .vegaRow("Videos per row")
                 Toggle("Frame thumbnails", isOn: $settings.youTubeFrameThumbnails)
                 #if os(macOS)
                 // There is no hover on a touch screen.
@@ -34,8 +35,6 @@ public struct YouTubeSettingsSections: View {
                 #endif
             } header: {
                 Text("YouTube")
-            } footer: {
-                Text("Videos per row applies to Home, Subscriptions, and channel pages. Frame thumbnails show a still from the video instead of the uploader's thumbnail.")
             }
 
             Section("Hide on YouTube") {
@@ -52,17 +51,17 @@ public struct YouTubeSettingsSections: View {
             }
 
             Section {
-                Toggle("Skip sponsored segments", isOn: $settings.sponsorBlockEnabled)
+                Toggle(isOn: $settings.sponsorBlockEnabled) {
+                    VegaLabel("Skip sponsored segments", "Uses SponsorBlock data.")
+                }
             } header: {
                 Text("SponsorBlock")
-            } footer: {
-                Text("Skips sponsored segments, intros and other non-content on YouTube, using community data from SponsorBlock.")
             }
 
             if nookSettings.sponsorBlockEnabled {
                 Section("SponsorBlock Categories") {
                     ForEach(SponsorBlockCategory.allCases) { category in
-                        Picker(selection: Binding(
+                        LabeledContent { Picker(category.displayName, selection: Binding(
                             get: {
                                 SponsorBlockSkipOption(rawValue: nookSettings.sponsorBlockCategoryOptions[category.rawValue] ?? category.defaultSkipOption.rawValue) ?? category.defaultSkipOption
                             },
@@ -73,14 +72,12 @@ public struct YouTubeSettingsSections: View {
                             ForEach(SponsorBlockSkipOption.allCases) { option in
                                 Text(option.displayName).tag(option)
                             }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                         } label: {
                             Label {
-                                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                                    Text(category.displayName)
-                                    Text(category.description)
-                                        .font(NookDesign.Font.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+                                Text(category.displayName).help(category.description)
                             } icon: {
                                 Circle()
                                     .fill(sponsorBlockCategoryColor(category))

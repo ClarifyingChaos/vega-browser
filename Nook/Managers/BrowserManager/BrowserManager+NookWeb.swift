@@ -9,6 +9,7 @@
 //
 
 import AppKit
+import NookUI
 import Combine
 import WebKit
 import NookWeb
@@ -293,8 +294,8 @@ extension BrowserManager: TabEventObserver {
 extension BrowserManager: AlertPresenter {
     /// A page dialog named for the frame that asked, so an iframe cannot speak as the site
     /// around it. `suppressible` adds the checkbox that ends an endless run of them.
-    private func pageDialog(host: String, fallbackTitle: String, message: String, suppressible: Bool) -> NSAlert {
-        let alert = NSAlert()
+    private func pageDialog(host: String, fallbackTitle: String, message: String, suppressible: Bool) -> VegaAlert {
+        let alert = VegaAlert()
         alert.messageText = host.isEmpty ? fallbackTitle : "\(host) says"
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
@@ -336,7 +337,7 @@ extension BrowserManager: AlertPresenter {
         _ question: String, detail: String, allowTitle: String, denyTitle: String, over webView: WKWebView,
         completion: @escaping (Bool) -> Void
     ) {
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.messageText = question
         alert.informativeText = detail
         alert.addButton(withTitle: allowTitle)

@@ -104,7 +104,7 @@ struct BrowserImportDialog: View {
             step = .safari
         case .arc:
             if browserManager.nookSettings?.didImportFromArc == true {
-                let again = NSAlert()
+                let again = VegaAlert()
                 again.messageText = "Import from Arc again?"
                 again.informativeText = "Spaces from your last import stay, so you'll end up with two of each."
                 again.addButton(withTitle: "Import Again")
@@ -131,7 +131,7 @@ struct BrowserImportDialog: View {
     }
 
     private func fail(_ message: String) {
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.messageText = "Couldn't import"
         alert.informativeText = message
         alert.runModal()

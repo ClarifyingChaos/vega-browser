@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import NookUI
 import NookWeb
 
 extension TabsController {
@@ -15,7 +16,7 @@ extension TabsController {
     /// Shown once the app has finished launching, so it never blocks startup.
     static func presentReadOnlyAlert(reason: String, directory: URL) {
         let show = { @MainActor in
-            let alert = NSAlert()
+            let alert = VegaAlert()
             alert.alertStyle = .warning
             alert.messageText = "Tabs could not be loaded"
             alert.informativeText = "Vega is running without saving tab changes because \(reason). The files are in \(directory.path)."

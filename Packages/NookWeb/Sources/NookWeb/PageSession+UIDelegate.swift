@@ -143,7 +143,7 @@ extension PageSession: WKUIDelegate {
 
         // A window opened blank is let through and then watched: see `BlankPopupRule`.
         let opensBlank = url.map { $0.absoluteString.isEmpty || $0.scheme?.lowercased() == "about" } ?? true
-        let watched = opensBlank && blocksPopups && !isFromExtension && !isAgentPage ? itemID : nil
+        let watched = opensBlank && blocksPopups && !isFromExtension && !isAgentPage && !TrustedSites.isMailOrWork(self.url) ? itemID : nil
 
         // A sign-in popup shows in a mini window as a real popup, so `window.opener` carries the
         // result back to this page the way the site expects.

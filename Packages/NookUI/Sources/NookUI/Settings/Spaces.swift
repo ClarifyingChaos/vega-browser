@@ -50,23 +50,6 @@ public struct SpacesSettingsView: View {
 
     public var body: some View {
         Form {
-            SettingsHero(symbol: "square.on.square", title: "Spaces", detail: "Each profile keeps its own logins, cookies and history. Spaces in a profile share them.")
-
-            Section {
-                // A profile's id is its first space's id; keyed alike, the two rows collided and this
-                // section lost its card. Profile rows get their own keys.
-                ForEach(tabs.profiles, id: \.rowKey) { profile in
-                    profileRow(profile)
-                    // A row of its own: beside the name it squeezed the field into a column.
-                    if tabs.profiles.count > 1 { ExtensionSetPicker(profile: profile.id) }
-                }
-                Button("Add Profile\u{2026}", nookIcon: "plus") { newProfileName = ""; addingProfile = true }
-            } header: {
-                Text("Profiles")
-            } footer: {
-                Text("A profile keeps its own logins, cookies and history. Spaces in the same profile share them. Synced profiles share their extensions and extension data, and a Separate profile has its own. Settings are shared by all profiles.")
-            }
-
             Section {
                 // The Agent space keeps its look and borrows another space's data, so it has no row.
                 // A grouped Form's rows can't be dragged, so the spaces sit in a List of their own inside the card: its
@@ -74,7 +57,7 @@ public struct SpacesSettingsView: View {
                 List {
                     ForEach(spaces) { space in
                         row(space)
-                            .listRowSeparator(.visible)
+                            .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                             // A soft highlight under the pointer, edge to edge of the card (its rounded corners trim
                             // the first and last row). It fades in at once and out a little slower, so passing over rows
@@ -91,13 +74,32 @@ public struct SpacesSettingsView: View {
                 .scrollDisabled(true)
                 .frame(height: CGFloat(spaces.count) * spaceRowHeight)
                 .animation(rowSpring, value: spaces.map(\.id))
-                // The list runs to the card's edges, so a row's highlight does too; each row pads its own content.
-                .listRowInsets(EdgeInsets())
+                // Drawn over the list, not by it: a list insets its rows, and these run the box's full width.
+                .overlay(alignment: .top) {
+                    ZStack(alignment: .top) {
+                        ForEach(1..<max(spaces.count, 1), id: \.self) { Divider().offset(y: CGFloat($0) * spaceRowHeight) }
+                    }
+                    .allowsHitTesting(false)
+                }
+                // The list runs to the box's edges, so a row's highlight does too; each row pads its own content.
+                .padding(.horizontal, -20)
+                .padding(.vertical, -12)
                 Button("New Space…", nookIcon: "plus", action: showCreateDialog)
             } header: {
                 Text("Spaces")
-            } footer: {
-                Text("Drag a space to change its place in the sidebar. Use … to rename it, change its icon or color, or move it to another profile.")
+            }
+
+            Section {
+                // A profile's id is its first space's id; keyed alike, the two rows collided and this
+                // section lost its card. Profile rows get their own keys.
+                ForEach(tabs.profiles, id: \.rowKey) { profile in
+                    profileRow(profile)
+                    // A row of its own: beside the name it squeezed the field into a column.
+                    if tabs.profiles.count > 1 { ExtensionSetPicker(profile: profile.id) }
+                }
+                Button("Add Profile\u{2026}", nookIcon: "plus") { newProfileName = ""; addingProfile = true }
+            } header: {
+                Text("Profiles")
             }
 
             Section {
@@ -120,10 +122,10 @@ public struct SpacesSettingsView: View {
             } header: {
                 Text("Backups")
             } footer: {
-                Text(restoreError ?? "Vega keeps a copy of your spaces, favorites, pinned tabs and folders from each of the last 7 days. Restoring one restarts Vega; what you have now is kept as a backup first.")
+                if let restoreError { Text(restoreError) }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .task { backups = tabs.backupSummaries() }
         .nookConfirm(restoring.map { "Restore your spaces and tabs from \(Self.title(for: $0))?" } ?? "",
                      message: "Vega quits and opens again with those spaces and tabs. With Sync on, your other Macs get them too. What you have now is saved as a backup, so you can go back.",
@@ -156,9 +158,9 @@ public struct SpacesSettingsView: View {
                 )
             }
         }
-        .alert("Add Profile", isPresented: $addingProfile) {
-            TextField("Name", text: $newProfileName)
-            Button("Add") {
+        .vegaDialog("Add Profile", message: "A new profile starts with one space, signed out of every website. Or bring one from a Google account.",
+                    text: $newProfileName, placeholder: "Name", isPresented: $addingProfile) {
+            [VegaDialogButton("Add") {
                 let name = newProfileName.trimmingCharacters(in: .whitespaces)
                 guard !name.isEmpty else { return }
                 // A profile is the spaces sharing one set of sign-ins, so a new one starts with its own first space,
@@ -168,9 +170,9 @@ public struct SpacesSettingsView: View {
                    let storeID = tabs.profiles.first(where: { $0.spaceIDs.contains(space) })?.id {
                     actions?.openWindow(forProfile: storeID)
                 }
-            }
-            // A profile that lives in a Google account: this Mac makes the account's own, or a new one for it.
-            Button("Sign in with Google\u{2026}") {
+            },
+             // A profile that lives in a Google account: this Mac makes the account's own, or a new one for it.
+             VegaDialogButton("Sign in with Google\u{2026}") {
                 let name = newProfileName.trimmingCharacters(in: .whitespaces)
                 Task {
                     do {
@@ -180,35 +182,26 @@ public struct SpacesSettingsView: View {
                         }
                     } catch { addProfileError = error.localizedDescription }
                 }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("A new profile starts with one space of its own, signed out of every website. Or sign in with a Google account to bring the profile it holds from another Mac.")
+            },
+             VegaDialogButton("Cancel")]
         }
-        .alert("Couldn\u{2019}t Add the Profile", isPresented: Binding(get: { addProfileError != nil }, set: { if !$0 { addProfileError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(addProfileError ?? "")
+        .vegaDialog("Couldn\u{2019}t Add the Profile", message: addProfileError ?? "",
+                    isPresented: Binding(get: { addProfileError != nil }, set: { if !$0 { addProfileError = nil } })) {
+            [VegaDialogButton("OK")]
         }
-        .alert("Rename Space", isPresented: Binding(get: { renamingSpace != nil }, set: { if !$0 { renamingSpace = nil } })) {
-            TextField("Name", text: Binding(get: { renamingSpace?.name ?? "" }, set: { renamingSpace?.name = $0 }))
-            Button("Rename") {
+        .vegaDialog("Rename Space", text: Binding(get: { renamingSpace?.name ?? "" }, set: { renamingSpace?.name = $0 }),
+                    placeholder: "Name", isPresented: Binding(get: { renamingSpace != nil }, set: { if !$0 { renamingSpace = nil } })) {
+            [VegaDialogButton("Rename") {
                 if let renamingSpace, !renamingSpace.name.trimmingCharacters(in: .whitespaces).isEmpty {
                     tabs.updateSpace(renamingSpace.id, name: renamingSpace.name, icon: nil, accentHex: nil)
                 }
-            }
-            Button("Cancel", role: .cancel) {}
+            }, VegaDialogButton("Cancel")]
         }
-        .alert(
-            "Delete the \u{201C}\(pendingMove?.profile ?? "")\u{201D} profile?",
-            isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } })
-        ) {
-            Button("Move and Delete Profile", role: .destructive) {
-                if let move = pendingMove { tabs.setProfile(move.space, to: move.to) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("No other space uses it. Its logins, cookies and history will be deleted.")
+        .nookConfirm("Delete the \u{201C}\(pendingMove?.profile ?? "")\u{201D} profile?",
+                     message: "No other space uses it. Its logins, cookies and history will be deleted.",
+                     confirm: "Move and Delete Profile",
+                     isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } })) {
+            if let move = pendingMove { tabs.setProfile(move.space, to: move.to) }
         }
     }
 
@@ -237,7 +230,6 @@ public struct SpacesSettingsView: View {
             .help("Profile Details")
             .accessibilityLabel("Details for \(profile.name)")
         }
-        .padding(.vertical, NookDesign.Spacing.xs)
     }
 
     private func profilePicker(_ space: SpaceRecord) -> some View {
@@ -308,15 +300,15 @@ public struct SpacesSettingsView: View {
             // One badge: the space's colour behind its icon (or its first letter). Click to change the icon.
             Button { showIconPickerFor = space.id } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(space.accentColor.opacity(0.22))
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(space.accentColor.opacity(0.55), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(space.accentColor)
                     if space.icon.isEmpty {
                         Text(String(space.name.prefix(1)).uppercased())
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(space.accentColor)
+                            .foregroundStyle(.white)
                     } else {
                         SpaceIcon(space.icon)
                             .frame(width: 20, height: 20)
+                            .foregroundStyle(.white)
                     }
                 }
                 .frame(width: 34, height: 34)
@@ -391,8 +383,7 @@ public struct SpacesSettingsView: View {
             .fixedSize()
             .accessibilityLabel("More for \(space.name)")
         }
-        // Content 10 pt from the card's edge, the same as the rows above, so the badges line up with the profile's picture.
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 20)
         .frame(height: spaceRowHeight)
         .animation(reduceMotion ? nil : .easeOut(duration: hovered ? 0.1 : 0.22), value: hovered)
         .onHover { inside in
@@ -460,9 +451,9 @@ private struct ProfileDetailsSheet: View {
     @State private var moveTo: UUID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Header: avatar beside the name and a quiet summary, no card.
-            HStack(spacing: NookDesign.Spacing.lg) {
+        VStack(spacing: 0) {
+            // Header: the avatar over the name and a quiet summary, centred as every dialog is.
+            VStack(spacing: NookDesign.Spacing.sm) {
                 // The picture is the button that changes it, as in Chrome and System Settings.
                 Button { choosingPicture = true } label: {
                     ProfileAvatarView(id: profile.id, size: 48)
@@ -480,7 +471,7 @@ private struct ProfileDetailsSheet: View {
                 #if os(macOS)
                 .popover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
                 #endif
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
+                VStack(spacing: NookDesign.Spacing.xxs) {
                     Text(name.isEmpty ? profile.name : name)
                         .font(.system(size: 15, weight: .semibold))
                     Text("Profile")
@@ -488,7 +479,6 @@ private struct ProfileDetailsSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, NookDesign.Spacing.xxl)
             .padding(.top, NookDesign.Spacing.xxl)
 
             Form {
@@ -512,22 +502,18 @@ private struct ProfileDetailsSheet: View {
                     .padding(.vertical, NookDesign.Spacing.xxs)
                 }
             }
-            .formStyle(.grouped)
-            // The sheet's own background behind the group, not a second, darker band.
-            .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
-            .frame(height: 190)
+            .formStyle(.vegaDialog)
+            .padding(.horizontal, NookDesign.Spacing.xxl)
 
             HStack {
                 if !others.isEmpty {
                     Button("Delete Profile\u{2026}", role: .destructive) { moveTo = others.first?.id; confirmingDelete = true }
                 }
-                Spacer()
                 Button("Done") { commit(); done() }
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, NookDesign.Spacing.xxl)
-            .padding(.bottom, NookDesign.Spacing.xl)
+            .frame(maxWidth: .infinity)
+            .padding(NookDesign.Spacing.xl)
         }
         .frame(width: 460)
         .onAppear {
@@ -541,22 +527,23 @@ private struct ProfileDetailsSheet: View {
             #endif
         }
         .sheet(isPresented: $confirmingDelete) {
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
+            VStack(spacing: NookDesign.Spacing.lg) {
                 Text("Delete \u{201C}\(profile.name)\u{201D}?").font(.headline)
                 Text("Its \(spaceNames.count == 1 ? "space moves" : "\(spaceNames.count) spaces move") to the profile you pick, with their tabs. Its sign-ins, cookies and history are deleted. You can't undo this.")
                     .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
                 Picker("Move spaces to", selection: $moveTo) {
                     ForEach(others) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
                 HStack {
-                    Spacer()
                     Button("Cancel", role: .cancel) { confirmingDelete = false }
+                        .keyboardShortcut(.defaultAction)
                     Button("Delete Profile", role: .destructive) {
                         if let moveTo { confirmingDelete = false; delete(moveTo) }
                     }
-                    .keyboardShortcut(.defaultAction)
                 }
+                .frame(maxWidth: .infinity)
             }
             .padding(NookDesign.Spacing.xl)
             .frame(width: 400)

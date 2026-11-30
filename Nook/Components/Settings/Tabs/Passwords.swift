@@ -36,21 +36,16 @@ struct PasswordsSettingsView: View {
 
     private var lockedView: some View {
         Form {
-            SettingsHero(symbol: "lock", title: "Passwords", detail: "Locked. Unlock with Touch ID or your Mac's password to see and manage saved passwords.")
             Section {
-                HStack {
-                    Spacer()
+                LabeledContent("Passwords are locked") {
                     Button("Unlock", systemImage: "touchid") { unlock() }
                         .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                    Spacer()
                 }
-                .padding(.vertical, NookDesign.Spacing.md)
             } footer: {
                 if failed { Text("Couldn't unlock. Try again.") }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
     }
 
     private func unlock() {
@@ -95,8 +90,6 @@ private struct PasswordsContent: View {
 
     var body: some View {
         Form {
-            SettingsHero(symbol: "key", title: "Passwords", detail: "Your saved passwords, kept in your Mac's Keychain. Click one to see, copy or change it.")
-
             if !waiting.isEmpty {
                 Section {
                     Label {
@@ -186,7 +179,7 @@ private struct PasswordsContent: View {
                     ForEach(audit.weak) { finding(row: $0, symbol: "exclamationmark.triangle.fill", tint: .yellow) }
                 }
             } footer: {
-                Text("Finds passwords seen in known leaks, used on more than one site, or easy to guess. For the leak check only the first 5 characters of each password's hash leave your Mac. Logins saved by an older Vega are checked once imported.")
+                Text("The leak check sends only part of each password's hash.")
             }
 
             Section {
@@ -197,13 +190,26 @@ private struct PasswordsContent: View {
                             Text(profile.name).tag(UUID?.some(profile.id))
                         }
                     }
+                    .vegaRow("Profile")
                 }
                 Toggle("Offer to save passwords", isOn: $settings.offerToSave)
                 Toggle("AutoFill passwords", isOn: $settings.autofill)
+                LabeledContent {
+                    Picker("Ask before filling", selection: $settings.askEveryTime) {
+                        Text("Every time").tag(true)
+                        Text("Once per session").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(!settings.autofill)
+                } label: {
+                    VegaLabel("Ask before filling", settings.askEveryTime ? nil : "Anyone at your unlocked Mac can fill once unlocked.")
+                }
                 HStack {
                     VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                         Text("Import Passwords")
-                        Text(importResult ?? "From a file exported from Chrome or Safari.")
+                        Text(importResult ?? "Delete the plain-text file after.")
                             .font(NookDesign.Font.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -213,7 +219,7 @@ private struct PasswordsContent: View {
             } header: {
                 Text("Options")
             } footer: {
-                Text("Vega asks for Touch ID or your Mac password before it fills or shows a saved password. Private windows never save or fill.")
+                Text("Private windows never save or fill.")
             }
 
             if !settings.neverSaveHosts.isEmpty {
@@ -227,12 +233,10 @@ private struct PasswordsContent: View {
                     }
                 } header: {
                     Text("Never Saved")
-                } footer: {
-                    Text("Vega won't offer to save passwords for these sites.")
                 }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .onAppear {
             if profileID == nil {
                 profileID = browserManager.windowRegistry?.activeWindow.flatMap { browserManager.tabs.profileID(of: $0) }
@@ -519,12 +523,12 @@ private struct LoginDetail: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.vegaDialog)
+            .padding(.horizontal, NookDesign.Spacing.xl)
             .scrollDisabled(true)
 
             HStack {
                 Button("Delete…", role: .destructive) { onDelete() }
-                Spacer()
                 if editing {
                     Button("Cancel", role: .cancel) { editing = false }
                     Button("Save") { saveDraft() }
@@ -535,6 +539,7 @@ private struct LoginDetail: View {
                     Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, NookDesign.Spacing.xxxl)
             .padding(.bottom, NookDesign.Spacing.xxl)
         }
@@ -619,12 +624,12 @@ private struct CodeSetupSheet: View {
                 Text("That doesn't look like a setup key.").font(NookDesign.Font.secondary).foregroundStyle(.red)
             }
             HStack {
-                Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                 Button("Save") { if let parsed { save(parsed); dismiss() } }
                     .keyboardShortcut(.defaultAction)
                     .disabled(parsed == nil)
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(NookDesign.Spacing.xxl)
         .frame(width: 440)
@@ -699,15 +704,16 @@ private struct LoginEditor: View {
                 TextField("Username", text: $username)
                 SecureField("Password", text: $password)
             }
-            .formStyle(.grouped)
+            .formStyle(.vegaDialog)
+            .padding(.horizontal, NookDesign.Spacing.xl)
             .scrollDisabled(true)
             HStack {
-                Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                 Button("Add") { save(host, username, password); dismiss() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(host.isEmpty || username.isEmpty || password.isEmpty)
             }
+            .frame(maxWidth: .infinity)
             .padding(NookDesign.Spacing.xl)
         }
         .frame(width: 420)

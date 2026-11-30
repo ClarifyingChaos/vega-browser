@@ -241,6 +241,10 @@ public final class PageSession: NSObject, Identifiable {
     @ObservationIgnored var savedHistory: Any?
     /// The address the pop-up guard refused after a click on this page; cleared when another page loads.
     public internal(set) var blockedPopup: URL?
+    /// The notice for it is open. Set as a click's window is blocked.
+    public var showsPopupNotice = false
+    /// How many notices this page has had: past a few, only the indicator says so, so a page cannot keep one up.
+    @ObservationIgnored var popupNotices = 0
     /// Counts back and forward swipes, so a late snapshot cleanup never touches a newer swipe.
     @ObservationIgnored var navigationGestureCount = 0
     /// One-shot initial-navigation suppression for a WebKit-created popup.
@@ -251,6 +255,8 @@ public final class PageSession: NSObject, Identifiable {
     /// Set while this tab is a window a page opened blank, and names that page: where it goes is judged
     /// (see `BlankPopupRule`) until it reaches a sign-in or payment page, or you click or send a form in it.
     @ObservationIgnored var blankPopupOpener: PageSession.ID?
+    /// The first address such a window was sent to.
+    @ObservationIgnored var blankPopupRequested: URL?
     /// The extension whose pages this view was built to show (`scheme://host`), nil for a web view.
     @ObservationIgnored public internal(set) var viewExtensionOrigin: String?
     @ObservationIgnored private var isReplacingView = false

@@ -18,29 +18,17 @@ struct SettingsDeveloperTab: View {
     var body: some View {
         @Bindable var settings = nookSettings
         Form {
-            SettingsHero(symbol: "hammer", title: "Developer", detail: "Developer tools, and browser control for agents.")
-
             Section {
                 Toggle("Developer Mode", isOn: $settings.developerModeEnabled)
                     .onChange(of: settings.developerModeEnabled) { _, on in
                         browserManager.tabs.setDeveloperMode(on)
                         DevMCPServer.shared.applyEnabledSetting(on && settings.browserControlServerEnabled)
                     }
-            } footer: {
-                Text("Shows developer tools and lets you turn on Browser Control.")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
             }
 
             Section {
                 Toggle(isOn: $settings.browserControlServerEnabled) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("Allow agents to control this browser")
-                            .font(NookDesign.Font.body)
-                        Text("Serves MCP on 127.0.0.1:47823 so a coding agent can drive Vega")
-                            .font(NookDesign.Font.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    VegaLabel("Allow agents to control this browser", "Local apps could control your tabs.")
                 }
                 .disabled(!settings.developerModeEnabled)
                 // The setting lives in NookSettings, which cannot reach the server; start and
@@ -50,12 +38,8 @@ struct SettingsDeveloperTab: View {
                 }
             } header: {
                 Text("Browser Control")
-            } footer: {
-                Text("A client must send the token from Application Support/com.vega.browser/dev-mcp-token. Any program on this Mac can read that file, and with it run JavaScript in your tabs and read pages you are signed in to. Leave this off unless you are driving Vega from an agent.")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
     }
 }

@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import NookUI
 import Foundation
 import OSLog
 import WebKit
@@ -504,7 +505,7 @@ class AIService {
 
     /// Shows an NSAlert asking the user to approve a mutating browser tool or MCP tool call.
     private func requestToolApproval(toolName: String, args: [String: Any], mcpServerId: String? = nil, offerAllowAll: Bool = true) async -> ToolApprovalResult {
-        let alert = NSAlert()
+        let alert = VegaAlert()
         // FORK: one plain sentence, no code or parameters: what it wants to do, and where.
         let host = (browserToolExecutor?.windowState).flatMap { browserManager?.tabs.selectedSession(in: $0)?.url.host() } ?? "this page"
         func site(_ key: String = "url") -> String {

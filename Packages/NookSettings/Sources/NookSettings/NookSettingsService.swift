@@ -62,7 +62,8 @@ public final class NookSettingsService {
     private let sidebarIconsOnlyKey = "settings.sidebarIconsOnly"
     private let searchPageTextInHistoryKey = "settings.searchPageTextInHistory"
     private let hideWebContentBorderKey = "settings.hideWebContentBorder"
-    private let sidebarWhiteCardsKey = "settings.sidebarWhiteCards"
+    private let sidebarStrengthLightKey = "settings.sidebarStrengthLight"
+    private let sidebarStrengthDarkKey = "settings.sidebarStrengthDark"
     private let siteSearchEntriesKey = "settings.siteSearchEntries"
     private let didFinishOnboardingKey = "settings.didFinishOnboarding"
     private let tabLayoutKey = "settings.tabLayout"
@@ -509,11 +510,14 @@ public final class NookSettingsService {
         }
     }
 
-    /// White cards on a quieter sidebar instead of the richer space colour.
-    public var sidebarWhiteCards: Bool {
-        didSet {
-            userDefaults.set(sidebarWhiteCards, forKey: sidebarWhiteCardsKey)
-        }
+    /// How much of the space's colour the light sidebar carries, 0.4 (palest that still reads) to 1.
+    public var sidebarStrengthLight: Double {
+        didSet { userDefaults.set(sidebarStrengthLight, forKey: sidebarStrengthLightKey) }
+    }
+
+    /// The same for the dark sidebar, 0 to 1.
+    public var sidebarStrengthDark: Double {
+        didSet { userDefaults.set(sidebarStrengthDark, forKey: sidebarStrengthDarkKey) }
     }
 
     /// The inset, rounded corners and shadow around the web view.
@@ -713,6 +717,8 @@ public final class NookSettingsService {
             chromeGlassKey: false,
             glassFrostKey: 0.5,
             glassColourKey: 0.6,
+            sidebarStrengthLightKey: 0.65,
+            sidebarStrengthDarkKey: 0.65,
             windowButtonStyleKey: WindowButtonStyle.standard.rawValue,
             sidebarIconsOnlyKey: false,
             searchPageTextInHistoryKey: true,
@@ -865,7 +871,8 @@ public final class NookSettingsService {
         self.windowButtonStyle = WindowButtonStyle(rawValue: userDefaults.string(forKey: windowButtonStyleKey) ?? "") ?? .standard
         self.sidebarIconsOnly = userDefaults.bool(forKey: sidebarIconsOnlyKey)
         self.searchPageTextInHistory = userDefaults.bool(forKey: searchPageTextInHistoryKey)
-        self.sidebarWhiteCards = userDefaults.bool(forKey: sidebarWhiteCardsKey)
+        self.sidebarStrengthLight = userDefaults.double(forKey: sidebarStrengthLightKey)
+        self.sidebarStrengthDark = userDefaults.double(forKey: sidebarStrengthDarkKey)
         self.hideWebContentBorder = userDefaults.bool(forKey: hideWebContentBorderKey)
         self.tabLayout = TabLayout(rawValue: userDefaults.string(forKey: tabLayoutKey) ?? TabLayout.sidebar.rawValue) ?? .sidebar
         self.appearanceMode = AppearanceMode(rawValue: userDefaults.string(forKey: appearanceModeKey) ?? AppearanceMode.system.rawValue) ?? .system

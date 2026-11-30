@@ -3,17 +3,17 @@
 //  SystemAlert.swift
 //  Nook
 //
-//  Plain confirmations go through NSAlert, so they look, read and behave like every other
-//  Mac app's (HIG, Alerts): system glass, Return and Escape, Cmd-D for Don't Save, VoiceOver.
+//  Plain confirmations go through VegaAlert, which keeps NSAlert's calls and keys.
 //  Rich dialogs with their own content stay on DialogManager.
 //
 
 import AppKit
+import NookUI
 
 @MainActor
 enum SystemAlert {
     /// A sheet on the key window when there is one, otherwise app-modal.
-    static func present(_ alert: NSAlert, completion: @escaping (NSApplication.ModalResponse) -> Void) {
+    static func present(_ alert: VegaAlert, completion: @escaping (NSApplication.ModalResponse) -> Void) {
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {
             alert.beginSheetModal(for: window, completionHandler: completion)
         } else {
@@ -21,8 +21,8 @@ enum SystemAlert {
         }
     }
 
-    static func make(_ title: String, _ detail: String, style: NSAlert.Style = .informational, buttons: [String]) -> NSAlert {
-        let alert = NSAlert()
+    static func make(_ title: String, _ detail: String, style: NSAlert.Style = .informational, buttons: [String]) -> VegaAlert {
+        let alert = VegaAlert()
         alert.messageText = title
         alert.informativeText = detail
         alert.alertStyle = style

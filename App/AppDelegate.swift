@@ -7,6 +7,7 @@
 //
 
 import NookSettings
+import NookUI
 import AppKit
 import OSLog
 import Sparkle
@@ -240,7 +241,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if let count = browserManager?.downloadManager.activeDownloads.count, count > 0 {
-            let alert = NSAlert()
+            let alert = VegaAlert()
             alert.messageText = "Quit while downloading?"
             alert.informativeText = count == 1 ? "1 download will stop." : "\(count) downloads will stop."
             alert.addButton(withTitle: "Quit")

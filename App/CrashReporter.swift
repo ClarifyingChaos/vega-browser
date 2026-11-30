@@ -10,6 +10,7 @@
 //
 
 import AppKit
+import NookUI
 import Foundation
 
 @MainActor
@@ -48,7 +49,7 @@ enum CrashReporter {
     }
 
     private static func offer(_ report: URL) {
-        let alert = NSAlert()
+        let alert = VegaAlert()
         alert.messageText = "Vega quit unexpectedly last time"
         alert.informativeText = "You can send a short report so it gets fixed. It holds Vega's version, your macOS version and where Vega crashed: no pages, passwords or history. You'll see it in your browser before anything is sent."
         alert.addButton(withTitle: "Review Report…")

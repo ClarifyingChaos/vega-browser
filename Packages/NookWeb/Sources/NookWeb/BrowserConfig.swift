@@ -192,6 +192,9 @@ public class BrowserConfiguration {
                         const read = w => { try { const c = w.__vegaClick(); if (c.at > best.at) best = c; } catch (e) {}
                             try { for (let i = 0; i < w.length; i++) read(w[i]); } catch (e) {} };
                         read(window.top); return best; };
+                    // For the app, when a blank window goes to another site: was that the link just clicked?
+                    Object.defineProperty(window, '__vegaClickedLink', { value: () => { const c = lastClick();
+                        return Date.now() - c.at < 15000 ? c.href : ''; } });
                     // A link to another site that covers the page and shows nothing is an ad laid over the video: your click
                     // is not given to it, and it is removed so the next click reaches the page.
                     const coversPage = a => {
@@ -223,7 +226,20 @@ public class BrowserConfiguration {
                     const googleFile = url => { try { const t = new URL(url, location.href);
                         return t.protocol === 'https:' && /^(drive|docs)\\.google\\.com$/.test(location.hostname)
                             && /^((drive|docs|drive\\.usercontent)\\.google\\.com|([a-z0-9-]+\\.)+googleusercontent\\.com)$/.test(t.hostname); } catch (e) { return false; } };
-                    const mayOpen = url => siteAllows || window.__vegaAllowPopups === true || sameSite(url) || signIn(url) || share(url) || googleFile(url) || clickedFor(url);
+                    // The names TrustedSites.swift holds. Mail and work apps: what you click there opens. Their buttons and
+                    // calendar cards are not links, and some sit in another origin's frame, so a live user activation counts.
+                    const workSites = /^(mail\\.google\\.com|calendar\\.google\\.com|docs\\.google\\.com|drive\\.google\\.com|chat\\.google\\.com|meet\\.google\\.com|outlook\\.live\\.com|outlook\\.office\\.com|outlook\\.office365\\.com|teams\\.microsoft\\.com|teams\\.live\\.com|app\\.slack\\.com|mail\\.zoho\\.com|mail\\.zoho\\.in|mail\\.proton\\.me|mail\\.yahoo\\.com|www\\.icloud\\.com)$/;
+                    const meetings = /^(meet\\.google\\.com|([a-z0-9-]+\\.)*zoom\\.us|([a-z0-9-]+\\.)*zoom\\.com|teams\\.microsoft\\.com|teams\\.live\\.com|([a-z0-9-]+\\.)*webex\\.com)$/;
+                    // Kept from the start, before the page can put its own in its place.
+                    const activation = typeof navigator === 'object' ? navigator.userActivation : null;
+                    const justClicked = () => Date.now() - lastClick().at < 1500 || !!(activation && activation.isActive);
+                    // The tab's own site, not a frame's, where it can be read.
+                    const atWork = () => { let l = location; try { l = window.top.location; l.hostname.length; } catch (e) { l = location; }
+                        return l.protocol === 'https:' && workSites.test(l.hostname); };
+                    const meeting = url => { try { const t = new URL(url, location.href);
+                        return t.protocol === 'https:' && meetings.test(t.hostname); } catch (e) { return false; } };
+                    const known = url => (atWork() || meeting(url)) && justClicked();
+                    const mayOpen = url => known(url) || siteAllows || window.__vegaAllowPopups === true || sameSite(url) || signIn(url) || share(url) || googleFile(url) || clickedFor(url);
                     const clickedFor = url => { const c = lastClick();
                         return Date.now() - c.at < 1500 && !!c.href && (sameHost(url, c.href) || carriedBy(c.href, url)); };
                     // A window refused just after your own click is one you may have wanted, so the tab is told and shows

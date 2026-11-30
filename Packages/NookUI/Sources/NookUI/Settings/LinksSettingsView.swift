@@ -25,24 +25,21 @@ public struct LinksSettingsView: View {
         @Bindable var settings = nookSettings
 
         Form {
-            SettingsHero(symbol: "link", title: "Links", detail: "Where links from other apps open, and rules that send sites to a Space.")
-
             #if os(macOS)
             Section {
                 Picker("Open in", selection: $settings.externalLinksInMiniWindow) {
                     Text("Mini window").tag(true)
                     Text("New tab in current Space").tag(false)
                 }
+                .vegaRow("Open in")
             } header: {
                 Text("Links from other apps")
-            } footer: {
-                Text("Air Traffic Control rules below take priority.")
             }
 
             Section {
-                Toggle("Allow vega:// links", isOn: $settings.allowNookURLs)
-            } footer: {
-                Text("Lets launchers like Raycast and Alfred open pages, search and switch spaces.")
+                Toggle(isOn: $settings.allowNookURLs) {
+                    VegaLabel("Allow vega:// links", "Other apps can open pages.")
+                }
             }
             #endif
 
@@ -68,11 +65,9 @@ public struct LinksSettingsView: View {
                 }
             } header: {
                 Text("Air Traffic Control")
-            } footer: {
-                Text("Open matching sites in a chosen Space, whether the link comes from another app or a page in Vega.")
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .sheet(isPresented: $showingAddSheet) {
             RuleEditSheet(
                 spaces: tabs.orderedSpaces.filter { !$0.isAgent },
@@ -172,6 +167,9 @@ private struct RuleEditSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Text(existingRule != nil ? "Edit Rule" : "Add Rule")
+                .font(NookDesign.Font.heading)
+                .padding(.top, NookDesign.Spacing.xl)
             Form {
                 Section("Website") {
                     TextField("Domain (e.g. github.com)", text: $domain)
@@ -202,22 +200,20 @@ private struct RuleEditSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.vegaDialog)
+            .padding(.horizontal, NookDesign.Spacing.xl)
 
             HStack {
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(existingRule != nil ? "Save" : "Add Rule") { save() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(domain.trimmingCharacters(in: .whitespaces).isEmpty || selectedSpaceId == nil)
             }
+            .frame(maxWidth: .infinity)
             .padding(NookDesign.Spacing.xl)
         }
-        .frame(
-            width: NookDesign.Size.sheetSmallWidth,
-            height: NookDesign.Size.sheetSmallHeight
-        )
+        .frame(width: NookDesign.Size.sheetSmallWidth)
         .onAppear {
             if let rule = existingRule {
                 domain = rule.domain

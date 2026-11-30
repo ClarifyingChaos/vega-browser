@@ -45,19 +45,19 @@ struct ExtensionLibraryView: View {
     /// The dot on Forget When Closed goes once it has been used.
     @AppStorage("fork.forgetSite.used") private var usedForget = false
 
-    /// Wide enough for a setting's name, its dot and its switch on one line. The overlay places the panel by it.
-    static let width: CGFloat = 248
+    /// Roomy enough for a setting's name and switch, and the blocked pop-up's two buttons.
+    static let width: CGFloat = 300
     private let columns = Array(repeating: GridItem(.flexible(), spacing: NookDesign.Spacing.sm), count: 4)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
             actionTiles
-            extensionsSection
+            blockedSection
             settingsSection
-            Rectangle().fill(NookDesign.Surface.hairline).frame(height: 1)
+            extensionsSection
             footer
         }
-        .padding(NookDesign.Spacing.lg)
+        .padding(NookDesign.Spacing.xl)
         .frame(width: Self.width)
     }
 
@@ -112,7 +112,7 @@ struct ExtensionLibraryView: View {
     // MARK: - Extensions
 
     private var extensionsSection: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
             Text("Extensions")
                 .font(NookDesign.Font.label)
                 .foregroundStyle(.secondary)
@@ -135,54 +135,41 @@ struct ExtensionLibraryView: View {
                 .help("Add Extension…")
             }
         }
+        .padding(NookDesign.Spacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
     }
 
     // MARK: - Settings
 
     @State private var contentBlockerEnabled: Bool = true
 
+    /// First while there is one: which address was refused, and what to do about it.
+    @ViewBuilder
+    private var blockedSection: some View {
+        if currentHost != nil, let tab = currentTab, let blocked = tab.blockedPopup {
+            VStack(spacing: NookDesign.Spacing.lg) {
+                VStack(spacing: NookDesign.Spacing.xxs) {
+                    Text("Pop-up blocked").font(NookDesign.Font.label)
+                    Text(blocked.host ?? blocked.absoluteString)
+                        .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                        .help(blocked.absoluteString)
+                }
+                PopupChoiceButtons(session: tab, done: onDismiss)
+            }
+            .padding(NookDesign.Spacing.lg)
+            .frame(maxWidth: .infinity)
+            .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+        }
+    }
+
     /// One line per setting. The privacy switches show at once; the rest sit under More, and one changed for this site
     /// stays in view.
     private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-            Rectangle().fill(NookDesign.Surface.hairline).frame(height: 1)
-                .padding(.bottom, NookDesign.Spacing.xs)
-
+        PanelBox {
             if let host = currentHost {
-                // First while there is one: the row turns pop-ups on for the site, Open lets this one through.
-                if let tab = currentTab, let blocked = tab.blockedPopup {
-                    SiteSettingRow(
-                        icon: "macwindow.badge.plus",
-                        title: "Pop-up blocked",
-                        subtitle: blocked.host ?? blocked.absoluteString,
-                        isOn: false,
-                        action: {
-                            SitePreferences.shared.update(host) { $0.allowsPopups = true }
-                            tab.popupChoiceChanged()
-                        }
-                    ) {
-                        Button("Open") {
-                            tab.openBlockedPopup()
-                            onDismiss()
-                        }
-                        .buttonStyle(.plain)
-                        .font(NookDesign.Font.label)
-                        // The panel is always dark, so these are fixed colors, not the appearance's.
-                        .foregroundStyle(Color.black.opacity(0.85))
-                        .padding(.horizontal, NookDesign.Spacing.sm)
-                        .padding(.vertical, NookDesign.Spacing.xs)
-                        .background(Color.white.opacity(0.94), in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                        .help(blocked.absoluteString)
-                    }
-                    .background(Color.black.opacity(0.22), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-                    // The row's tap is not reachable by VoiceOver beside the Open button, so it is named as an action.
-                    .accessibilityAction(named: "Always Allow Pop-ups") {
-                        SitePreferences.shared.update(host) { $0.allowsPopups = true }
-                        tab.popupChoiceChanged()
-                    }
-                }
-
-                SiteToggleRow(icon: "shield.lefthalf.filled", title: "Content Blocker", isOn: contentBlockerEnabled) {
+                SiteToggleRow(title: "Content Blocker", isOn: contentBlockerEnabled) {
                     contentBlockerEnabled.toggle()
                     browserManager.contentBlockerManager.allowDomain(host, allowed: !contentBlockerEnabled)
                 }
@@ -192,7 +179,7 @@ struct ExtensionLibraryView: View {
                 }
 
                 if let tab = currentTab, tab.enhancedFingerprintingProtectionApplies {
-                    SiteToggleRow(icon: "eye.slash", title: "Fingerprint Guard", isOn: tab.usesEnhancedFingerprintingProtection) {
+                    SiteToggleRow(title: "Fingerprint Guard", isOn: tab.usesEnhancedFingerprintingProtection) {
                         if tab.usesEnhancedFingerprintingProtection {
                             tab.reloadWithoutEnhancedFingerprintingProtection()
                         } else {
@@ -206,7 +193,7 @@ struct ExtensionLibraryView: View {
                 // An incognito window keeps nothing anyway.
                 if !windowState.isIncognito {
                     let forgets = site.forgetOnClose == true
-                    SiteToggleRow(icon: "trash", title: "Forget When Closed", isOn: forgets, isNew: !usedForget) {
+                    SiteToggleRow(title: "Forget When Closed", isOn: forgets, isNew: !usedForget) {
                         usedForget = true
                         SitePreferences.shared.update(host) { $0.forgetOnClose = forgets ? nil : true }
                     }
@@ -224,27 +211,27 @@ struct ExtensionLibraryView: View {
 
                 // FORK: per-site settings that WebKit applies on the next load (see SitePreferences).
                 if moreOpen || site.javaScript == false {
-                    SiteToggleRow(icon: "hammer", title: "JavaScript", isOn: site.javaScript != false) {
+                    SiteToggleRow(title: "JavaScript", isOn: site.javaScript != false) {
                         SitePreferences.shared.update(host) { $0.javaScript = $0.javaScript == false ? nil : false }
                         currentTab?.refresh()
                     }
                 }
                 if moreOpen || site.mobileSite == true {
-                    SiteToggleRow(icon: "iphone", title: "Mobile Site", isOn: site.mobileSite == true) {
+                    SiteToggleRow(title: "Mobile Site", isOn: site.mobileSite == true) {
                         SitePreferences.shared.update(host) { $0.mobileSite = $0.mobileSite == true ? nil : true }
                         currentTab?.refresh()
                     }
                 }
                 let popupsAllowed = site.allowsPopups ?? !settings.blockScriptedPopups
                 if currentTab?.blockedPopup == nil, moreOpen || popupsAllowed == settings.blockScriptedPopups {
-                    SiteToggleRow(icon: "arrow.up.forward.app", title: "Pop-ups", isOn: popupsAllowed) {
+                    SiteToggleRow(title: "Pop-ups", isOn: popupsAllowed) {
                         SitePreferences.shared.update(host) { $0.allowsPopups = !popupsAllowed }
                         currentTab?.popupChoiceChanged()
                     }
                 }
                 let developer = settings.isDeveloperSite(host)
                 if moreOpen || developer {
-                    SiteToggleRow(icon: "slider.horizontal.3", title: "Developer Mode", isOn: developer) {
+                    SiteToggleRow(title: "Developer Mode", isOn: developer) {
                         withAnimation(NookDesign.Motion.spring) { settings.setDeveloperSite(host, on: !developer) }
                     }
                 }
@@ -255,7 +242,7 @@ struct ExtensionLibraryView: View {
             let pipChoice = SitePreferences.shared.prefs(for: pipHost).autoPiP
             let pipOn = pipChoice ?? settings.autoPictureInPicture
             if pipHost == nil || moreOpen || pipOn != settings.autoPictureInPicture {
-                SiteToggleRow(icon: "pip", title: "Picture-in-Picture", isOn: pipOn) {
+                SiteToggleRow(title: "Picture-in-Picture", isOn: pipOn) {
                     if let pipHost { SitePreferences.shared.update(pipHost) { $0.autoPiP = !pipOn } }
                     else { settings.autoPictureInPicture.toggle() }
                 }
@@ -266,7 +253,10 @@ struct ExtensionLibraryView: View {
                     withAnimation(NookDesign.Motion.quick) { moreOpen.toggle() }
                 } label: {
                     // Inside the label, so the whole row is the button.
-                    SiteRowLabel(icon: moreOpen ? "chevron.up" : "chevron.right", title: moreOpen ? "Less" : "More")
+                    HStack {
+                        SiteRowLabel(title: moreOpen ? "Less" : "More")
+                        Image(systemName: moreOpen ? "chevron.up" : "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
                         .modifier(SiteRowSurface())
                 }
                 .buttonStyle(.plain)
@@ -279,8 +269,8 @@ struct ExtensionLibraryView: View {
         Text(text)
             .font(NookDesign.Font.secondary)
             .foregroundStyle(.secondary)
-            .padding(.leading, SiteRowLabel.textInset)
-            .padding(.bottom, NookDesign.Spacing.xs)
+            .padding(.horizontal, NookDesign.Spacing.lg)
+            .padding(.vertical, NookDesign.Spacing.md)
     }
 
     // MARK: - Footer
@@ -504,72 +494,33 @@ private struct ExtensionGridItem: View {
     }
 }
 
-// MARK: - Site Setting Row
+// MARK: - Rows
 
-/// Arc's settings row: a round icon, white when the setting is on, a title and its state.
-/// Tapping the row flips it; a row with its own controls passes `action: nil`.
-private struct SiteSettingRow<Trailing: View>: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-    let isOn: Bool
-    let action: (() -> Void)?
-    @ViewBuilder let trailing: () -> Trailing
-
-    @State private var isHovering = false
-    private let iconSize: CGFloat = 32
+/// Rows in one rounded box, with lines the full width of it, as in Settings.
+private struct PanelBox<Content: View>: View {
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        HStack(spacing: NookDesign.Spacing.md) {
-            Image(systemName: icon)
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
-                // FORK: as in Arc, on is a white circle with a dark glyph; off is a soft gray circle.
-                // The panel is always dark, so these are fixed colors, not the appearance's.
-                .foregroundStyle(isOn ? Color.black.opacity(0.72) : Color.white)
-                .frame(width: iconSize, height: iconSize)
-                .background(isOn ? Color.white.opacity(0.94) : Color.white.opacity(0.2), in: Circle())
-                .contentTransition(.symbolEffect(.replace))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(NookDesign.Font.label)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Text(subtitle)
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.opacity)
+        VStack(spacing: 0) {
+            Group(subviews: content()) { rows in
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
+                    row.frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            Spacer(minLength: 0)
-            trailing()
         }
-        .padding(.horizontal, NookDesign.Spacing.xs)
-        .padding(.vertical, NookDesign.Spacing.xs)
-        .background(isHovering && action != nil ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-        .onHoverTracking { isHovering = $0 }
-        .onTapGesture { withAnimation(NookDesign.Motion.quick) { action?() } }
-        .animation(NookDesign.Motion.quick, value: isOn)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(action == nil ? [] : .isButton)
+        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xl))
     }
 }
 
 /// A compact row's icon and name.
 private struct SiteRowLabel: View {
-    let icon: String
     let title: String
     var isNew = false
 
-    private static let iconSize: CGFloat = 16
-    /// Where the name starts, for a line under it.
-    static let textInset = NookDesign.Spacing.sm + iconSize + NookDesign.Spacing.md
-
     var body: some View {
         HStack(spacing: NookDesign.Spacing.md) {
-            NookSymbol(icon, size: Self.iconSize)
-                .foregroundStyle(.secondary)
-                .frame(width: Self.iconSize, height: Self.iconSize)
-                .accessibilityHidden(true)
             HStack(spacing: NookDesign.Spacing.xs) {
                 Text(title)
                     .font(NookDesign.Font.body)
@@ -589,17 +540,16 @@ private struct SiteRowSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, NookDesign.Spacing.sm)
-            .frame(height: NookDesign.Size.row)
-            .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .padding(.horizontal, NookDesign.Spacing.lg)
+            .frame(height: 46)
+            .background(isHovering ? NookDesign.Surface.hover : .clear)
+            .contentShape(Rectangle())
             .onHoverTracking { isHovering = $0 }
     }
 }
 
 /// One setting on one line, with a small switch. A click anywhere on the row flips it.
 private struct SiteToggleRow: View {
-    let icon: String
     let title: String
     let isOn: Bool
     var isNew = false
@@ -607,12 +557,11 @@ private struct SiteToggleRow: View {
 
     var body: some View {
         HStack(spacing: NookDesign.Spacing.xs) {
-            SiteRowLabel(icon: icon, title: title, isNew: isNew)
+            SiteRowLabel(title: title, isNew: isNew)
             // Its hidden label names it to VoiceOver.
             Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
                 .toggleStyle(.switch)
-                .controlSize(.mini)
-                .tint(.green)
+                .controlSize(.small)
                 .labelsHidden()
         }
         .modifier(SiteRowSurface())

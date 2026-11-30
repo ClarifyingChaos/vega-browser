@@ -94,6 +94,7 @@ struct CustomSearchEngineEditor: View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             Text("Add Search Engine")
                 .font(NookDesign.Font.heading)
+                .frame(maxWidth: .infinity)
 
             Text("Popular").font(NookDesign.Font.caption).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: NookDesign.Spacing.md)], alignment: .leading, spacing: NookDesign.Spacing.md) {
@@ -140,7 +141,6 @@ struct CustomSearchEngineEditor: View {
             }
 
             HStack {
-                Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .buttonStyle(.bordered)
                 Button("Add") {
@@ -152,6 +152,7 @@ struct CustomSearchEngineEditor: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || (try? template.get()) == nil)
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(NookDesign.Spacing.xxl)
         .frame(width: NookDesign.Size.sheetSmallWidth)

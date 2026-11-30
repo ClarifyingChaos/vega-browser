@@ -24,6 +24,7 @@ struct SiteSearchEntryEditor: View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
             Text(entry == nil ? "Add Site Search" : "Edit Site Search")
                 .font(NookDesign.Font.heading)
+                .frame(maxWidth: .infinity)
 
             Form {
                 Section {
@@ -33,10 +34,9 @@ struct SiteSearchEntryEditor: View {
                     TextField("Color Hex (e.g. #E62617)", text: $colorHex)
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.vegaDialog)
 
             HStack {
-                Spacer()
                 Button("Cancel") { dismiss() }
                     .buttonStyle(.bordered)
                 Button("Save") {
@@ -53,6 +53,7 @@ struct SiteSearchEntryEditor: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(name.isEmpty || domain.isEmpty || searchURLTemplate.isEmpty)
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(NookDesign.Spacing.xxl)
         .frame(width: NookDesign.Size.sheetSmallWidth)

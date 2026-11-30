@@ -14,6 +14,7 @@ import NookUI
 import NookSettings
 
 struct SpaceSwitcherTitle: View {
+    @Environment(\.nookSidebarPalette) private var palette
     @Environment(TabsController.self) private var tabs
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
@@ -102,7 +103,7 @@ struct SpaceSwitcherTitle: View {
             Image(systemName: "sparkles").foregroundStyle(NookDesign.Surface.agentGradient)
         } else if SpaceIcon.isDot(space.icon) {
             Circle()
-                .fill(space.accentColor)
+                .fill(palette?.mark ?? space.accentColor)
                 .frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
         } else {
             SpaceIcon(space.icon).foregroundStyle(.secondary)

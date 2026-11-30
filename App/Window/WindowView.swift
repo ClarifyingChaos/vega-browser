@@ -82,9 +82,11 @@ struct WindowView: View {
             DownloadFlightOverlay(target: anchor)
                 .zIndex(8000)
         }
-        // In-window, not a panel; see ExtensionLibraryOverlay.
+        .overlayPreferenceValue(PopupFlagAnchorKey.self) { anchor in
+            PopupNoticeOverlay(anchor: anchor, hover: hoverSidebarManager)
+        }
         .overlayPreferenceValue(ExtensionLibraryAnchorKey.self) { anchor in
-            ExtensionLibraryOverlay(anchor: anchor)
+            ExtensionLibraryOverlay(anchor: anchor, hover: hoverSidebarManager)
                 .zIndex(9000)
         }
         .overlay { BoostOverlay().zIndex(9500) }
@@ -105,6 +107,10 @@ struct WindowView: View {
             }
         }
 
+        .overlayPreferenceValue(LibraryHoverCardKey.self) { card in
+            LibraryHoverOverlay(card: card)
+                .zIndex(7100)
+        }
         .overlayPreferenceValue(IconSidebarLabelKey.self) { label in
             IconSidebarLabelOverlay(label: label)
                 .zIndex(7100)
@@ -308,7 +314,8 @@ struct WindowView: View {
 
         // One space's colour fades in over the last one's, and during a swipe the next one's follows the fingers.
         ZStack {
-            SpaceChromeBackground(theme: spaceTheme, accent: accent, isActive: isActive)
+            SpaceChromeBackground(theme: spaceTheme, accent: accent, isActive: isActive,
+                                  vivid: !windowState.isIncognito && !showsAgentSpace)
                 .spaceThemeAppearance(spaceTheme)
                 .id(windowState.spaceID)
                 // The old colour stays whole underneath until the new one covers it, so nothing shows through.
@@ -316,7 +323,7 @@ struct WindowView: View {
                     insertion: .opacity,
                     removal: .opacity.animation(.linear(duration: 0.01).delay(NookDesign.Motion.spaceBlendDuration))))
             if let swiped = swipedSpace, let space = tabs.space(swiped.id) {
-                SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: isActive)
+                SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: isActive, vivid: !space.isAgent)
                     .spaceThemeAppearance(space.theme)
                     .opacity(swiped.share)
                     .transition(.opacity)
