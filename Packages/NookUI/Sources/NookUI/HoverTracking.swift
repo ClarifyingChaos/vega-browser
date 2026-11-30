@@ -34,6 +34,8 @@ public enum HoverCover {
 public extension EnvironmentValues {
     /// Set on the covering panel: its hover keeps working.
     @Entry var nookAboveHoverCover: Bool = false
+    /// Set in a pop-up that takes no keys: its rows hover although its window is not key.
+    @Entry var nookHoverAlways: Bool = false
 }
 
 struct HoverTrackingView: NSViewRepresentable {
@@ -43,7 +45,7 @@ struct HoverTrackingView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> HoverTrackingNSView {
         let view = HoverTrackingNSView()
-        view.always = always
+        view.always = always || context.environment.nookHoverAlways
         view.ignoresCover = throughCover || context.environment.nookAboveHoverCover
         view.onHover = onHover
         return view

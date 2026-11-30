@@ -28,16 +28,16 @@ struct PopupFlagAnchorKey: PreferenceKey {
     }
 }
 
-/// A system popover hung from a button elsewhere in the window, on the space's colour as every popover beside the
-/// sidebar is. A window of its own, so a click in it never reaches what is under it.
+/// A sidebar pop-up hung from a button elsewhere in the window, on the space's colour as every pop-up of the
+/// sidebar is.
 private struct AnchoredPopover<Content: View>: View {
     let anchor: Anchor<CGRect>?
     @Binding var isPresented: Bool
+    var takesKeys = true
     @ViewBuilder let content: () -> Content
 
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(TabsController.self) private var tabs
-    @Environment(\.nookSettings) private var settings
 
     var body: some View {
         GeometryReader { proxy in
@@ -45,19 +45,13 @@ private struct AnchoredPopover<Content: View>: View {
             let frame = anchor.map { proxy[$0] } ?? CGRect(x: 76, y: 22, width: 1, height: 1)
             Color.clear
                 .frame(width: frame.width, height: frame.height)
+                .sidebarPopup(isPresented: $isPresented,
+                              tint: .spacePanel(windowState.spaceID.flatMap { tabs.space($0) }?.accentColor ?? .gray, dark: true),
+                              takesKeys: takesKeys, content: content)
                 .allowsHitTesting(false)
-                .popover(isPresented: $isPresented, arrowEdge: edge) {
-                    content()
-                        .spacePopover(windowState.spaceID.flatMap { tabs.space($0) }?.accentColor)
-                }
                 .position(x: frame.midX, y: frame.midY)
         }
         .ignoresSafeArea()
-    }
-
-    private var edge: Edge {
-        if anchor == nil || settings.topBarAddressView { return .bottom }
-        return settings.sidebarPosition == .right ? .leading : .trailing
     }
 }
 
@@ -125,7 +119,8 @@ struct PopupNoticeOverlay: View {
     }
 
     var body: some View {
-        AnchoredPopover(anchor: anchor, isPresented: Binding(get: { shows }, set: { if !$0 { session?.showsPopupNotice = false } })) {
+        AnchoredPopover(anchor: anchor, isPresented: Binding(get: { shows }, set: { if !$0 { session?.showsPopupNotice = false } }),
+                        takesKeys: false) {
             if let session, let blocked = session.blockedPopup {
                 VStack(spacing: NookDesign.Spacing.lg) {
                     VStack(spacing: NookDesign.Spacing.xxs) {

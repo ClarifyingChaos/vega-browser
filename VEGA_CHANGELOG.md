@@ -2,6 +2,28 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.3 (2026-11-30)
+
+### New
+
+- **Keep Loaded:** tick it in the right-click menu of a favorite, pinned tab or tab. The page loads when Vega starts, is never unloaded on its own, and keeps running when you press ⌘W on a favorite or pinned tab. It replaces Keep Awake.
+- **Switch Sidebar View:** ⌘⌥S moves between icons only and icons with titles. Also in the View menu, and the keys can be changed in Settings.
+
+### Changes
+
+- **Sidebar pop-ups:** Site Controls, the recent downloads list, the blocked pop-up notice and the icon sidebar's lists share one shape, starting at the sidebar's edge with the arrow level with its button.
+- **Moving the tab you are on to another space** takes you there. Moving any other tab leaves you where you are.
+
+### Fixes
+
+- A saved page zoom is applied to pages loaded in the background.
+- Sidebar pop-ups no longer overlap the sidebar.
+
+### Privacy and security
+
+- **Keep Loaded pages run without being opened.** They contact their sites at every start, in every space, and go on running after ⌘W or closing a window, sound included. Untick to stop that; "Unload Tab" stops one until next time. The choice stays on this Mac, and private tabs cannot be ticked.
+- The blocked pop-up notice no longer takes the keyboard, so what you are typing stays with the page.
+
 ## Vega 1.9.2 (2026-11-30)
 
 ### New

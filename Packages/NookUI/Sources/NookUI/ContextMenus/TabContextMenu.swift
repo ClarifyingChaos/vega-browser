@@ -398,7 +398,7 @@ public struct TabContextMenu: View {
         }
 
         if tabs.canKeepAwake(itemID) {
-            Toggle("Keep Awake", isOn: Binding(
+            Toggle("Keep Loaded", isOn: Binding(
                 get: { tabs.keepsAwake(itemID) }, set: { tabs.setKeepAwake($0, for: itemID) }))
         }
 

@@ -94,6 +94,7 @@ enum ShortcutAction: String, CaseIterable, Hashable, Codable {
 
     // NEW: Menu items in NookCommands that were missing ShortcutAction definitions
     case toggleSidebar = "toggle_sidebar"                      // Cmd+S
+    case toggleSidebarView = "toggle_sidebar_view"             // Cmd+Opt+S
     case toggleAIAssistant = "toggle_ai_assistant"             // Cmd+Shift+A
     case togglePictureInPicture = "toggle_pip"                 // Cmd+Shift+P
     case copyCurrentURL = "copy_current_url"                   // Cmd+Shift+C
@@ -156,6 +157,7 @@ enum ShortcutAction: String, CaseIterable, Hashable, Codable {
         case .zoomOut: return "Zoom Out"
         case .actualSize: return "Actual Size"
         case .toggleSidebar: return "Toggle Sidebar"
+        case .toggleSidebarView: return "Switch Sidebar View"
         case .toggleAIAssistant: return "Toggle AI Assistant"
         case .togglePictureInPicture: return "Toggle Picture in Picture"
         case .copyCurrentURL: return "Copy Current URL"
@@ -191,7 +193,7 @@ enum ShortcutAction: String, CaseIterable, Hashable, Codable {
             return .navigation
         case .zoomIn, .zoomOut, .actualSize:
             return .tools
-        case .toggleSidebar:
+        case .toggleSidebar, .toggleSidebarView:
             return .window
         case .toggleAIAssistant:
             return .tools
@@ -407,6 +409,7 @@ extension KeyboardShortcut {
 
             // NEW: Menu shortcuts that were missing from ShortcutAction
             KeyboardShortcut(action: .toggleSidebar, keyCombination: KeyCombination(key: "s", modifiers: [.command])),
+            KeyboardShortcut(action: .toggleSidebarView, keyCombination: KeyCombination(key: "s", modifiers: [.command, .option])),
             KeyboardShortcut(action: .toggleAIAssistant, keyCombination: KeyCombination(key: "a", modifiers: [.command, .shift])),
             KeyboardShortcut(action: .togglePictureInPicture, keyCombination: KeyCombination(key: "p", modifiers: [.command, .shift])),
             KeyboardShortcut(action: .copyCurrentURL, keyCombination: KeyCombination(key: "c", modifiers: [.command, .shift])),

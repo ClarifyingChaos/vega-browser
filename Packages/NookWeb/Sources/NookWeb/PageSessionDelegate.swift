@@ -54,7 +54,9 @@ public protocol PageSessionDelegate: AnyObject {
 
     // MARK: Per-page chrome
 
-    func loadZoom(for itemID: UUID)
+    func loadZoom(into webView: WKWebView)
+    /// Loads a page no window shows, because it is marked Keep Loaded.
+    func keepLoaded(_ session: PageSession)
     func setMuteState(_ muted: Bool, for itemID: UUID)
     func requestPictureInPicture(for session: PageSession, webView: WKWebView?)
 

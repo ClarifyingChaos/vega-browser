@@ -280,12 +280,10 @@ extension BrowserManager {
         shouldShowZoomPopup = true
     }
 
-    /// Apply the new page's saved site zoom when a tab navigates.
-    func loadZoomForTab(_ tabId: UUID) {
-        // Every window's view of the page, not just the active window's: zoom is per view.
-        for webView in webViewCoordinator?.getAllWebViews(for: tabId) ?? [] {
-            zoomManager.restoreZoom(for: webView)
-        }
+    /// Apply the saved site zoom to a view committing a page. The view itself, not a lookup by tab: a page
+    /// loaded in the background is in no window yet.
+    func restoreZoom(on webView: WKWebView) {
+        zoomManager.restoreZoom(for: webView)
         // A background tab navigating must not move the readout off the tab being looked at.
         zoomManager.showZoomLevel(for: tabs.activeWindowSession?.webView)
     }

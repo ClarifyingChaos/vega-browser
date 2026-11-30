@@ -107,10 +107,6 @@ struct WindowView: View {
             }
         }
 
-        .overlayPreferenceValue(LibraryHoverCardKey.self) { card in
-            LibraryHoverOverlay(card: card)
-                .zIndex(7100)
-        }
         .overlayPreferenceValue(IconSidebarLabelKey.self) { label in
             IconSidebarLabelOverlay(label: label)
                 .zIndex(7100)

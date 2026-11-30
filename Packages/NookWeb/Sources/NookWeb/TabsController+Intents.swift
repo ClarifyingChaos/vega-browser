@@ -360,13 +360,18 @@ extension TabsController {
 
     // MARK: - Close
 
-    /// A pinned or favorite tab ends its page and keeps the item. Anything in the tabs section,
+    /// A pinned or favorite tab ends its page (unless marked Keep Loaded) and keeps the item. Anything in the tabs section,
     /// and any folder, is removed into the reopen history.
     public func close(_ itemID: UUID, archive: Bool = true) {
         guard let owner = owner(ofItem: itemID) else { return }
         let source = tree(owner)
         guard let item = source.item(itemID) else { return }
         if !item.isFolder, source.scope(of: itemID) == .synced {
+            // Keep Loaded: the window moves on and the page keeps running.
+            if keepsAwake(itemID) {
+                moveSelectionOff([itemID])
+                return
+            }
             // The page it showed, so Reopen Closed Tab can bring it back in place.
             var page = session(for: itemID).map { OpenPage(url: $0.url, title: $0.title) }
             if page == nil, case .main = owner { page = device.openPages[itemID] }
@@ -544,6 +549,12 @@ extension TabsController {
         let oldWindow = regularWindows.first { displayOrder(in: $0).contains(itemID) }
         let oldIndex = oldWindow.flatMap { displayOrder(in: $0).firstIndex(of: itemID) }
         let before = placements([itemID], owner)
+        // Windows looking at what moves (the tab, or one inside the folder), and from which space.
+        let moving = Set(tree(owner).subtree(of: itemID))
+        let watching = regularWindows.compactMap { window -> (BrowserWindowState, UUID, UUID)? in
+            guard let shown = window.selectedItemID, moving.contains(shown), let space = window.spaceID else { return nil }
+            return (window, shown, space)
+        }
         guard perform(owner, "move", { try $0.move(itemID, to: parent, after: after, currentURL: currentURL) }) != nil else { return }
         if placements([itemID], owner) != before { remember([before]) }
         guard case .main = owner else { return }
@@ -563,6 +574,11 @@ extension TabsController {
             }
         }
         unloadPagesOnWrongDataStore(tree.subtree(of: itemID))
+        // The active tab takes its window to the new space. Any other tab leaves the window where it is.
+        for (window, shown, space) in watching where tree.spaceID(of: shown) != space {
+            if window.selectedItemBySpace[space] == shown { window.selectedItemBySpace[space] = nil }
+            select(shown, in: window)
+        }
         for window in regularWindows { window.refreshCompositor() }
     }
 
@@ -843,7 +859,7 @@ extension TabsController {
 
     /// Unloads every page no window shows, except pages playing audio or in picture-in-picture.
     /// Leaves alone what unloading would cut off: sound, picture in picture, a call, chosen files that may still be
-    /// uploading, and tabs marked Keep Awake.
+    /// uploading, and tabs marked Keep Loaded.
     public func unloadAllHidden() {
         for page in sessions where !page.isUnloaded && !isOnScreen(page.itemID)
             && !page.hasPlayingAudio && !page.hasPiPActive && !page.holdsChosenFiles && !keepsAwake(page.itemID) {

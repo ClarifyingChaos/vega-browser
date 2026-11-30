@@ -37,6 +37,7 @@ struct SpacesSideBarView: View {
 
     var body: some View {
         sidebarContent
+            .marksSidebarEdge()
             // The parts outside the space pages: title row, address bar, bottom bar and the icon sidebar.
             .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) })
             .contentShape(Rectangle())

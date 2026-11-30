@@ -19,7 +19,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
     /// Tabs Look It Up opened to act on, and tabs opened from those: the chat leaves anything
     /// that signs in, pays or confirms there to the person. Optional for older files.
     public var guarded: Set<UUID>?
-    /// Tabs marked Keep Awake: never unloaded or archived on their own. Optional for older files.
+    /// Items marked Keep Loaded: loaded at launch, never unloaded or archived on their own. Optional for older files.
     public var keepAwake: Set<UUID>?
 
     public init() {}

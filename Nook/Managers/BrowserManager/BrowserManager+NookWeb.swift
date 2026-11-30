@@ -100,7 +100,9 @@ extension BrowserManager: PageSessionDelegate {
             challenge, for: session, completionHandler: completionHandler)
     }
 
-    func loadZoom(for itemID: UUID) { loadZoomForTab(itemID) }
+    func loadZoom(into webView: WKWebView) { restoreZoom(on: webView) }
+
+    func keepLoaded(_ session: PageSession) { compositorManager.load(session) }
 
     func setMuteState(_ muted: Bool, for itemID: UUID) {
         setMuteState(muted, for: itemID, originatingWindowId: windowRegistry?.activeWindow?.id)

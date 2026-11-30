@@ -553,6 +553,7 @@ class BrowserManager: ObservableObject {
     // MARK: - Startup Loading
 
     private var startupWaitedForContentBlocker = false
+    private var loadedKeptPages = false
     private var startupWarmTasks: [UUID: Task<Void, Never>] = [:]
 
     /// Loads a newly registered window's selected page. With "Last Tab, Favorites & Space" the
@@ -581,6 +582,7 @@ class BrowserManager: ObservableObject {
         } else {
             windowState.refreshCompositor()
         }
+        loadKeptPages()
 
         guard nookSettings?.startupLoadMode == .favoritesAndSpace, let spaceID = windowState.spaceID else { return }
         let warmIDs = tabs.rows(space: spaceID)
@@ -603,6 +605,20 @@ class BrowserManager: ObservableObject {
                 self.compositorManager.load(session)
                 if let view = session.webView,
                    !(await Self.waitForStartupNavigation(view)) { return }
+            }
+        }
+    }
+
+    /// Pages marked Keep Loaded, in every space, once per launch. One at a time, whatever the startup setting says:
+    /// the person asked for these.
+    private func loadKeptPages() {
+        guard !loadedKeptPages else { return }
+        loadedKeptPages = true
+        Task { @MainActor [weak self] in
+            for id in self?.tabs.keptItemIDs ?? [] {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard let self else { return }
+                if let page = self.tabs.ensureSession(for: id), page.isUnloaded { self.keepLoaded(page) }
             }
         }
     }
@@ -682,6 +698,13 @@ class BrowserManager: ObservableObject {
             }
             saveSidebarSettings()
         }
+    }
+
+    /// Between icons with titles and icons only; a hidden sidebar comes back so the change is seen.
+    func toggleSidebarView() {
+        guard let nookSettings, let windowState = windowRegistry?.activeWindow else { return }
+        withAnimation(NookDesign.Motion.standard) { nookSettings.sidebarIconsOnly.toggle() }
+        if !windowState.isSidebarVisible { toggleSidebar(for: windowState) }
     }
 
     func toggleSidebar(for windowState: BrowserWindowState) {

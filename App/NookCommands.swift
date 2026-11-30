@@ -225,6 +225,11 @@ struct NookCommands: Commands {
                 }
                 .modifier(dynamicShortcut(.toggleSidebar))
 
+                Button("Switch Sidebar View") {
+                    browserManager.toggleSidebarView()
+                }
+                .modifier(dynamicShortcut(.toggleSidebarView))
+
                 Button(windowRegistry.activeWindow?.isSidebarAIChatVisible == true ? "Hide AI Assistant" : "Show AI Assistant") {
                     browserManager.toggleAISidebar()
                 }

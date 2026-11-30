@@ -73,23 +73,25 @@ extension TabsController {
 
     public func keepsAwake(_ id: UUID) -> Bool { device.keepAwake?.contains(id) == true }
 
-    /// Offered for the tabs that can be unloaded or archived: pinned tabs, favorites and private tabs never are.
+    /// The items marked Keep Loaded, which load at launch.
+    public var keptItemIDs: [UUID] { Array(device.keepAwake ?? []) }
+
+    /// Tabs, pinned tabs and favorites; private tabs are not in `tree`.
     public func canKeepAwake(_ id: UUID) -> Bool {
-        guard tree.item(id) != nil, !isReadOnly else { return false }
-        switch section(of: id) {
-        case .pinned, .favorites: return false
-        default: return true
-        }
+        guard let item = tree.item(id), !item.isFolder else { return false }
+        return !isReadOnly
     }
 
+    /// Ticking one loads it straight away.
     public func setKeepAwake(_ on: Bool, for id: UUID) {
         var ids = device.keepAwake ?? []
         if on { ids.insert(id) } else { ids.remove(id) }
         device.keepAwake = ids
         save()
+        if on, let page = ensureSession(for: id) { sessionDelegate?.keepLoaded(page) }
     }
 
-    /// Tabs auto-archive must not touch: marked Keep Awake, shown, playing, in picture in picture, capturing or
+    /// Tabs auto-archive must not touch: marked Keep Loaded, shown, playing, in picture in picture, capturing or
     /// holding chosen files.
     private func archiveProtectedIDs() -> Set<UUID> {
         var ids = device.keepAwake ?? []
