@@ -668,6 +668,9 @@ final class SidebarPiPController: PictureInPictureHolder {
                     if (!S.video.isConnected) {
                         isolate(S.zoom, false, S.size);
                     } else {
+                        // A page can scroll itself while its video floats: bring the video back, or the crop
+                        // narrows to the strip left in view.
+                        bringIntoView(S.video);
                         for (const el of S.covers) el.removeAttribute('data-nook-pip-cover');
                         S.covers = [];
                         markCovers();

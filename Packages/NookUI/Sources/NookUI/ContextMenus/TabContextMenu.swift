@@ -76,6 +76,17 @@ public struct TabContextMenu: View {
         let spaceID = tabs.spaceID(of: itemID) ?? windowState.spaceID
         let unpinned = group.filter { if case .pinned = tabs.section(of: $0) { false } else { true } }
         let allPinned = group.allSatisfy { if case .pinned = tabs.section(of: $0) { true } else { false } }
+        if actions?.supportsMultipleWindows == true, n == 2 {
+            Button {
+                windowState.multiSelection.clear()
+                // A split already open would take one of the two into it instead.
+                if windowState.split != nil { actions?.separateSplit(in: windowState) }
+                tabs.select(group[0], in: windowState)
+                actions?.enterSplit(with: group[1], placeOnRight: true, in: windowState)
+            } label: {
+                Label("Open 2 Tabs in Split View", nookIcon: "rectangle.split.2x1")
+            }
+        }
         if allPinned {
             Button {
                 windowState.multiSelection.clear()
@@ -338,8 +349,11 @@ public struct TabContextMenu: View {
             }
         }
 
+        // The tab in view too: it then pairs with the one used before it.
         if actions?.supportsMultipleWindows == true,
-           context != .split, let windowState, let selected = tabs.selectedItemID(in: windowState), selected != itemID {
+           context != .split, let windowState, let selected = tabs.selectedItemID(in: windowState),
+           windowState.split.map({ $0.leftItemID != itemID && $0.rightItemID != itemID }) ?? true,
+           selected != itemID || tabs.displayOrder(in: windowState).contains(where: { $0 != itemID }) {
             VegaMenu {
                 Button {
                     actions?.enterSplit(with: itemID, placeOnRight: true, in: windowState)

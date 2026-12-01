@@ -92,7 +92,9 @@ final class SplitViewManager: ObservableObject {
         }
         // FORK: pressing on a sidebar row selects it, so a dragged tab is already the selected one; its partner is then the tab used before it.
         let selected = window.selectedItemID
-        let partner = selected != itemID ? selected : tabs.recentItems(in: window).first { $0 != itemID }
+        // Just after a launch no tab has been used before it: the first other one in the list then.
+        let partner = selected != itemID ? selected
+            : (tabs.recentItems(in: window) + tabs.displayOrder(in: window)).first { $0 != itemID }
         guard let partner else { return }
         let (left, right) = side == .left ? (itemID, partner) : (partner, itemID)
         window.split = SplitRecord(leftItemID: left, rightItemID: right, fraction: 0.5)

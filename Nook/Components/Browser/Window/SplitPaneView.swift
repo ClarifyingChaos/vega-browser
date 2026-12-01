@@ -30,6 +30,14 @@ final class SplitPaneView: NSView {
     let content = NSView()
     private let maskLayer = CAShapeLayer()
     private weak var settings: NookSettingsService?
+    /// While the divider is dragged the page keeps its size, cut off or short of the pane: a page laid out again at
+    /// every step lagged the pointer. It takes the pane's size once, when let go.
+    var holdsPage = false {
+        didSet {
+            content.autoresizingMask = holdsPage ? [] : [.width, .height]
+            if !holdsPage { content.frame = bounds }
+        }
+    }
 
     init(frame: NSRect, side: SplitViewManager.Side, itemID: UUID, browserManager: BrowserManager, windowState: BrowserWindowState, hoverManager: HoverSidebarManager) {
         self.side = side

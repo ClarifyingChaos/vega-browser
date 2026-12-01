@@ -776,13 +776,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
            let leftSession = tabs.ensureSession(for: leftId),
            let rightSession = tabs.ensureSession(for: rightId) {
             (containerView as? ContainerView)?.showsSplit = true
-            let gap = NookDesign.Chrome.splitGap
-            let total = containerView.bounds
-            let leftWidth = floor(total.width * split.dividerFraction(for: windowState.id))
-            let leftRect = NSRect(x: total.minX, y: total.minY,
-                                  width: max(1, leftWidth - gap/2), height: total.height)
-            let rightRect = NSRect(x: total.minX + leftWidth + gap/2, y: total.minY,
-                                   width: max(1, total.width - leftWidth - gap/2), height: total.height)
 
             let divider: SplitDividerView
             if let existing = containerView.subviews.compactMap({ $0 as? SplitDividerView }).first {
@@ -792,16 +785,12 @@ struct TabCompositorWrapper: NSViewRepresentable {
                 containerView.addSubview(divider)
             }
             divider.isHidden = false
-            divider.frame = NSRect(x: total.minX + leftWidth - gap/2, y: total.minY,
-                                   width: gap, height: total.height)
-            divider.fraction = split.dividerFraction(for: windowState.id)
-            divider.onResize = { [weak windowState] fraction in
+            // During a drag the divider holds the ratio: the saved one is written when it ends.
+            if !divider.isDragging { divider.fraction = split.dividerFraction(for: windowState.id) }
+            divider.onResizeEnded = { [weak browserManager, weak windowState] fraction in
                 guard let windowState, var record = windowState.split else { return }
                 record.fraction = Double(fraction)
                 windowState.split = record
-            }
-            divider.onResizeEnded = { [weak browserManager, weak windowState] in
-                guard let windowState else { return }
                 browserManager?.tabs.mirror(windowState)
             }
 
@@ -812,14 +801,14 @@ struct TabCompositorWrapper: NSViewRepresentable {
                 removeContentViews(contentSubviews.filter { !($0 is SplitPaneView) })
             } else {
                 removeContentViews(contentSubviews)
-                panes = [(SplitViewManager.Side.left, leftId, leftRect), (.right, rightId, rightRect)].map { side, id, rect in
-                    SplitPaneView(frame: rect, side: side, itemID: id, browserManager: browserManager, windowState: windowState, hoverManager: hoverManager)
+                panes = [(SplitViewManager.Side.left, leftId), (.right, rightId)].map { side, id in
+                    SplitPaneView(frame: containerView.bounds, side: side, itemID: id, browserManager: browserManager, windowState: windowState, hoverManager: hoverManager)
                 }
                 panes.forEach { containerView.addSubview($0) }
             }
 
-            for (pane, session, rect) in [(panes[0], leftSession, leftRect), (panes[1], rightSession, rightRect)] {
-                pane.frame = rect
+            divider.layOut()
+            for (pane, session) in [(panes[0], leftSession), (panes[1], rightSession)] {
                 pane.show(pageView(for: session, reusing: pane.content.subviews))
             }
         } else {
@@ -989,13 +978,15 @@ private extension WebsiteView {
 
 // MARK: - Container View that forwards right-clicks to webviews
 
-/// Native events keep the drag captured when the pointer moves over either web page.
+/// Native events keep the drag captured when the pointer moves over either web page. A drag moves the panes here,
+/// in AppKit: sent through the window's state, each step redrew the window and rebuilt both panes.
 private final class SplitDividerView: NSView {
     var fraction: CGFloat = 0.5
-    var onResize: ((CGFloat) -> Void)?
-    var onResizeEnded: (() -> Void)?
+    var onResizeEnded: ((CGFloat) -> Void)?
     private var dragStartX: CGFloat?
     private var dragStartFraction: CGFloat = 0.5
+
+    var isDragging: Bool { dragStartX != nil }
 
     override var mouseDownCanMoveWindow: Bool { false }
 
@@ -1003,10 +994,25 @@ private final class SplitDividerView: NSView {
         if !isHidden { addCursorRect(bounds, cursor: .resizeLeftRight) }
     }
 
+    /// Puts itself and the two panes where `fraction` says.
+    func layOut() {
+        guard let parent = superview else { return }
+        let gap = NookDesign.Chrome.splitGap, total = parent.bounds
+        let leftWidth = floor(total.width * fraction)
+        frame = NSRect(x: total.minX + leftWidth - gap/2, y: total.minY, width: gap, height: total.height)
+        for case let pane as SplitPaneView in parent.subviews {
+            pane.frame = pane.side == .left
+                ? NSRect(x: total.minX, y: total.minY, width: max(1, leftWidth - gap/2), height: total.height)
+                : NSRect(x: total.minX + leftWidth + gap/2, y: total.minY,
+                         width: max(1, total.width - leftWidth - gap/2), height: total.height)
+        }
+    }
+
     override func mouseDown(with event: NSEvent) {
         guard let parent = superview else { return }
         dragStartX = parent.convert(event.locationInWindow, from: nil).x
         dragStartFraction = fraction
+        holdPages(true)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -1014,14 +1020,20 @@ private final class SplitDividerView: NSView {
         let x = parent.convert(event.locationInWindow, from: nil).x
         let minimum = min(0.45, 160 / parent.bounds.width)
         let proposed = dragStartFraction + (x - dragStartX) / parent.bounds.width
-        onResize?(min(1 - minimum, max(minimum, proposed)))
+        fraction = min(1 - minimum, max(minimum, proposed))
+        layOut()
     }
 
     override func mouseUp(with event: NSEvent) {
         guard dragStartX != nil else { return }
         mouseDragged(with: event)
         dragStartX = nil
-        onResizeEnded?()
+        holdPages(false)
+        onResizeEnded?(fraction)
+    }
+
+    private func holdPages(_ held: Bool) {
+        superview?.subviews.forEach { ($0 as? SplitPaneView)?.holdsPage = held }
     }
 }
 
