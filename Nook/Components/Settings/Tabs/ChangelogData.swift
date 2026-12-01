@@ -6,6 +6,18 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.8 (2026-12-01)
+
+### Fixes
+
+- **Split view:** dragging the divider is smooth. The pages hold still while you drag and take their new width when you let go.
+- **Split view from the tab menu:** the tab you are on now offers it, pairing with the tab you used before, and two selected tabs can open side by side.
+- **Floating and docked video:** a page that scrolled while its video played elsewhere left only a flat strip of it. The video now stays whole.
+
+### Privacy and security
+
+- Nothing new is read, stored or sent.
+
 ## Vega 1.9.7 (2026-12-01)
 
 ### New
