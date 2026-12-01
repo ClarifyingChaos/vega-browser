@@ -6,6 +6,21 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.6 (2026-12-01)
+
+### Changes
+
+- **Icon sidebar:** the space keeps its own icon when you point at it, with no chevron, and the Favorites pop-up shows its tiles without a heading.
+- Scrolling no longer closes a menu, and the page behind stays still while one is open, as with macOS menus.
+
+### Fixes
+
+- **Trackpad right-click:** menus could close as soon as your fingers lifted. They now stay open.
+
+### Privacy and security
+
+- Nothing new is read, stored or sent.
+
 ## Vega 1.9.5 (2026-12-01)
 
 ### Fixes
