@@ -444,7 +444,9 @@ private struct LoginDetail: View {
                 }
                 Spacer()
             }
-            .padding([.horizontal, .top], NookDesign.Spacing.xxxl)
+            // In line with the cards under it.
+            .padding(.horizontal, NookDesign.Spacing.xl)
+            .padding(.top, NookDesign.Spacing.xxxl)
 
             Form {
                 Section {
@@ -528,19 +530,24 @@ private struct LoginDetail: View {
             .scrollDisabled(true)
 
             HStack {
+                // Away from the button Return presses.
                 Button("Delete…", role: .destructive) { onDelete() }
+                Spacer()
                 if editing {
                     Button("Cancel", role: .cancel) { editing = false }
                     Button("Save") { saveDraft() }
+                        .buttonStyle(.vegaProminent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(draft.isEmpty)
                 } else {
                     Button("Change Password…") { unlock { draft = $0; editing = true } }
-                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                    Button("Done") { dismiss() }
+                        .buttonStyle(.vegaProminent)
+                        .keyboardShortcut(.defaultAction)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, NookDesign.Spacing.xxxl)
+            .padding(.horizontal, NookDesign.Spacing.xl)
+            .padding(.top, NookDesign.Spacing.xxl)
             .padding(.bottom, NookDesign.Spacing.xxl)
         }
         .frame(width: 480)

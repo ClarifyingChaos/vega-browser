@@ -20,6 +20,7 @@ What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's
 - **Trackpad right-click:** menus could close as soon as your fingers lifted. They now stay open.
 - Dragging a video out of its pop-up leaves nothing behind.
 - A pop-up whose button disappears can no longer stay on screen.
+- **Saved password dialog:** the buttons no longer sit against the last card, and Delete is kept apart from Done.
 
 ### Privacy and security
 
