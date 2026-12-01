@@ -142,7 +142,7 @@ struct FavoritePreviewOverlay: View {
                 }
                 .padding(NookDesign.Spacing.xs)
                 .frame(width: cardWidth)
-                .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .onHoverTracking { preview.cardHover($0) }
                 .offset(
                     x: min(max(edge, tile.minX), max(edge, proxy.size.width - cardWidth - edge)),

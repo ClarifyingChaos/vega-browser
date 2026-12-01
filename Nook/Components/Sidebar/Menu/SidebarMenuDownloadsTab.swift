@@ -75,21 +75,16 @@ struct SidebarMenuDownloadsTab: View {
     private var filterMenu: some View {
         let profiles = browserManager.tabs.profiles
         if profiles.count > 1 {
-            Menu {
-                Picker("Show", selection: $profileID) {
-                    Text("All Downloads").tag(UUID?.none)
-                    Divider()
-                    ForEach(profiles) { profile in
-                        Text(profile.name).tag(UUID?.some(profile.id))
-                    }
+            VegaMenu {
+                Toggle("All Downloads", isOn: Binding(get: { profileID == nil }, set: { _ in profileID = nil }))
+                VegaMenuDivider()
+                ForEach(profiles) { profile in
+                    Toggle(profile.name, isOn: Binding(get: { profileID == profile.id }, set: { _ in profileID = profile.id }))
                 }
-                .pickerStyle(.inline)
             } label: {
                 Label(profiles.first { $0.id == profileID }?.name ?? "Filter",
                       systemImage: "line.3.horizontal.decrease.circle")
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
             .buttonStyle(RectNavButtonStyle())
             .fixedSize()
         }
@@ -195,7 +190,7 @@ struct DownloadItem: View {
                             .foregroundStyle(.secondary)
                             .symbolEffect(.bounce, value: download.displayName)
                             .transition(.scale(scale: 0.5).combined(with: .opacity))
-                            .help("Renamed by Tidy Downloads")
+                            .vegaHelp("Renamed by Tidy Downloads")
                     }
                 }
 
@@ -209,7 +204,7 @@ struct DownloadItem: View {
             Spacer(minLength: 0)
 
             if isHovering {
-                Menu {
+                VegaMenu {
                     Button(action: openFile) {
                         Label("Open", systemImage: "doc")
                     }
@@ -219,7 +214,7 @@ struct DownloadItem: View {
                     Button(action: showInFinder) {
                         Label("Show in Finder", nookIcon: "folder")
                     }
-                    Divider()
+                    VegaMenuDivider()
                     if download.renamedFrom != nil {
                         Button {
                             browserManager.downloadManager.undoTidy(download)
@@ -233,16 +228,14 @@ struct DownloadItem: View {
                 } label: {
                     Image(systemName: "ellipsis")
                 }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
                 .buttonStyle(NookIconButtonStyle())
                 .transition(.opacity)
             }
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .padding(.vertical, NookDesign.Spacing.sm)
-        .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onHoverTracking { state in
             withAnimation(NookDesign.Motion.hover(state)) {
                 isHovering = state

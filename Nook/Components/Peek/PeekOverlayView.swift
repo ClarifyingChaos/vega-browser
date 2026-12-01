@@ -23,13 +23,15 @@ struct PeekOverlayView: View {
 
     private var peek: PeekManager { browserManager.peekManager }
 
-    /// Peek belongs to the window that opened it; the others show nothing.
+    /// Each window shows its own preview.
     private var page: PageSession? {
-        peek.windowId == windowState.id ? peek.page : nil
+        peek.page(in: windowState.id)
     }
 
+    @Environment(\.self) private var environment
+
     private var currentSpaceColor: Color {
-        windowState.spaceID.flatMap { tabs.space($0)?.accentColor } ?? Color.accentColor
+        windowState.spaceID.flatMap { tabs.space($0)?.accentColor } ?? NookDesign.Surface.accent
     }
 
     var body: some View {
@@ -49,7 +51,7 @@ struct PeekOverlayView: View {
     private var backgroundOverlay: some View {
         Color.black.opacity(0.4)
             .contentShape(Rectangle()) // Ensure proper hit testing
-            .onTapGesture { peek.dismissPeek() }
+            .onTapGesture { peek.dismissPeek(in: windowState.id) }
     }
 
     private func peekContent(page: PageSession) -> some View {
@@ -97,35 +99,43 @@ struct PeekOverlayView: View {
         }
     }
 
-    // Both pieces float over the dimmed window, which is dark in either appearance: they are drawn
-    // as dark glass with white content so they never depend on the colour scheme of what is behind.
+    // Both pieces float over the dimmed window, which is dark in either appearance: they are Vega's dark
+    // pop-up surface in the space's colour, so they never depend on the colour scheme of what is behind.
+    private func panel<Content: View>(_ content: Content) -> some View {
+        let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
+        return content
+            .background(environment.vegaPanelColour, in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+            .nookElevation(.floating)
+    }
+
     /// The card's site, drawn as the address bar draws it: the URL bar still names the tab under Peek.
     private func siteLabel(page: PageSession) -> some View {
-        HStack(spacing: NookDesign.Spacing.xs) {
+        panel(HStack(spacing: NookDesign.Spacing.sm) {
             if page.url.scheme == "http" {
                 Image(systemName: "lock.open.fill")
                     .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.66))
             }
             // Head truncation keeps the registrable domain: `accounts.google.com.x.evil.tld`.
             Text(page.url.nookDisplayHost ?? page.url.absoluteString)
-                .font(NookDesign.Font.secondary)
-                .foregroundStyle(.primary)
+                .font(NookDesign.Font.bodyRegular)
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .truncationMode(.head)
         }
-        .padding(.horizontal, NookDesign.Spacing.sm)
-        .padding(.vertical, NookDesign.Spacing.xs)
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .padding(.horizontal, NookDesign.Spacing.lg)
+        .frame(height: 32))
     }
 
-    /// Close, open as a tab and split: round dark-glass buttons beside the card, like the site name.
+    /// Close, open as a tab, split and share: dark-glass buttons beside the card, like the site name.
     private var actionButtons: some View {
         VStack(spacing: NookDesign.Spacing.sm) {
-            circleButton(fallback: "xmark", help: "Close", action: peek.dismissPeek)
+            sideButton(fallback: "xmark", help: "Close") { peek.dismissPeek(in: windowState.id) }
             openInSpaceMenu
-            circleButton(fallback: "square.split.2x1", help: "Open in split view", action: peek.moveToSplitView)
-                .disabled(!peek.canEnterSplitView)
+            sideButton(fallback: "square.split.2x1", help: "Open in split view") { peek.moveToSplitView(in: windowState.id) }
+                .disabled(!peek.canEnterSplitView(in: windowState.id))
+            if let page { sideButton(fallback: "square.and.arrow.up", help: "Share") { VegaShareButton.share(page.url) } }
         }
     }
 
@@ -134,14 +144,14 @@ struct PeekOverlayView: View {
         let current = windowState.spaceID.flatMap { tabs.space($0) }
         let others = windowState.isIncognito ? [] : tabs.switchableSpaces(for: windowState).filter { $0.id != current?.id }
         if others.isEmpty {
-            circleButton(fallback: "arrow.up.left.and.arrow.down.right", help: "Open as a tab") { peek.moveToNewTab() }
+            sideButton(fallback: "arrow.up.left.and.arrow.down.right", help: "Open as a tab") { peek.moveToNewTab(in: windowState.id) }
         } else {
-            Menu {
-                Button("Open in \(current?.name ?? "This Space")") { peek.moveToNewTab() }
-                Divider()
-                Section("Open in Space") {
+            VegaMenu {
+                Button("Open in \(current?.name ?? "This Space")") { peek.moveToNewTab(in: windowState.id) }
+                VegaMenuDivider()
+                VegaMenuSection("Open in Space") {
                     ForEach(others, id: \.id) { space in
-                        Button(space.name) { peek.moveToNewTab(space: space.id) }
+                        Button(space.name) { peek.moveToNewTab(in: windowState.id, space: space.id) }
                     }
                 }
             } label: {
@@ -150,34 +160,31 @@ struct PeekOverlayView: View {
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
             }
-            .menuStyle(.button)
             .buttonStyle(.plain)
-            .menuIndicator(.hidden)
             .fixedSize()
-            // A menu's label loses glass drawn inside it, so the circle sits behind the menu.
-            .background { Color.clear.nookGlassSurface(in: Circle()) }
+            // A menu's label loses a surface drawn inside it, so the surface sits behind the menu.
+            .background { panel(Color.clear) }
             .environment(\.colorScheme, .dark)
-            .help("Open as a tab in a space")
+            .vegaHelp("Open as a tab in a space")
             .accessibilityLabel("Open as a tab in a space")
         }
     }
 
-    private func circleLabel(_ symbol: String) -> some View {
-        Image(systemName: symbol)
+    private func sideLabel(_ symbol: String) -> some View {
+        panel(Image(systemName: symbol)
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 36, height: 36)
-            .nookGlassSurface(in: Circle())
+            .frame(width: 36, height: 36))
     }
 
-    private func circleButton(fallback: String, help: String, action: @escaping () -> Void) -> some View {
+    private func sideButton(fallback: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             // A plain symbol: an animated icon is an AppKit view, and over Peek the page's web view draws on top of it.
-            circleLabel(fallback)
+            sideLabel(fallback)
         }
         .buttonStyle(.plain)
         .environment(\.colorScheme, .dark)
-        .help(help)
+        .vegaHelp(help)
         .accessibilityLabel(help)
     }
 
@@ -193,8 +200,9 @@ struct PeekOverlayView: View {
         let webAreaWidth = max(0, windowSize.width - sidebarWidth)
 
         // 80% of the web area wide and 90% of the window tall, so the page behind stays in view.
-        let webViewHeight = windowSize.height * 0.9
-        let cornerRadius: CGFloat = NookDesign.Radius.xl
+        // Never so tall that the site label above it leaves the window.
+        let webViewHeight = min(windowSize.height * 0.9, windowSize.height - 88)
+        let cornerRadius: CGFloat = NookDesign.Tab.panelRadius
 
         // Center within the web area (excluding sidebar)
         let peekWidth = webAreaWidth * 0.8

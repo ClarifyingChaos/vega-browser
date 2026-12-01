@@ -46,9 +46,9 @@ struct PortraitCaptureView: View {
                         .font(NookDesign.Font.title)
                         .frame(maxWidth: .infinity)
                         .frame(height: NookDesign.Size.row + NookDesign.Spacing.sm)
-                        .background(Color.black.opacity(0.55), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                        .background(Color.black.opacity(0.55), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                         .foregroundStyle(.white)
-                        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
                 .buttonStyle(CapturePress())
                 .disabled(page == nil || isCapturing)
@@ -66,9 +66,9 @@ struct PortraitCaptureView: View {
                             .font(NookDesign.Font.label)
                             .padding(.horizontal, NookDesign.Spacing.md)
                             .frame(height: NookDesign.Size.row)
-                            .background(Color.white, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                            .background(Color.white, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                             .foregroundStyle(.black)
-                            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     }
                     .buttonStyle(CapturePress())
                     .keyboardShortcut("s", modifiers: .command)
@@ -77,9 +77,9 @@ struct PortraitCaptureView: View {
                             .font(NookDesign.Font.label)
                             .padding(.horizontal, NookDesign.Spacing.md)
                             .frame(height: NookDesign.Size.row)
-                            .background(Color.white.opacity(0.15), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                            .background(Color.white.opacity(0.15), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                             .foregroundStyle(.white)
-                            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     }
                     .buttonStyle(CapturePress())
                 }
@@ -96,7 +96,7 @@ struct PortraitCaptureView: View {
             }
             .frame(height: previewHeight)
             .frame(maxWidth: .infinity)
-            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .animation(NookDesign.Motion.standard, value: backdrop)
             .onChange(of: backdrop) { _, _ in withAnimation(NookDesign.Motion.quick) { captured = nil } }
 
@@ -104,13 +104,13 @@ struct PortraitCaptureView: View {
                 Button {
                     withAnimation(NookDesign.Motion.quick) { backdrop = .neutral }
                 } label: {
-                    Circle()
+                    NookDesign.Radius.shape(NookDesign.Tab.radius)
                         .fill(Color.gray)
                         .frame(width: swatch * 0.6, height: swatch * 0.6)
-                        .overlay(Circle().strokeBorder(.white, lineWidth: backdrop == .neutral ? 2 : 0))
+                        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(.white, lineWidth: backdrop == .neutral ? 2 : 0))
                 }
                 .buttonStyle(.plain)
-                .help("Gray")
+                .vegaHelp("Gray")
 
                 hueSlider
 
@@ -119,17 +119,17 @@ struct PortraitCaptureView: View {
                 } label: {
                     CaptureBackdropView(backdrop: wallpaper == nil ? .hue(0.07) : .wallpaper, wallpaper: wallpaper)
                         .frame(width: swatch, height: swatch)
-                        .clipShape(Circle())
-                        .overlay(Circle().strokeBorder(.white, lineWidth: backdrop == .wallpaper ? 2 : 0.5))
+                        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(.white, lineWidth: backdrop == .wallpaper ? 2 : 0.5))
                 }
                 .buttonStyle(.plain)
-                .help("Desktop Picture")
+                .vegaHelp("Desktop Picture")
                 .disabled(wallpaper == nil)
             }
         }
         .padding(NookDesign.Spacing.md)
         .frame(width: width)
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
         .environment(\.colorScheme, .dark)
         .onExitCommand { close() }
         .task(id: session.itemID) {
@@ -295,7 +295,7 @@ struct PortraitComposition: View {
                             .resizable()
                             .frame(width: unit * 0.014, height: unit * 0.014)
                         Text("Captured with Vega")
-                            .font(.system(size: max(9, unit * 0.0085), weight: .semibold))
+                            .font(NookDesign.Font.ui(max(9, unit * 0.0085), .semibold))
                             .foregroundStyle(.white.opacity(0.85))
                     }
                     .shadow(color: .black.opacity(0.3), radius: 2)

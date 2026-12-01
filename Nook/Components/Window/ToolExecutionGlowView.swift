@@ -30,7 +30,7 @@ struct ToolExecutionGlowView: View {
     private let rotation3Duration: Double = 3
 
     var body: some View {
-        let cornerRadius: CGFloat = NookDesign.Radius.lg
+        let cornerRadius: CGFloat = NookDesign.Tab.radius
 
         ZStack {
             // Layer 1 — tight, sharp glow

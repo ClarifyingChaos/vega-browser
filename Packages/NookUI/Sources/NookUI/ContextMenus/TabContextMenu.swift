@@ -38,6 +38,9 @@ public struct TabContextMenu: View {
         self.context = context
     }
 
+    /// A key hint beside a row is true only for the tab those keys act on: the window's selected one.
+    private var isSelected: Bool { windowState?.selectedItemID == itemID }
+
     public var body: some View {
         if let windowState, context == .sidebar, case let group = tabs.selectedItems(in: windowState), group.contains(itemID) {
             groupMenu(group, in: windowState)
@@ -51,14 +54,14 @@ public struct TabContextMenu: View {
                     } label: {
                         Label("Separate Tabs", systemImage: "rectangle.split.2x1.slash")
                     }
-                    Divider()
+                    VegaMenuDivider()
                 }
                 placementSection(item, section: section)
-                Divider()
+                VegaMenuDivider()
                 editSection(item, section: section)
-                Divider()
+                VegaMenuDivider()
                 stateSection(item)
-                Divider()
+                VegaMenuDivider()
                 closeSection(item, section: section)
             }
         }
@@ -100,7 +103,7 @@ public struct TabContextMenu: View {
 
         let spaces = tabs.spaces(visibleIn: windowState).filter { $0.id != tabs.agentSpaceID }
         if spaces.count > 1 {
-            Menu {
+            VegaMenu {
                 ForEach(spaces) { space in
                     Button(space.name) {
                         windowState.multiSelection.clear()
@@ -130,7 +133,7 @@ public struct TabContextMenu: View {
             Label("Copy \(n) Links", nookIcon: "link")
         }
 
-        Divider()
+        VegaMenuDivider()
 
         Button(role: .destructive) {
             windowState.multiSelection.clear()
@@ -154,6 +157,7 @@ public struct TabContextMenu: View {
             } label: {
                 Label("Pin to Space", nookIcon: "pin")
             }
+            .vegaShortcut(isSelected ? "toggle_pin_tab" : nil)
             // Below the space folder, on its own.
             Button {
                 tabs.pin(itemID, space: spaceID, apart: true, in: windowState)
@@ -168,6 +172,7 @@ public struct TabContextMenu: View {
             } label: {
                 Label("Unpin from Space", nookIcon: "pin.slash")
             }
+            .vegaShortcut(isSelected ? "toggle_pin_tab" : nil)
         }
 
         if case .favorites = section {
@@ -207,7 +212,7 @@ public struct TabContextMenu: View {
         let current = tabs.spaceID(of: itemID)
         let others = tabs.spaces(visibleIn: windowState).filter { $0.id != current }
         if !others.isEmpty, let current {
-            Menu {
+            VegaMenu {
                 ForEach(others) { space in
                     Button(space.name) {
                         tabs.move(itemID, to: .favorites(spaceID: space.id), after: tabs.favorites(of: space.id).last?.id)
@@ -216,14 +221,14 @@ public struct TabContextMenu: View {
             } label: {
                 Label("Move to Space", systemImage: "arrow.right.square")
             }
-            Menu {
+            VegaMenu {
                 ForEach(others) { space in
                     Button(space.name) { tabs.copy(itemID, to: .favorites(spaceID: space.id)) }
                 }
             } label: {
                 Label("Copy to Space", nookIcon: "plus.square.on.square")
             }
-            Menu {
+            VegaMenu {
                 ForEach(others) { space in
                     Button(space.name) { copyAllFavorites(from: current, to: space.id) }
                 }
@@ -246,7 +251,7 @@ public struct TabContextMenu: View {
     private func addToFolderMenu(_ item: Item, spaceID: UUID) -> some View {
         let folders = tabs.folders(inSpace: spaceID)
         if !folders.isEmpty {
-            Menu {
+            VegaMenu {
                 ForEach(folders, id: \.item.id) { folder in
                     Button {
                         tabs.move(itemID, to: .folder(itemID: folder.item.id), after: tabs.children(of: .folder(itemID: folder.item.id)).last?.id)
@@ -266,7 +271,7 @@ public struct TabContextMenu: View {
         let current = tabs.spaceID(of: itemID)
         let spaces = tabs.spaces(visibleIn: windowState)
         if spaces.count > 1 {
-            Menu {
+            VegaMenu {
                 ForEach(spaces) { space in
                     Button {
                         tabs.move(itemID, to: .tabs(spaceID: space.id), after: nil)
@@ -308,6 +313,7 @@ public struct TabContextMenu: View {
         } label: {
             Label("Duplicate", nookIcon: "plus.square.on.square")
         }
+        .vegaShortcut(isSelected ? "duplicate_tab" : nil)
 
         if let url = tabs.currentURL(for: item) {
             Button {
@@ -315,6 +321,7 @@ public struct TabContextMenu: View {
             } label: {
                 Label("Copy Link", nookIcon: "link")
             }
+            .vegaShortcut(isSelected ? "copy_current_url" : nil)
 
             Button {
                 let title = tabs.title(for: item)
@@ -333,7 +340,7 @@ public struct TabContextMenu: View {
 
         if actions?.supportsMultipleWindows == true,
            context != .split, let windowState, let selected = tabs.selectedItemID(in: windowState), selected != itemID {
-            Menu {
+            VegaMenu {
                 Button {
                     actions?.enterSplit(with: itemID, placeOnRight: true, in: windowState)
                 } label: {
@@ -395,6 +402,7 @@ public struct TabContextMenu: View {
                     systemImage: session.isAudioMuted ? "speaker.wave.2" : "speaker.slash"
                 )
             }
+            .vegaShortcut(isSelected ? "mute_unmute_audio" : nil)
         }
 
         if tabs.canKeepAwake(itemID) {
@@ -426,6 +434,7 @@ public struct TabContextMenu: View {
             Label("Close Tab", nookIcon: "xmark")
         }
         .keyboardShortcut("w", modifiers: .command)
+        .vegaShortcut(isSelected ? "close_tab" : nil)
 
         if case .pinned = section {
             Button(role: .destructive) {

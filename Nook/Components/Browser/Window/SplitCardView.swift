@@ -34,7 +34,7 @@ struct SplitCardView: View {
             }
             .opacity(0.6)
             
-            NookDesign.Radius.shape(NookDesign.Radius.lg)
+            NookDesign.Radius.shape(NookDesign.Tab.radius)
                 .strokeBorder(currentTextColor, style: StrokeStyle(lineWidth: 2, dash: [7,10]))
                 .opacity(0.3)
         }
@@ -44,7 +44,7 @@ struct SplitCardView: View {
             Color(currentTextColor)
                 .opacity(0.1)
         )
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         .animation(NookDesign.Motion.standard, value: currentTextColor)
     }
 }

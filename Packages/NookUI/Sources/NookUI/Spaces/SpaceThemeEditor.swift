@@ -55,7 +55,7 @@ public struct SpaceThemePanel: View {
                 .frame(height: canvasHeight)
             ThemeSwatches(theme: $theme)
             HStack(spacing: NookDesign.Spacing.lg) {
-                Slider(value: $theme.intensity) { Text("Intensity") }
+                VegaSlider("Intensity", value: $theme.intensity)
                     .labelsHidden()
                     .accessibilityLabel("Intensity")
                 NoiseKnob(theme: $theme)
@@ -94,17 +94,17 @@ struct ThemeCanvas: View {
         GeometryReader { proxy in
             let area = proxy.size
             ZStack {
-                NookDesign.Radius.shape(NookDesign.Radius.lg)
+                NookDesign.Radius.shape(NookDesign.Tab.radius)
                     .fill(NookDesign.Surface.fill)
                 dotGrid
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 // The key color is the one to drag; the others follow it around the wheel.
                 ForEach(shownIndices, id: \.self) { index in
                     puck(theme.points[index], active: dragging && index == 0, isKey: index == 0)
                         .position(position(of: theme.points[index], in: area))
                 }
             }
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .gesture(drag(in: area))
             .overlay(alignment: .top) {
                 if showsControls {
@@ -211,7 +211,7 @@ struct ThemeCanvas: View {
                 Image(systemName: "minus")
             }
             .disabled(theme.colorCount <= 1)
-            .help("Remove color")
+            .vegaHelp("Remove color")
 
             Button {
                 withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
@@ -221,7 +221,7 @@ struct ThemeCanvas: View {
                 Image(systemName: theme.wheel == .analogous ? "circle.lefthalf.filled" : "circle.righthalf.filled")
             }
             .disabled(theme.colorCount <= 1)
-            .help(theme.wheel == .analogous ? "Analogous colors" : "Complementary colors")
+            .vegaHelp(theme.wheel == .analogous ? "Analogous colors" : "Complementary colors")
 
             Button {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { theme.colorCount += 1 }
@@ -229,9 +229,9 @@ struct ThemeCanvas: View {
                 Image(systemName: "plus")
             }
             .disabled(theme.colorCount >= SpaceTheme.maxPoints)
-            .help("Add color")
+            .vegaHelp("Add color")
         }
-        .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
+        .font(NookDesign.Font.ui(NookDesign.Size.spaceIcon, .medium))
         .foregroundStyle(.secondary)
         .buttonStyle(NookIconButtonStyle())
     }
@@ -259,12 +259,12 @@ private struct ModePicker: View {
                 .foregroundStyle(mode == value ? .primary : .secondary)
                 .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
                 .background(
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
+                    NookDesign.Radius.shape(NookDesign.Tab.radius)
                         .fill(mode == value ? NookDesign.Surface.fillPressed : .clear))
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
-        .help(help)
+        .vegaHelp(help)
         .accessibilityLabel(help)
         .accessibilityAddTraits(mode == value ? .isSelected : [])
     }
@@ -398,7 +398,7 @@ private struct NoiseKnob: View {
         #if os(macOS)
         .overlay { ScrollCatcher { set(theme.grain + $0) }.allowsHitTesting(true) }
         #endif
-        .help("Cycle noise texture")
+        .vegaHelp("Cycle noise texture")
         .accessibilityElement()
         .accessibilityLabel("Cycle noise texture")
         .accessibilityValue("\(Int((theme.grain * 100).rounded())) percent")

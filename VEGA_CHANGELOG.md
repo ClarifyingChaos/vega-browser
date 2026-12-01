@@ -2,6 +2,43 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.4 (2026-12-01)
+
+### New
+
+- **Vega's own look everywhere.** Its own switches, buttons, sliders, dropdowns, menus, dialogs, pop-ups, hover labels and colour picker, set in Manrope. The menu bar, file windows and system prompts stay macOS's.
+- **One colour, your space's.** Settings, panels, menus, dialogs and the AI chat take the colour of the space you are in, and change with it.
+- **Extension pop-ups** in Vega's shape. An extension that sets its own colours keeps them.
+- **Shortcuts in menus,** the web page menu included, and beside the names of icon sidebar buttons.
+
+### Changes
+
+- **One preview for floating pages.** The separate mini window is gone: links from other apps and sign-in pop-ups open in the preview, with Share beside Open in Space and Split View. A newer one covers the earlier, which comes back when it closes.
+- **Icon sidebar:** favorites keep their own icon and open when you point at them. Other pop-ups open on a click and close on the next, or on a click elsewhere.
+- **New tabs open at the top** of the tab list.
+- **Rounded corners match** across Vega.
+- **Shortcuts that clashed:** ⇧⌘E opens Site Controls; Install Extension is ⌥⌘E, Expand All Folders ⌥⇧⌘E, and Command Palette ⌥⌘P (⇧⌘P stays Picture in Picture).
+- Setup has its own deep blue.
+
+### Fixes
+
+- Background tabs holding text you have typed and not sent are no longer put to sleep.
+- Starting up with "Last Tab, Favorites & Space" loads every tab it should.
+- A second click on a pop-up's button no longer opens it again.
+- Extension pop-ups open by the address bar, not at the bottom of the page, and their own close buttons work.
+- "Ask Siri" and "Services" no longer open over the page's right-click menu.
+- A dialog asked for in Settings opens over Settings.
+- The new tab pop-up grows downward and keeps its top in place.
+- The sidebar's right margin matches the left, top bar icons are evenly spaced and readable, and light mode text is stronger.
+- Zoom, Find and the AI chat no longer overlap. The Appearance preview matches the sidebar.
+
+### Privacy and security
+
+- **A web page could switch Vega's pop-up blocking off.** It no longer can. The blocker still runs beside the page's own code, so a determined hostile page may find other ways round it.
+- To spare unsent text, Vega now checks pages for typed, unsent writing. The check runs apart from the page's code and reports only yes or no; nothing you type is read out or sent.
+- Vega restyles an extension pop-up that sets no background, with a script that runs apart from the extension's code.
+- The page menu no longer offers macOS Services for selected text.
+
 ## Vega 1.9.3 (2026-11-30)
 
 ### New

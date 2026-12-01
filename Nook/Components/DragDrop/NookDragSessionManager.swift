@@ -29,7 +29,7 @@ struct DropPosition: Equatable {
 enum DropLayout {
     /// A target without rows.
     case none
-    /// Uniform sidebar rows: `Tab.stride` tall, including card margins.
+    /// Sidebar rows: `Tab.stride` tall, including card margins, and a little more at the edges of a folder's ground.
     case rows([Row])
     /// The favorites grid.
     case grid(count: Int, columns: Int)
@@ -304,6 +304,27 @@ final class NookDragSessionManager: ObservableObject {
         }
     }
 
+    /// A folder with rows showing, and the rows in it, sit on the folder's ground. A lone row left by a folded
+    /// section, or an empty folder, does not.
+    static func isOnFolderGround(_ rows: [Row], _ index: Int) -> Bool {
+        (rows[index].depth > 0 && index > 0) || (index + 1 < rows.count && rows[index + 1].depth > rows[index].depth)
+    }
+
+    /// Extra space above a ground's first row and below its last.
+    static func folderPadding(_ rows: [Row], _ index: Int) -> (top: CGFloat, bottom: CGFloat) {
+        guard isOnFolderGround(rows, index) else { return (0, 0) }
+        let pad = NookDesign.Tab.folderPad
+        return (rows[index].depth == 0 ? pad : 0, index == rows.count - 1 || rows[index + 1].depth == 0 ? pad : 0)
+    }
+
+    /// Where row `index`'s slot starts, from the top of its list; `rows.count` is the end of the list.
+    static func rowTop(_ rows: [Row], _ index: Int) -> CGFloat {
+        (0..<min(index, rows.count)).reduce(0) { top, row in
+            let pad = folderPadding(rows, row)
+            return top + pad.top + NookDesign.Tab.stride + pad.bottom
+        }
+    }
+
     /// Maps a point (top-left origin, zone-local) to a drop position.
     static func position(in zone: DropZoneID, layout: DropLayout, point: CGPoint, width: CGFloat) -> DropPosition {
         switch layout {
@@ -317,12 +338,11 @@ final class NookDragSessionManager: ObservableObject {
             let row = max(0, Int(point.y / rowHeight))
             return DropPosition(zone: zone, index: min(max(0, row * cols + col), count), placement: .before)
         case .rows(let rows):
-            let step = NookDesign.Tab.stride
-            guard !rows.isEmpty, point.y < CGFloat(rows.count) * step else {
+            guard !rows.isEmpty, point.y < rowTop(rows, rows.count) else {
                 return DropPosition(zone: zone, index: rows.count, placement: .before)
             }
-            let index = max(0, Int(point.y / step))
-            let fraction = (point.y - CGFloat(index) * step) / NookDesign.Tab.stride
+            let index = rows.indices.last { rowTop(rows, $0) <= point.y } ?? 0
+            let fraction = (point.y - rowTop(rows, index) - folderPadding(rows, index).top) / NookDesign.Tab.stride
             let placement: DropPosition.Placement
             if rows[index].item.isFolder {
                 placement = fraction < 1.0 / 3 ? .before : (fraction > 2.0 / 3 ? .after : .into)
@@ -363,7 +383,8 @@ final class NookDragSessionManager: ObservableObject {
                 isDestination: true)
             if let gap = plan.gapIndex {
                 target = CGRect(x: zoneScreenFrame.minX + CGFloat(dropDepth) * NookDesign.Spacing.folderIndent,
-                    y: zoneScreenFrame.maxY - CGFloat(gap + 1) * NookDesign.Tab.stride + NookDesign.Tab.verticalInset,
+                    y: zoneScreenFrame.maxY - Self.rowTop(rows, gap) - (rows.indices.contains(gap) ? Self.folderPadding(rows, gap).top : 0)
+                        - NookDesign.Tab.stride + NookDesign.Tab.verticalInset,
                     width: max(1, zoneScreenFrame.width - CGFloat(dropDepth) * NookDesign.Spacing.folderIndent),
                     height: NookDesign.Tab.height)
                 // An icon-sidebar cell lands centred, not stretched over the rail.

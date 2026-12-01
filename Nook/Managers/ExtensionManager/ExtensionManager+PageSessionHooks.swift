@@ -132,9 +132,10 @@ extension ExtensionManager {
         guard let controller = extensionController, let adapter = openedAdapter(for: itemID) else { return }
         let detachedHost = adapter.detached != nil ? adapter.hostWindow : nil
         controller.didCloseTab(adapter, windowIsClosing: false)
-        // The page Peek or a mini window covered is in front again.
-        if let detachedHost, let selected = browserManagerRef?.tabs.selectedSession(in: detachedHost) {
-            notifyTabActivated(new: selected, previous: nil)
+        // The page the preview covered, an earlier preview or the tab, is in front again.
+        if let detachedHost, let uncovered = detachedAdapters(in: detachedHost).first(where: { $0.itemID != itemID && $0.isInFront })?.detached
+            ?? browserManagerRef?.tabs.selectedSession(in: detachedHost) {
+            notifyTabActivated(new: uncovered, previous: nil)
         }
     }
 

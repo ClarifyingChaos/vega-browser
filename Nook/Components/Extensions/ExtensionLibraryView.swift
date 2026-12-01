@@ -66,7 +66,7 @@ struct ExtensionLibraryView: View {
     /// Arc's top row: share, Boost, capture, sound.
     private var actionTiles: some View {
         HStack(spacing: NookDesign.Spacing.sm) {
-            Menu {
+            VegaMenu {
                 Button("Copy Link", nookIcon: "link") {
                     guard let url = currentTab?.url.absoluteString else { return }
                     NSPasteboard.general.clearContents()
@@ -74,15 +74,13 @@ struct ExtensionLibraryView: View {
                     onDismiss()
                 }
                 if let url = currentTab?.url {
-                    ShareLink(item: url) { Label("Share", nookIcon: "square.and.arrow.up") }
+                    VegaShareButton(url)
                 }
             } label: {
                 ActionTileLabel(systemImage: "square.and.arrow.up")
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
             .buttonStyle(ActionTileStyle(solid: true))
-            .help("Share")
+            .vegaHelp("Share")
             .disabled(currentTab == nil)
 
             Button {
@@ -92,7 +90,7 @@ struct ExtensionLibraryView: View {
                 ActionTileLabel(systemImage: "wand.and.sparkles")
             }
             .buttonStyle(ActionTileStyle(solid: true))
-            .help("Boost")
+            .vegaHelp("Boost")
             .disabled(boostHost == nil)
 
             Button {
@@ -102,7 +100,7 @@ struct ExtensionLibraryView: View {
                 ActionTileLabel(systemImage: "camera")
             }
             .buttonStyle(ActionTileStyle(solid: true))
-            .help("Capture")
+            .vegaHelp("Capture")
             .disabled(currentTab == nil)
 
             MuteButton(tab: currentTab)
@@ -132,12 +130,12 @@ struct ExtensionLibraryView: View {
                     ActionTileLabel(systemImage: "plus", compact: true)
                 }
                 .buttonStyle(ActionTileStyle())
-                .help("Add Extension…")
+                .vegaHelp("Add Extension…")
             }
         }
         .padding(NookDesign.Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 
     // MARK: - Settings
@@ -154,13 +152,13 @@ struct ExtensionLibraryView: View {
                     Text(blocked.host ?? blocked.absoluteString)
                         .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
-                        .help(blocked.absoluteString)
+                        .vegaHelp(blocked.absoluteString)
                 }
                 PopupChoiceButtons(session: tab, done: onDismiss)
             }
             .padding(NookDesign.Spacing.lg)
             .frame(maxWidth: .infinity)
-            .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+            .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
     }
 
@@ -282,17 +280,17 @@ struct ExtensionLibraryView: View {
                 .font(NookDesign.Font.body)
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .frame(height: NookDesign.Size.row)
-                .background(Color.black.opacity(0.28), in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                .help(currentHost ?? "")
+                .background(Color.black.opacity(0.28), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .vegaHelp(currentHost ?? "")
 
             Spacer()
 
-            Menu {
+            VegaMenu {
                 Button("Clear Cache") { clear(cache: true) }
                     .disabled(currentHost == nil)
                 Button("Clear Cookies") { clear(cache: false) }
                     .disabled(currentHost == nil)
-                Divider()
+                VegaMenuDivider()
                 Button("Manage Boosts…") {
                     browserManager.openSettings(tab: .tweaks)
                     onDismiss()
@@ -302,27 +300,25 @@ struct ExtensionLibraryView: View {
                     onDismiss()
                 }
                 .disabled(boostHost == nil)
-                Divider()
+                VegaMenuDivider()
                 Button("Manage Extensions…") {
                     browserManager.openSettings(tab: .extensions)
                     onDismiss()
                 }
                 Button("Add Extension…", action: openWebStore)
-                Divider()
+                VegaMenuDivider()
                 Button("All Site Settings…", action: onShowMoreMenu)
             } label: {
                 NookSymbol("ellipsis", size: 18)
                     .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
                     .frame(width: NookDesign.Size.iconButton + NookDesign.Spacing.xs,
                            height: NookDesign.Size.iconButton + NookDesign.Spacing.xs)
-                    .background(Color.white.opacity(0.2), in: Circle())
-                    .contentShape(Circle())
+                    .background(Color.white.opacity(0.2), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .fixedSize()
-            .help("More")
+            .vegaHelp("More")
         }
     }
 
@@ -358,16 +354,16 @@ private struct ActionTileStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
             .background {
-                NookDesign.Radius.shape(NookDesign.Radius.lg)
+                NookDesign.Radius.shape(NookDesign.Tab.radius)
                     .fill(solid ? Color.black.opacity(configuration.isPressed || (isHovering && isEnabled) ? 0.78 : 0.62)
                           : Color.white.opacity(configuration.isPressed || (isHovering && isEnabled) ? 0.2 : 0.13))
                     .overlay(alignment: .top) {
                         // The light catching the key's top edge.
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .top, endPoint: .center))
                     }
             }
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(NookDesign.Motion.quick, value: configuration.isPressed)
             .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
@@ -401,7 +397,7 @@ private struct MuteButton: View {
             ActionTileLabel(systemImage: muted ? "speaker.slash" : "speaker.wave.2")
         }
         .buttonStyle(ActionTileStyle(solid: true))
-        .help(muted ? "Unmute" : "Mute")
+        .vegaHelp(muted ? "Unmute" : "Mute")
         .disabled(tab == nil)
     }
 }
@@ -448,7 +444,7 @@ private struct ExtensionGridItem: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, NookDesign.Spacing.xs)
                         .padding(.vertical, 1)
-                        .background(Color.red, in: Capsule())
+                        .background(Color.red, in: NookDesign.Radius.shape(NookDesign.Radius.xs))
                         .padding(NookDesign.Spacing.xs)
                 }
             }
@@ -462,7 +458,7 @@ private struct ExtensionGridItem: View {
             }
         }
         .buttonStyle(ActionTileStyle())
-        .help(ext.name)
+        .vegaHelp(ext.name)
         .onHoverTracking { isHovering = $0 }
         .onAppear { refreshBadge() }
         .extensionContextMenu(for: ext, browserManager: browserManager)
@@ -509,8 +505,8 @@ private struct PanelBox<Content: View>: View {
                 }
             }
         }
-        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xl))
+        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }
 
@@ -560,7 +556,7 @@ private struct SiteToggleRow: View {
             SiteRowLabel(title: title, isNew: isNew)
             // Its hidden label names it to VoiceOver.
             Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
-                .toggleStyle(.switch)
+                .toggleStyle(.vega)
                 .controlSize(.small)
                 .labelsHidden()
         }

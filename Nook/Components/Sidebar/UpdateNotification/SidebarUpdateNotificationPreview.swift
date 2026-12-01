@@ -12,7 +12,7 @@ import NookDesign
 #Preview {
     VStack(spacing: 16) {
         Text("Expanded State")
-            .font(.caption)
+            .font(NookDesign.Font.caption)
             .foregroundColor(.secondary)
 
         // Expanded notification view
@@ -22,7 +22,7 @@ import NookDesign
                 .foregroundColor(.white)
                 .frame(width: 32, height: 32)
                 .background(Color.blue.opacity(0.8))
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("A new version of Vega is available!")
@@ -43,7 +43,7 @@ import NookDesign
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(
-                        NookDesign.Radius.shape(NookDesign.Radius.md)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .fill(Color.white.opacity(0.2))
                     )
             }
@@ -52,13 +52,13 @@ import NookDesign
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(
-            NookDesign.Radius.shape(NookDesign.Radius.lg)
+            NookDesign.Radius.shape(NookDesign.Tab.radius)
                 .fill(Color.blue.opacity(0.6))
         )
         .frame(width: 300)
 
         Text("Collapsed State")
-            .font(.caption)
+            .font(NookDesign.Font.caption)
             .foregroundColor(.secondary)
 
         // Collapsed notification view
@@ -74,7 +74,7 @@ import NookDesign
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
-                NookDesign.Radius.shape(NookDesign.Radius.md)
+                NookDesign.Radius.shape(NookDesign.Tab.radius)
                     .fill(Color.blue.opacity(0.6))
             )
         }

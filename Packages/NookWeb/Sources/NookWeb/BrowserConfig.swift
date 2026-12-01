@@ -109,6 +109,14 @@ public class BrowserConfiguration {
             )
         }
 
+        // FORK: whether a page holds unsent writing (Resources/unsent-text.js), so it is not unloaded. Its own world,
+        // so a page cannot claim it.
+        if let url = Bundle.module.url(forResource: "unsent-text", withExtension: "js", subdirectory: "Resources"),
+           let source = try? String(contentsOf: url, encoding: .utf8) {
+            config.userContentController.addUserScript(
+                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: PageSession.unsentTextWorld))
+        }
+
         // FORK: slim page scrollbars, the same thickness as the sidebar's: a 6 pt pill with 3 pt of space around it, on a clear track (the space is a transparent border, so the pill stays round),
         // instead of the system's wide bar. Added at the end of the document's head so the page's own sheets come first.
         config.userContentController.addUserScript(WKUserScript(
@@ -157,8 +165,7 @@ public class BrowserConfiguration {
         // FORK: pop-up ads. Ad scripts open their window on any click by making a link and clicking it from script,
         // or by calling window.open. Neither is a link you clicked: a window to another site opens only when the click
         // you made landed on a link or a button. Runs in every frame and always; on a site the person allowed (or with blocking
-        // off) it steps aside: every frame asks the tab through `vegaPopupPolicy` (PopupPolicyReply), and the page session also
-        // sets `__vegaAllowPopups` in the main frame as it commits.
+        // off) it steps aside: every frame asks the tab through `vegaPopupPolicy` (PopupPolicyReply).
         do {
             config.userContentController.addUserScript(WKUserScript(
                 source: """
@@ -171,8 +178,12 @@ public class BrowserConfiguration {
                     let siteAllows = false;
                     // Kept from the start, before the page can put its own in its place.
                     let ask = null;
-                    try { ask = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vegaPopupPolicy) || null;
-                          if (ask) ask.postMessage(null).then(v => { siteAllows = v === true; }, () => {}); } catch (e) {}
+                    try { ask = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.vegaPopupPolicy) || null; } catch (e) {}
+                    // Only ever the app's answer: nothing the page can write allows its own windows. The app calls this
+                    // again when your choice for the site changes.
+                    const refresh = () => { try { if (ask) ask.postMessage(null).then(v => { siteAllows = v === true; }, () => {}); } catch (e) {} };
+                    Object.defineProperty(window, '__vegaRefreshPopups', { value: refresh });
+                    refresh();
                     const bare = h => h.replace(/^www\\./, '');
                     const sameSite = url => {
                         // A blob address has no host of its own: it belongs to the page whose origin it carries, and only
@@ -239,7 +250,7 @@ public class BrowserConfiguration {
                     const meeting = url => { try { const t = new URL(url, location.href);
                         return t.protocol === 'https:' && meetings.test(t.hostname); } catch (e) { return false; } };
                     const known = url => (atWork() || meeting(url)) && justClicked();
-                    const mayOpen = url => known(url) || siteAllows || window.__vegaAllowPopups === true || sameSite(url) || signIn(url) || share(url) || googleFile(url) || clickedFor(url);
+                    const mayOpen = url => known(url) || siteAllows || sameSite(url) || signIn(url) || share(url) || googleFile(url) || clickedFor(url);
                     const clickedFor = url => { const c = lastClick();
                         return Date.now() - c.at < 1500 && !!c.href && (sameHost(url, c.href) || carriedBy(c.href, url)); };
                     // A window refused just after your own click is one you may have wanted, so the tab is told and shows

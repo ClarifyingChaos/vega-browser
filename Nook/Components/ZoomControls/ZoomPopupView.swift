@@ -88,7 +88,7 @@ struct ZoomPopupView: View {
         }
         .padding(12)
         .frame(maxWidth: 160)
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
         .scaleEffect(isVisible ? 1.0 : 0.8)
         .opacity(isVisible ? 1.0 : 0.0)
         .animation(NookDesign.Motion.spring, value: isVisible)

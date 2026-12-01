@@ -32,7 +32,7 @@ public struct SplitHalfLabel: View {
         let title = tabs.title(for: item)
         let session = tabs.session(for: item.id)
         Button(action: { tabs.select(item.id, in: windowState) }) {
-            HStack(spacing: NookDesign.Spacing.md) {
+            HStack(spacing: NookDesign.Tab.iconInset) {
                 ItemFavicon(item: item, session: session)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
@@ -59,7 +59,8 @@ public struct SplitHalfLabel: View {
                     }
                 }
             }
-            .padding(.horizontal, compact ? 0 : NookDesign.Spacing.rowPadding)
+            .padding(.leading, compact ? 0 : NookDesign.Tab.iconInset)
+            .padding(.trailing, compact ? 0 : isHovering ? NookDesign.Tab.buttonInset : NookDesign.Tab.textInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
@@ -70,7 +71,7 @@ public struct SplitHalfLabel: View {
                 isHovering = hovering
             }
         }
-        .contextMenu {
+        .vegaContextMenu {
             TabContextMenu(itemID: item.id, context: .split)
                 .environment(windowState)
                 .environment(tabs)

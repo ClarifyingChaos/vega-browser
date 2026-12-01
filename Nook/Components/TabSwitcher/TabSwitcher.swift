@@ -122,7 +122,7 @@ struct TabSwitcherOverlay: View {
                 }
             }
             .padding(NookDesign.Spacing.md)
-            .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+            .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }
@@ -145,8 +145,8 @@ struct TabSwitcherOverlay: View {
                 }
             }
             .frame(width: tileWidth - NookDesign.Spacing.md, height: pictureHeight)
-            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-            .overlay(NookDesign.Radius.shape(NookDesign.Radius.md).strokeBorder(NookDesign.Surface.hairline))
+            .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline))
 
             HStack(spacing: NookDesign.Spacing.sm) {
                 ItemFavicon(item: item, session: session)
@@ -158,8 +158,8 @@ struct TabSwitcherOverlay: View {
         }
         .padding(NookDesign.Spacing.sm)
         .frame(width: tileWidth)
-        .nookRowSelection(selected, radius: NookDesign.Radius.lg)
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .nookRowSelection(selected, radius: NookDesign.Tab.radius)
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onTapGesture { TabSwitcher.commit(windowState, tabs: tabs, to: item.id) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

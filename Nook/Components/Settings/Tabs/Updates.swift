@@ -84,7 +84,7 @@ struct UpdatesSettingsView: View {
                         Spacer()
                         if update.isDownloaded {
                             Button("Restart and Update") { browserManager.installPendingUpdateIfAvailable() }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.vegaProminent)
                         }
                     }
                 } else {

@@ -198,7 +198,7 @@ class TabCompositorManager: ObservableObject {
         guard let tabs, !session.isUnloaded, !tabs.isOnScreen(session.itemID) else { return false }
         // A silent video nobody can see is not a reason to keep a page: news sites loop muted
         // clips forever. Audible media and picture-in-picture are.
-        if session.hasPiPActive || session.hasPlayingAudio || session.hasAudioContent || session.holdsChosenFiles {
+        if session.hasPiPActive || session.hasPlayingAudio || session.hasAudioContent || session.holdsUnsentWork {
             return false
         }
         var views = browserManager?.webViewCoordinator?.getAllWebViews(for: session.itemID) ?? []

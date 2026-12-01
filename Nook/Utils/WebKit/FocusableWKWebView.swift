@@ -3,6 +3,7 @@ import AppKit
 import NookWeb
 @preconcurrency import UserNotifications
 import WebKit
+import NookUI
 import UniformTypeIdentifiers
 
 // Simple subclass to ensure clicking a webview focuses its tab in the app state
@@ -101,7 +102,11 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         return super.performDragOperation(sender)
     }
 
+    /// Where the last right-click was, on screen: the page menu opens there, wherever the pointer has gone since.
+    private var rightClick: CGPoint?
+
     override func rightMouseDown(with event: NSEvent) {
+        rightClick = window?.convertPoint(toScreen: event.locationInWindow)
         owningSession?.activate()
         // Ensure this webview becomes first responder so willOpenMenu gets called
         if window?.firstResponder != self {
@@ -142,25 +147,6 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         DispatchQueue.main.async { [weak session] in
             guard let session else { return }
             session.controller?.onAgentPage?(session)
-        }
-    }
-
-    /// Keeps a mini window page's fixed content clear of the window's glass toolbar while the
-    /// page scrolls underneath it. Synced in `layout()` so it survives resize, full screen and
-    /// toolbar changes; in a browser window the inset stays zero.
-    override func layout() {
-        super.layout()
-        guard #available(macOS 26, *) else { return }
-        guard let window = window as? MiniBrowserWindow, bounds.height > 0 else {
-            if obscuredContentInsets.top != 0 { obscuredContentInsets = NSEdgeInsetsZero }
-            return
-        }
-        // How far this view reaches up under the titlebar and toolbar. WebKit throws on
-        // negative insets or insets taller than the view, both possible mid-layout.
-        let overlap = convert(bounds, to: nil).maxY - window.contentLayoutRect.maxY
-        let inset = min(max(0, overlap), bounds.height - 1)
-        if obscuredContentInsets.top != inset {
-            obscuredContentInsets = NSEdgeInsets(top: inset, left: 0, bottom: 0, right: 0)
         }
     }
 
@@ -227,6 +213,8 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         super.mouseUp(with: event)
     }
     private weak var pendingMenu: NSMenu?
+    /// The page menu's items while Vega draws it, and where it was asked for.
+    private var ownMenu: (menu: NSMenu, emptied: NSMenu, at: CGPoint)?
     private var pendingPayload: WebContextMenuPayload?
     private var contextMenuFallbackWorkItem: DispatchWorkItem?
 
@@ -240,7 +228,25 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
-        prepareMenu(menu)
+        guard VegaAppKitMenu.isUsed else { return prepareMenu(menu) }
+        let own = VegaAppKitMenu.takeOver(menu)
+        ownMenu = (own, menu, rightClick ?? NSEvent.mouseLocation)
+        // A Control-click comes with none: the pointer is where it was clicked.
+        rightClick = nil
+        prepareMenu(own)
+    }
+
+    /// The page menu is as it will be: Vega's own draws it, where it took it over.
+    private func finished(_ menu: NSMenu) {
+        guard let ownMenu, ownMenu.menu === menu else { return }
+        self.ownMenu = nil
+        // After AppKit is done with the empty menu it was given.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // Else AppKit shows what it adds to the emptied menu (Ask Siri, Services) over Vega's.
+            ownMenu.emptied.cancelTrackingWithoutAnimation()
+            VegaAppKitMenu.show(ownMenu.menu, over: self, at: ownMenu.at)
+        }
     }
 
     private func prepareMenu(_ menu: NSMenu) {
@@ -253,6 +259,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
                 return
             }
             self.sanitizeDefaultMenu(menu, editable: false)
+            self.finished(menu)
             self.pendingMenu = nil
             self.pendingPayload = nil
             self.contextMenuFallbackWorkItem = nil
@@ -268,6 +275,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
             pendingMenu = nil
             pendingPayload = nil
             sanitizeDefaultMenu(menu, editable: true)
+            finished(menu)
             return
         }
         _ = applyPendingContextMenuIfPossible()
@@ -597,6 +605,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
             pendingMenu = nil
             pendingPayload = nil
             sanitizeDefaultMenu(menu, editable: true)
+            finished(menu)
             return
         }
         _ = applyPendingContextMenuIfPossible()
@@ -615,6 +624,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         }
 
         menu.items = items
+        finished(menu)
         pendingMenu = nil
         pendingPayload = nil
         contextMenuFallbackWorkItem?.cancel()
@@ -635,8 +645,13 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
             guard let id = item.identifier else { return true }
             return !identifiersToRemove.contains(id)
         }
-        // A text field's menu: Vega's saved logins for it.
+        // A text field's menu: Vega's saved logins for it, and the editing keys beside their items.
         if editable {
+            for (title, key) in [("Cut", "x"), ("Copy", "c"), ("Paste", "v")] {
+                menu.items.first { $0.title == title }?.showKeys(key, .command)
+            }
+            menu.items.first { $0.identifier?.rawValue == "WKMenuItemIdentifierInspectElement" }?
+                .showKeys(of: .openDevTools, on: self)
             menu.addItem(.separator())
             menu.addItem(HandlerMenuItem(title: "Passwords\u{2026}") { [weak self] _ in
                 guard let self else { return }

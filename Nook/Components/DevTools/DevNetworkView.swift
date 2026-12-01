@@ -29,13 +29,13 @@ struct DevNetworkView: View {
                         .font(NookDesign.Font.secondary)
                         .padding(.horizontal, NookDesign.Spacing.sm)
                         .frame(height: NookDesign.Size.iconButton)
-                        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
                 .padding(NookDesign.Spacing.md)
 
                 List(visible(capture), selection: $selectedID) { entry in
                     DevNetworkRow(entry: entry).tag(entry.id)
-                        .contextMenu {
+                        .vegaContextMenu {
                             Button("Send to Agent") {
                                 browserManager.handOff(DevPick(markdown: DevHandoff.markdown(network: entry, pageURL: session?.url.absoluteString)), from: session)
                             }

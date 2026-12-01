@@ -111,8 +111,8 @@ struct BrowserPicker: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, NookDesign.Spacing.xl)
                     .padding(.bottom, NookDesign.Spacing.lg)
-                    .background(NookDesign.Radius.shape(NookDesign.Radius.lg).fill(chosen ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill))
-                    .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(chosen ? Color.primary : .clear, lineWidth: 1.5))
+                    .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(chosen ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill))
+                    .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(chosen ? Color.primary : .clear, lineWidth: 1.5))
                     .overlay(alignment: .topTrailing) {
                         if chosen {
                             Image(systemName: "checkmark.circle.fill").padding(NookDesign.Spacing.sm).accessibilityHidden(true)
@@ -123,7 +123,7 @@ struct BrowserPicker: View {
                 .buttonStyle(.plain)
                 .disabled(!available)
                 .opacity(available ? 1 : 0.4)
-                .help(available ? "" : "\(source.name) has nothing to import on this Mac")
+                .vegaHelp(available ? "" : "\(source.name) has nothing to import on this Mac")
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
@@ -139,7 +139,7 @@ private struct ImportHeader<Mark: View>: View {
         HStack(spacing: NookDesign.Spacing.xl) {
             mark
                 .frame(width: 44, height: 44)
-                .background(NookDesign.Radius.shape(NookDesign.Radius.lg).fill(NookDesign.Surface.fillPressed))
+                .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.fillPressed))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
                 Text(title).font(NookDesign.Font.heading)
@@ -154,7 +154,7 @@ private struct ImportGroup<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(NookDesign.Radius.shape(NookDesign.Radius.lg).fill(NookDesign.Surface.fill))
+            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.fill))
     }
 }
 
@@ -188,7 +188,7 @@ private struct ImportSwitch: View {
 
     var body: some View {
         ImportRow(symbol: symbol, title: title, detail: detail) {
-            Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(.gray)
+            Toggle(title, isOn: $isOn).toggleStyle(.vega).labelsHidden().controlSize(.small).tint(.gray)
         }
     }
 }
@@ -291,8 +291,8 @@ struct ChromeImportPanel: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(NookDesign.Spacing.lg)
-        .background(NookDesign.Radius.shape(NookDesign.Radius.lg).fill(Color.orange.opacity(0.12)))
-        .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(Color.orange.opacity(0.4)))
+        .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.orange.opacity(0.12)))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.orange.opacity(0.4)))
         .accessibilityElement(children: .combine)
         if offersPasswords { ImportGroup { passwordsRow } }
         HStack {
@@ -315,7 +315,7 @@ struct ChromeImportPanel: View {
         if profiles.count > 1 {
             ImportGroup {
                 ImportRow(title: "Chrome profile") {
-                    Picker("Chrome profile", selection: $profileID) {
+                    VegaPicker("Chrome profile", selection: $profileID) {
                         ForEach(profiles) { Text($0.name).tag($0.id) }
                     }
                     .labelsHidden()
@@ -379,7 +379,7 @@ struct ChromeImportPanel: View {
             Text("\(number)")
                 .font(NookDesign.Font.caption)
                 .frame(width: 20, height: 20)
-                .background(Circle().fill(NookDesign.Surface.fillPressed))
+                .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill(NookDesign.Surface.fillPressed))
             Text(text).font(NookDesign.Font.body)
             Spacer()
         }

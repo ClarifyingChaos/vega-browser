@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookDesign
 
 struct FinalStage: View {
     @ObservedObject var extensionManager: ExtensionManager
@@ -16,11 +17,11 @@ struct FinalStage: View {
         let isInstalling = progress.map { !$0.isDone } ?? false
         VStack(spacing: 24){
             Text(isInstalling ? "Almost done" : "All done")
-                .font(.system(size: 22, weight: .semibold))
+                .font(NookDesign.Font.ui(22, .semibold))
                 .foregroundStyle(.white)
             if !isInstalling {
                 Text("Welcome onboard")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(NookDesign.Font.ui(16, .semibold))
                     .foregroundStyle(.white.opacity(0.6))
             }
             if let progress {
@@ -34,7 +35,7 @@ struct FinalStage: View {
                     }
                     .frame(width: 16, height: 16)
                     Text(status(of: progress))
-                        .font(.system(size: 13, weight: .medium))
+                        .font(NookDesign.Font.ui(13, .medium))
                 }
                 .foregroundStyle(.white.opacity(0.6))
             }

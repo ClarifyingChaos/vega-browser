@@ -63,7 +63,7 @@ struct SitePermissionsView: View {
         } else {
             Section {
                 TextField("Search sites", text: $query, prompt: Text("Search sites"))
-                    .textFieldStyle(.roundedBorder).labelsHidden()
+                    .textFieldStyle(.vega).labelsHidden()
                 if matches.isEmpty { Text("No sites match.").foregroundStyle(.secondary) }
                 ForEach(matches, id: \.self) { host in
                     Button { selected = host } label: {
@@ -161,8 +161,8 @@ struct SitePermissionsView: View {
                 if let note { Text(note).font(NookDesign.Font.caption).foregroundStyle(.secondary) }
             }
             Spacer()
-            Picker(title, selection: selection, content: choices)
-                .pickerStyle(.segmented)
+            VegaPicker(title, selection: selection, content: choices)
+                .vegaSegmented()
                 .labelsHidden()
                 .fixedSize()
         }

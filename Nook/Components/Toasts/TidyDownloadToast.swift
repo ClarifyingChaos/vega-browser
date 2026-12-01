@@ -36,9 +36,9 @@ struct TidyDownloadToast: View {
             }
             HStack(spacing: NookDesign.Spacing.xxs) {
                 Button("Undo", nookIcon: "arrow.uturn.backward") { downloads.undoTidy(download) }
-                    .help("Undo")
+                    .vegaHelp("Undo")
                 Button("Close", nookIcon: "xmark") { downloads.dismissTidyToast() }
-                    .help("Close")
+                    .vegaHelp("Close")
             }
             .labelStyle(.iconOnly)
             .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton))
@@ -46,7 +46,7 @@ struct TidyDownloadToast: View {
         }
         .padding(NookDesign.Spacing.lg)
         .frame(maxWidth: maxWidth, alignment: .leading)
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
         .task(id: download.id) {
             try? await Task.sleep(for: visibleFor)
             if downloads.lastTidied === download { downloads.dismissTidyToast() }

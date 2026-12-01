@@ -35,6 +35,8 @@ import NookWeb
     var accentColor: Color { get }
     func copyToPasteboard(_ string: String)
     func share(_ url: URL)
+    /// The keys set for a `ShortcutAction`, as "⌘D"; nil where it has none.
+    func shortcutText(_ action: String) -> String?
     /// Moves a profile's pages to another profile's extension set, or nil for a set of its own.
     func setExtensionSet(ofProfile profile: UUID, to set: UUID?)
     /// The extension set every profile without a choice uses; nil where there are no extensions.
@@ -45,6 +47,8 @@ import NookWeb
 }
 
 extension TabActions {
+    public func shortcutText(_ action: String) -> String? { nil }
+
     /// macOS keeps this default; iOS overrides it. A default rather than a
     /// `#if os` so the shared protocol file stays platform-free.
     public var supportsMultipleWindows: Bool { true }

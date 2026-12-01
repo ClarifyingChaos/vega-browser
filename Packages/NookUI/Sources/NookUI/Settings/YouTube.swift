@@ -21,7 +21,7 @@ public struct YouTubeSettingsSections: View {
         @Bindable var settings = nookSettings
         Group {
             Section {
-                Picker("Videos per row", selection: $settings.youTubeVideosPerRow) {
+                VegaPicker("Videos per row", selection: $settings.youTubeVideosPerRow) {
                     Text("Automatic").tag(0)
                     ForEach(YouTubeTweaks.videosPerRowRange, id: \.self) { count in
                         Text("\(count)").tag(count)
@@ -61,7 +61,7 @@ public struct YouTubeSettingsSections: View {
             if nookSettings.sponsorBlockEnabled {
                 Section("SponsorBlock Categories") {
                     ForEach(SponsorBlockCategory.allCases) { category in
-                        LabeledContent { Picker(category.displayName, selection: Binding(
+                        LabeledContent { VegaPicker(category.displayName, selection: Binding(
                             get: {
                                 SponsorBlockSkipOption(rawValue: nookSettings.sponsorBlockCategoryOptions[category.rawValue] ?? category.defaultSkipOption.rawValue) ?? category.defaultSkipOption
                             },
@@ -77,7 +77,7 @@ public struct YouTubeSettingsSections: View {
                         .fixedSize()
                         } label: {
                             Label {
-                                Text(category.displayName).help(category.description)
+                                Text(category.displayName).vegaHelp(category.description)
                             } icon: {
                                 Circle()
                                     .fill(sponsorBlockCategoryColor(category))

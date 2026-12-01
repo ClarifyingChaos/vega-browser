@@ -68,7 +68,7 @@ struct BrowserImportDialog: View {
             HStack(spacing: NookDesign.Spacing.xl) {
                 NookSymbol("square.and.arrow.down", size: 22)
                     .frame(width: 44, height: 44)
-                    .background(NookDesign.Radius.shape(NookDesign.Radius.lg).fill(NookDesign.Surface.fillPressed))
+                    .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.fillPressed))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
                     Text("Import your essentials").font(NookDesign.Font.heading)

@@ -30,7 +30,12 @@ struct WindowPreview: View {
     private var accent: Color { space?.accentColor ?? .accentColor }
     private var dark: Bool { space?.theme?.isDark(systemDark: systemScheme == .dark) ?? (systemScheme == .dark) }
     /// Liquid Glass keeps the system's own text colours, as the sidebar does.
-    private var palette: SidebarPalette? { settings.chromeGlass ? nil : SidebarPalette(accent: accent, dark: dark) }
+    private var palette: SidebarPalette? {
+        guard !settings.chromeGlass else { return nil }
+        // The sidebar's own, from the space's first colour.
+        let source = space?.theme?.points.first.map { Color(SpaceTheme.puckColor($0, dark: false)) } ?? accent
+        return SidebarPalette(spaceColour: source, dark: dark)
+    }
     private var onRight: Bool { settings.sidebarPosition == .right }
     private var icons: Bool { settings.sidebarIconsOnly }
 
@@ -49,8 +54,8 @@ struct WindowPreview: View {
             }
         }
         .environment(\.colorScheme, dark ? .dark : .light)
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xl))
-        .overlay(NookDesign.Radius.shape(NookDesign.Radius.xl).strokeBorder(Color.primary.opacity(0.16)))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.panelRadius).strokeBorder(Color.primary.opacity(0.16)))
         .scaleEffect(Self.scale, anchor: .topLeading)
         .frame(width: Self.size.width * Self.scale, height: Self.size.height * Self.scale, alignment: .topLeading)
         .nookElevation(.floating)
@@ -91,7 +96,7 @@ struct WindowPreview: View {
     private func side(_ content: Content) -> some View {
         let column = Group { if icons { rail(content) } else { full(content) } }
         if let palette {
-            column.foregroundStyle(palette.ink, palette.second, palette.third)
+            column.nookForeground(palette.ink, palette.second, palette.third)
         } else {
             column
         }
@@ -126,7 +131,7 @@ struct WindowPreview: View {
             }
         }
             .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
-            .opacity(dim ? 0.4 : 1)
+            .opacity(dim ? palette?.disabledOpacity ?? 0.3 : 1)
     }
 
     private var plus: some View {
@@ -145,9 +150,14 @@ struct WindowPreview: View {
     @ViewBuilder
     private func grouped<Cell: View>(_ rows: [Row], @ViewBuilder cell: @escaping (Row) -> Cell) -> some View {
         ForEach(Self.chunks(rows), id: \.first?.id) { chunk in
-            if chunk.first?.item.isFolder == true {
+            // Only a folder with rows showing has ground, as in the sidebar.
+            if chunk.count > 1 {
+                // As in the sidebar: 4 pt of ground all round the rows, its corners sharing theirs.
                 VStack(spacing: NookDesign.Tab.verticalInset * 2) { ForEach(chunk) { cell($0) } }
-                    .background(ground, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .padding(.horizontal, icons ? 0 : NookDesign.Spacing.xs)
+                    .padding(.vertical, NookDesign.Spacing.xs)
+                    .frame(width: icons ? NookDesign.Size.chromeControl + NookDesign.Spacing.md : nil)
+                    .background(ground, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
             } else {
                 ForEach(chunk) { cell($0) }
             }
@@ -186,7 +196,7 @@ struct WindowPreview: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, NookDesign.Spacing.lg)
+                    .padding(.horizontal, NookDesign.Tab.textInset(height: NookDesign.Size.chromeControl, fontSize: 13))
                     .frame(height: NookDesign.Size.chromeControl)
                     .background(field, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .padding(.bottom, NookDesign.Spacing.sm)
@@ -199,7 +209,7 @@ struct WindowPreview: View {
                         favicon(item, size: 20)
                             .frame(maxWidth: .infinity)
                             .frame(height: NookDesign.Size.favoriteTile)
-                            .background(item.id == content.selected ? selection : field, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                            .background(item.id == content.selected ? selection : field, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                     }
                 }
                 .padding(.bottom, NookDesign.Spacing.sm)
@@ -207,17 +217,20 @@ struct WindowPreview: View {
 
             list {
                 VStack(spacing: NookDesign.Tab.verticalInset * 2) {
-                    HStack(spacing: NookDesign.Spacing.md) {
-                        spaceMark.frame(width: NookDesign.Size.favicon)
+                    HStack(spacing: NookDesign.Tab.iconInset) {
+                        // As in the sidebar, a plain dot is not drawn beside the name.
+                        if let icon = space?.icon, !SpaceIcon.isDot(icon) { spaceMark.frame(width: NookDesign.Size.favicon) }
                         Text(space?.name ?? "").font(NookDesign.Tab.font.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, NookDesign.Spacing.md)
+                    .padding(.horizontal, NookDesign.Tab.iconInset)
                     .frame(height: NookDesign.Tab.height)
                     grouped(content.folder) { row($0, selected: content.selected) }
                 }
                 .padding(NookDesign.Spacing.xs)
-                .background(ground, in: NookDesign.Radius.shape(NookDesign.Tab.radius + NookDesign.Spacing.xxs))
+                // A folder's own ground last inside it takes one more step out, as in the sidebar.
+                .background(ground, in: NookDesign.Radius.shape(
+                    NookDesign.Tab.folderRadius + ((Self.chunks(content.folder).last?.count ?? 0) > 1 ? NookDesign.Spacing.xs : 0)))
 
                 Color.clear.frame(height: NookDesign.Spacing.xs)
                 if !content.apart.isEmpty {
@@ -225,13 +238,13 @@ struct WindowPreview: View {
                     Color.clear.frame(height: NookDesign.Spacing.xs)
                 }
 
-                HStack(spacing: NookDesign.Spacing.md) {
+                HStack(spacing: NookDesign.Tab.iconInset) {
                     plus.frame(width: NookDesign.Size.favicon)
                     Text("New Tab").font(NookDesign.Tab.font)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.tertiary)
-                .padding(.horizontal, NookDesign.Spacing.md)
+                .padding(.horizontal, NookDesign.Tab.iconInset)
                 .frame(height: NookDesign.Tab.height)
                 ForEach(content.open) { row($0, selected: content.selected) }
             }
@@ -269,9 +282,9 @@ struct WindowPreview: View {
                     cell(selected: false) { spaceMark }
                     ForEach(content.folder.filter { $0.depth == 0 }.prefix(3)) { iconCell($0, selected: content.selected) }
                 }
-                .padding(.vertical, NookDesign.Spacing.xxs)
-                .frame(width: NookDesign.Size.chromeControl + NookDesign.Spacing.sm)
-                .background(ground, in: NookDesign.Radius.shape(NookDesign.Tab.radius + NookDesign.Spacing.xxs))
+                .padding(.vertical, NookDesign.Spacing.xs)
+                .frame(width: NookDesign.Size.chromeControl + NookDesign.Spacing.md)
+                .background(ground, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
                 if !content.apart.isEmpty {
                     rule
                     ForEach(content.apart.filter { $0.depth == 0 }.prefix(2)) { iconCell($0, selected: content.selected) }
@@ -319,7 +332,7 @@ struct WindowPreview: View {
     }
 
     private func row(_ row: Row, selected: UUID?) -> some View {
-        HStack(spacing: NookDesign.Spacing.md) {
+        HStack(spacing: NookDesign.Tab.iconInset) {
             if row.item.isFolder {
                 Image(systemName: tabs.isOpen(folder: row.id) ? "chevron.down" : "chevron.right")
                     .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold)).foregroundStyle(.tertiary)
@@ -331,8 +344,8 @@ struct WindowPreview: View {
                 Text(tabs.children(of: .folder(itemID: row.id)).count.formatted()).font(NookDesign.Font.caption).foregroundStyle(.tertiary)
             }
         }
-        .padding(.leading, NookDesign.Spacing.md + CGFloat(row.depth) * NookDesign.Spacing.xl)
-        .padding(.trailing, NookDesign.Spacing.md)
+        .padding(.leading, NookDesign.Tab.iconInset + CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
+        .padding(.trailing, NookDesign.Tab.textInset)
         .frame(height: NookDesign.Tab.height)
         .background(row.id == selected ? selection : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
@@ -370,14 +383,14 @@ struct WindowPreview: View {
             }
             // A page, stood in for: the title of the tab shown, lines, a picture and three cards.
             VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-                Text(title).font(.system(size: 24, weight: .bold)).lineLimit(1)
+                Text(title).font(NookDesign.Font.ui(24, .bold)).lineLimit(1)
                 Capsule().fill(line).frame(width: 380, height: 10)
                 Capsule().fill(line).frame(width: 290, height: 10)
-                NookDesign.Radius.shape(NookDesign.Radius.xl)
+                NookDesign.Radius.shape(NookDesign.Tab.radius)
                     .fill(LinearGradient(colors: [accent.opacity(0.55), accent.opacity(0.14)], startPoint: .leading, endPoint: .trailing))
                     .frame(height: 150)
                 HStack(spacing: NookDesign.Spacing.lg) {
-                    ForEach(0..<3, id: \.self) { _ in NookDesign.Radius.shape(NookDesign.Radius.lg).fill(line).frame(height: 90) }
+                    ForEach(0..<3, id: \.self) { _ in NookDesign.Radius.shape(NookDesign.Radius.page).fill(line).frame(height: 90) }
                 }
                 Spacer(minLength: 0)
             }
@@ -394,7 +407,7 @@ struct WindowPreview: View {
         }
         .background(dark ? Color(white: 0.11) : .white)
         .foregroundStyle(Color.primary)
-        .clipShape(NookDesign.Radius.shape(bordered ? NookDesign.Radius.lg : 0))
+        .clipShape(NookDesign.Radius.shape(bordered ? NookDesign.Radius.page : 0))
         .padding(.vertical, bordered ? NookDesign.Spacing.md : 0)
         .padding(onRight ? .leading : .trailing, bordered ? NookDesign.Spacing.md : 0)
     }

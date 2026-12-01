@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="nook-window-check-") as temporary:
     with (contents / "Info.plist").open("wb") as stream:
         plistlib.dump({"CFBundleIdentifier": bundle_id, "CFBundleExecutable": "WindowCheck",
                       "CFBundlePackageType": "APPL", "CFBundleName": "Nook Window Check"}, stream)
-    library = binaries / "Nook.debug.dylib"
+    library = binaries / "Vega.debug.dylib"
     shutil.copy2(products / "Vega.app/Contents/MacOS/Vega.debug.dylib", library)
     command = [
         "swiftc", "-parse-as-library", "-I", str(products), "-I", str(products / "include"),

@@ -32,18 +32,19 @@ struct ExtensionsSettingsView: View {
                         Button("From a File…", nookIcon: "folder.badge.plus") {
                             extensionManager.showExtensionInstallDialog(presenter: presentConsent)
                         }
-                        .help("A folder, or a ZIP, CRX or XPI file")
+                        .vegaHelp("A folder, or a ZIP, CRX or XPI file")
                         Button("Chrome Web Store", nookIcon: "arrow.up.forward.app") {
                             openWebStore()
                         }
-                        .help("Install from an extension's page in the store")
+                        .vegaHelp("Install from an extension's page in the store")
                     }
+                    .fixedSize() // both names whole; the row's label gives way
                 }
             }
 
             if sets.count > 1, let shownSet {
                 Section {
-                    Picker("Showing extensions for", selection: shownSet) {
+                    VegaPicker("Showing extensions for", selection: shownSet) {
                         ForEach(sets, id: \.set) { choice in
                             Text(choice.members.compactMap { id in tabs.profiles.first { $0.id == id }?.name }.joined(separator: ", "))
                                 .tag(choice.set)
@@ -120,7 +121,7 @@ struct ExtensionsSettingsView: View {
                      confirm: "Remove", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
             if let ext = pendingRemoval { extensionManager.uninstallExtension(ext.id) }
         }
-        .sheet(item: $consent) { pending in
+        .vegaSheet(item: $consent) { pending in
             ExtensionPermissionView(
                 consent: pending.request,
                 onGrant: { answer(pending, granted: true) },
@@ -197,7 +198,7 @@ private struct ExtensionIconTile: View {
             }
         }
         .frame(width: 32, height: 32)
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }
 
@@ -221,7 +222,7 @@ private struct SafariExtensionRowView: View {
             }
             Spacer()
             Button("Install", action: onInstall)
-                .buttonStyle(.bordered)
+                .buttonStyle(.vega)
         }
         .padding(.vertical, NookDesign.Spacing.xs)
     }
@@ -288,7 +289,7 @@ private struct ExtensionRowView: View {
                 .labelsHidden()
 
                 // FORK: the secondary actions sit in a menu so each row is a name, a switch and one control.
-                Menu {
+                VegaMenu {
                     if hasOptionsPage {
                         Button("Settings…", nookIcon: "gearshape") { extensionManager.openOptionsPage(`extension`.id) }
                     }
@@ -305,18 +306,16 @@ private struct ExtensionRowView: View {
                     if let alternative {
                         Button("Switch to the Safari Version", nookIcon: "arrow.clockwise") { onInstall(alternative) }
                     }
-                    Divider()
+                    VegaMenuDivider()
                     Button("Remove…", nookIcon: "trash", role: .destructive, action: onRemove)
                 } label: {
                     NookSymbol("ellipsis", size: 14)
                         .frame(width: 26, height: 26)
-                        .background(Circle().fill(.quaternary))
-                        .contentShape(Circle())
+                        .background(NookDesign.Radius.shape(NookDesign.Radius.md).fill(.quaternary))
+                        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
                 }
                 // FORK: System Settings' row menu: a round "…" button with no disclosure arrow.
-                .menuStyle(.button)
                 .buttonStyle(.plain)
-                .menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel("More options for \(`extension`.name)")
             }

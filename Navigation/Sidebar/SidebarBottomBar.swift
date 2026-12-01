@@ -41,7 +41,7 @@ struct SidebarBottomBar: View {
                 }
                 .nookSidebarIconButtons()
                 .accessibilityLabel("Toggle AI Assistant")
-                .help("Toggle AI Assistant")
+                .vegaHelp(browserManager.named("Toggle AI Assistant", .toggleAIAssistant))
             }
 
             if windowState.isIncognito {
@@ -84,7 +84,7 @@ struct SidebarBottomBar: View {
                         .padding(.horizontal, NookDesign.Spacing.md)
                         .frame(height: NookDesign.Size.iconButton)
                         .environment(\.colorScheme, .dark)
-                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), tint: .black.opacity(0.22))
+                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), tint: .black.opacity(0.22))
                         .fixedSize()
                         .offset(x: NookDesign.SidebarChrome.button + NookDesign.Spacing.xs)
                         .allowsHitTesting(false)
@@ -102,12 +102,11 @@ struct SidebarBottomBar: View {
     
     /// Arc's create menu: space and folder, then page tools, then panes and tabs.
     private var newSpaceButton: some View {
-        Menu {
+        VegaMenu {
             CreateMenuItems(onNewSpace: onNewSpaceTap)
         } label: {
             AnimatedIcon("plus-to-x", fallback: "plus", holdWhileHovered: true)
         }
-        .menuStyle(.button)
         .nookSidebarIconButtons()
     }
 }
@@ -128,14 +127,16 @@ struct CreateMenuItems: View {
         Button("New Note", nookIcon: "note.text.badge.plus") {
             browserManager.newNote()
         }
+        .keyboardShortcut("n", modifiers: [.command, .control])
 
         Button("New Folder", nookIcon: "folder.badge.plus") {
             if let spaceID = windowState.spaceID {
                 tabs.createFolderForRename(in: .tabs(spaceID: spaceID), after: nil)
             }
         }
+        .keyboardShortcut("n", modifiers: [.command, .option, .shift])
 
-        Divider()
+        VegaMenuDivider()
 
         Button("New Boost", nookIcon: "wand.and.stars") {
             browserManager.openBoostPanel(in: windowState)
@@ -149,6 +150,7 @@ struct CreateMenuItems: View {
         Button("Capture Page…", nookIcon: "camera.viewfinder") {
             browserManager.startCapture()
         }
+        .keyboardShortcut("2", modifiers: [.command, .shift])
         .disabled(!selectedPageIsWeb)
 
         Button("Cast…", nookIcon: "airplayvideo") {
@@ -156,7 +158,7 @@ struct CreateMenuItems: View {
         }
         .disabled(!selectedPageIsWeb)
 
-        Divider()
+        VegaMenuDivider()
 
         Button("New Split", nookIcon: "rectangle.split.2x1") {
             if let itemID = tabs.open(url: TabsController.homeURL, in: windowState, placement: .background) {
@@ -168,6 +170,7 @@ struct CreateMenuItems: View {
         Button("New Tab", nookIcon: "plus.square") {
             commandPalette.open()
         }
+        .vegaShortcut("new_tab")
     }
 
     private var selectedPageIsWeb: Bool {

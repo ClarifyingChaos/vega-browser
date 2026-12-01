@@ -140,7 +140,7 @@ public struct SpacesSettingsView: View {
         }
         .task(id: tabs.profiles.map(\.id)) { await refreshStats() }
         // System Settings' pattern: the ⓘ button opens a sheet with the profile's details and actions.
-        .sheet(isPresented: Binding(get: { detailsFor != nil }, set: { if !$0 { detailsFor = nil } })) {
+        .vegaSheet(isPresented: Binding(get: { detailsFor != nil }, set: { if !$0 { detailsFor = nil } })) {
             if let id = detailsFor, let profile = tabs.profiles.first(where: { $0.id == id }) {
                 ProfileDetailsSheet(
                     profile: profile,
@@ -225,9 +225,9 @@ public struct SpacesSettingsView: View {
                 NookSymbol("info.circle", size: 19)
                     .font(.system(size: 15))
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
             .foregroundStyle(.secondary)
-            .help("Profile Details")
+            .vegaHelp("Profile Details")
             .accessibilityLabel("Details for \(profile.name)")
         }
     }
@@ -235,7 +235,7 @@ public struct SpacesSettingsView: View {
     private func profilePicker(_ space: SpaceRecord) -> some View {
         let current = tabs.profiles.first { $0.spaceIDs.contains(space.id) }
         // A nil selection is "New Profile"; every space is always in some profile.
-        return Picker("Profile", selection: Binding<UUID?>(
+        return VegaPicker("Profile", selection: Binding<UUID?>(
             get: { current?.id },
             set: { move(space.id, to: $0, from: current) }
         )) {
@@ -300,10 +300,10 @@ public struct SpacesSettingsView: View {
             // One badge: the space's colour behind its icon (or its first letter). Click to change the icon.
             Button { showIconPickerFor = space.id } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(space.accentColor)
+                    NookDesign.Radius.shape(NookDesign.Tab.radius).fill(space.accentColor)
                     if space.icon.isEmpty {
                         Text(String(space.name.prefix(1)).uppercased())
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(NookDesign.Font.ui(14, .semibold))
                             .foregroundStyle(.white)
                     } else {
                         SpaceIcon(space.icon)
@@ -315,9 +315,9 @@ public struct SpacesSettingsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressScaleStyle(spring: rowSpring))
-            .help("Change Icon or Emoji…")
+            .vegaHelp("Change Icon or Emoji…")
             .accessibilityLabel("Space icon for \(space.name)")
-            .popover(isPresented: Binding(
+            .vegaPopover(isPresented: Binding(
                 get: { showIconPickerFor == space.id },
                 set: { if !$0 { showIconPickerFor = nil } }
             )) {
@@ -332,7 +332,7 @@ public struct SpacesSettingsView: View {
             Text(space.name)
                 .font(NookDesign.Font.body)
                 .lineLimit(1)
-                .popover(isPresented: Binding(
+                .vegaPopover(isPresented: Binding(
                     get: { showAccentPickerFor == space.id },
                     set: { if !$0 { showAccentPickerFor = nil } }
                 )) {
@@ -351,21 +351,21 @@ public struct SpacesSettingsView: View {
                 .font(NookDesign.Font.secondary)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-            Menu {
+            VegaMenu {
                 Button("Rename…", nookIcon: "pencil") {
                     renamingSpace = (space.id, space.name)
                 }
                 Button("Change Icon…", systemImage: "face.smiling") { showIconPickerFor = space.id }
                 Button("Change Color…", systemImage: "paintpalette") { showAccentPickerFor = space.id }
                 if let index = spaces.firstIndex(where: { $0.id == space.id }) {
-                    Divider()
+                    VegaMenuDivider()
                     Button("Move Up", systemImage: "arrow.up") { reorder(from: [index], to: index - 1) }
                         .disabled(index == 0)
                     Button("Move Down", systemImage: "arrow.down") { reorder(from: [index], to: index + 2) }
                         .disabled(index == spaces.count - 1)
                 }
                 if spaces.count > 1 {
-                    Divider()
+                    VegaMenuDivider()
                     Button("Delete Space…", nookIcon: "trash", role: .destructive) {
                         showDeleteDialog(space)
                     }
@@ -375,11 +375,10 @@ public struct SpacesSettingsView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(hovered ? .primary : .secondary)
                     .frame(width: 28, height: 28)
-                    .contentShape(Circle())
+                    .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
             }
             // A quiet "…": no circle until the pointer is on the row, and no disclosure arrow.
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
             .fixedSize()
             .accessibilityLabel("More for \(space.name)")
         }
@@ -461,19 +460,19 @@ private struct ProfileDetailsSheet: View {
                             Image(systemName: "pencil.circle.fill")
                                 .font(.system(size: 16))
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.accentColor)
+                                .foregroundStyle(.white, NookDesign.Surface.accent)
                                 .offset(x: 2, y: 2)
                         }
                 }
                 .buttonStyle(.plain)
-                .help("Change Picture")
+                .vegaHelp("Change Picture")
                 .accessibilityLabel("Change picture for \(profile.name)")
                 #if os(macOS)
-                .popover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
+                .vegaPopover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
                 #endif
                 VStack(spacing: NookDesign.Spacing.xxs) {
                     Text(name.isEmpty ? profile.name : name)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(NookDesign.Font.ui(15, .semibold))
                     Text("Profile")
                         .font(NookDesign.Font.secondary)
                         .foregroundStyle(.secondary)
@@ -486,7 +485,7 @@ private struct ProfileDetailsSheet: View {
                     TextField("Name", text: $name)
                     LabeledContent("Used by") {
                         Text("\(spaceNames.count) \(spaceNames.count == 1 ? "space" : "spaces")")
-                            .help(spaceNames.joined(separator: ", "))
+                            .vegaHelp(spaceNames.joined(separator: ", "))
                     }
                     // The amount under its label, and the button alone at the trailing edge.
                     HStack(spacing: NookDesign.Spacing.lg) {
@@ -526,14 +525,14 @@ private struct ProfileDetailsSheet: View {
             }
             #endif
         }
-        .sheet(isPresented: $confirmingDelete) {
+        .vegaSheet(isPresented: $confirmingDelete) {
             VStack(spacing: NookDesign.Spacing.lg) {
-                Text("Delete \u{201C}\(profile.name)\u{201D}?").font(.headline)
+                Text("Delete \u{201C}\(profile.name)\u{201D}?").font(NookDesign.Font.label)
                 Text("Its \(spaceNames.count == 1 ? "space moves" : "\(spaceNames.count) spaces move") to the profile you pick, with their tabs. Its sign-ins, cookies and history are deleted. You can't undo this.")
                     .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
-                Picker("Move spaces to", selection: $moveTo) {
+                VegaPicker("Move spaces to", selection: $moveTo) {
                     ForEach(others) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
                 HStack {

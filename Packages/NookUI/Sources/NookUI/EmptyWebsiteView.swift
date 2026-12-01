@@ -31,7 +31,7 @@ public struct EmptyWebsiteView: View {
                 let theme = windowState.isIncognito ? nil : windowState.spaceDraftTheme ?? space?.theme
                 let vivid = !windowState.isIncognito && space?.isAgent != true
                 SpaceChromeBackground(theme: theme, accent: accent, isActive: isActive, vivid: vivid)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .nookElevation(.raised)
                     .animation(NookDesign.Motion.standard, value: isActive)
                     .animation(NookDesign.Motion.spaceBlend, value: accent)

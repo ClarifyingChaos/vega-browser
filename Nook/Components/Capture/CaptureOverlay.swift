@@ -34,7 +34,7 @@ final class CaptureSession {
     private init(webView: WKWebView, host: String, accent: Color, browser: BrowserManager) {
         self.webView = webView
         self.host = host
-        let view = Overlay(rootView: CaptureOverlayView(session: self, accent: accent, browser: browser))
+        let view = Overlay(rootView: CaptureOverlayView(session: self, accent: accent, browser: browser).vegaText())
         view.onLeave = { [weak self] in self?.end() }
         // The window's title bar must not push the overlay down: its points are the page view's.
         view.safeAreaRegions = []
@@ -128,7 +128,7 @@ private struct CaptureOverlayView: View {
                 // Everything but the framed area is lightly dimmed.
                 Path { path in
                     path.addRect(CGRect(origin: .zero, size: size))
-                    if let frame { path.addRoundedRect(in: frame, cornerSize: CGSize(width: NookDesign.Radius.md, height: NookDesign.Radius.md)) }
+                    if let frame { path.addRoundedRect(in: frame, cornerSize: CGSize(width: NookDesign.Tab.radius, height: NookDesign.Tab.radius)) }
                 }
                 .fill(Color.black.opacity(0.18), style: FillStyle(eoFill: true))
                 .contentShape(Rectangle())
@@ -140,8 +140,8 @@ private struct CaptureOverlayView: View {
                 if let frame {
                     let outer = frame.insetBy(dx: -Self.edge, dy: -Self.edge)
                     ZStack {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(Color.black.opacity(0.85), lineWidth: Self.edge)
-                        NookDesign.Radius.shape(NookDesign.Radius.md).strokeBorder(Color.white, lineWidth: 3).padding(Self.edge)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius + Self.edge).strokeBorder(Color.black.opacity(0.85), lineWidth: Self.edge)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.white, lineWidth: 3).padding(Self.edge)
                     }
                     .frame(width: outer.width, height: outer.height)
                     .offset(x: outer.minX, y: outer.minY)
@@ -280,7 +280,7 @@ private struct CaptureOverlayView: View {
                 .textFieldStyle(.plain)
                 .font(NookDesign.Font.body)
                 .padding(NookDesign.Spacing.md)
-                .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .onSubmit { list.first?.run() }
             if list.isEmpty {
                 Text("No match")
@@ -339,7 +339,7 @@ private struct CaptureOverlayView: View {
 extension View {
     /// Vega's glass in the space's colour, darkened: over a light page the glass alone leaves white text faint.
     func captureSurface(_ accent: Color) -> some View {
-        let shape = NookDesign.Radius.shape(NookDesign.Radius.xl)
+        let shape = NookDesign.Radius.shape(NookDesign.Tab.panelRadius)
         // The shade goes under the words and over the glass.
         return background(Color.black.opacity(0.55), in: shape)
             .nookGlassSurface(in: shape, tint: accent.opacity(0.35))
@@ -365,7 +365,7 @@ private struct CaptureRow: View {
             }
             .padding(.horizontal, NookDesign.Spacing.md)
             .frame(height: NookDesign.Tab.height)
-            .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -380,6 +380,6 @@ private struct CaptureChip: ButtonStyle {
             .padding(.horizontal, NookDesign.Spacing.lg)
             .padding(.vertical, NookDesign.Spacing.sm)
             .background(configuration.isPressed ? NookDesign.Surface.fillPressed : NookDesign.Surface.hover,
-                        in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                        in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }

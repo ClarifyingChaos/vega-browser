@@ -17,7 +17,7 @@ struct PageElsewhereView: View {
 
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor)
+            NookDesign.Surface.page
             VStack(spacing: NookDesign.Spacing.md) {
                 Image(systemName: "macwindow.on.rectangle")
                     .font(NookDesign.Font.display)
@@ -33,9 +33,9 @@ struct PageElsewhereView: View {
                 }
                 HStack(spacing: NookDesign.Spacing.sm) {
                     Button("Move Here", action: onShowHere)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.vegaProminent)
                     Button("Go to Window", action: onGoToWindow)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.vega)
                 }
                 .controlSize(.large)
             }

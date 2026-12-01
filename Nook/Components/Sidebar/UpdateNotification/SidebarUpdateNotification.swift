@@ -55,7 +55,7 @@ struct SidebarUpdateNotification: View {
                     Label {
                         Text("Vega \(availability.shortVersion) is available")
                     } icon: {
-                        Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                        Image(systemName: "arrow.down.circle.fill").foregroundStyle(NookDesign.Surface.accent)
                     }
                         .font(NookDesign.Font.secondary)
                         .foregroundStyle(.primary)
@@ -75,10 +75,10 @@ struct SidebarUpdateNotification: View {
                                 .frame(maxWidth: .infinity)
                                 .frame(height: NookDesign.Size.iconButton)
                                 .background(
-                                    NookDesign.Radius.shape(NookDesign.Radius.md)
+                                    NookDesign.Radius.shape(NookDesign.Tab.radius)
                                         .fill(
                                             LinearGradient(
-                                                gradient: Gradient(colors: [Color.accentColor, Color.white, Color.accentColor, Color.white]),
+                                                gradient: Gradient(colors: [NookDesign.Surface.accent, Color.white, NookDesign.Surface.accent, Color.white]),
                                                 startPoint: UnitPoint(x: gradientPhase, y: gradientPhase),
                                                 endPoint: UnitPoint(x: gradientPhase + 1.0, y: gradientPhase + 1.0)
                                             )

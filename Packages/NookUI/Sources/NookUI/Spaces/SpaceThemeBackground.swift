@@ -55,7 +55,7 @@ public struct SpaceChromeBackground: View {
                 endPoint: twoTone ? .bottomTrailing : .bottom)
                 // Intensity is how much of the desktop shows through, as in Arc.
                 // White text needs most of the light ground kept.
-                .opacity(!translucent ? 1 : max(vivid && !resolved.isDark ? 0.75 : 0,
+                .opacity(!translucent ? 1 : max(vivid && !resolved.isDark ? 0.9 : 0,
                                                NookDesign.Surface.themeTintOpacity(intensity: theme.intensity)))
                 .background {
                     #if os(macOS)
@@ -142,6 +142,28 @@ private extension ThemeRGB {
     }
 }
 
+extension SpaceRecord {
+    /// The colour the space's sidebar is painted from: its theme's first colour, else its accent.
+    public var chromeColour: Color {
+        theme?.points.first.map { Color(SpaceTheme.puckColor($0, dark: false)) } ?? accentColor
+    }
+
+    /// The top of the sidebar as a window paints it (`SpaceChromeBackground`), which what floats over that
+    /// window matches.
+    public func sidebarGround(dark: Bool, strength: Double) -> Color? {
+        let lean = theme.map { 0.7 + 0.5 * $0.intensity } ?? 1
+        let strength = min(1, max(dark ? 0 : 0.4, strength * lean))
+        return ThemeRGB(chromeColour).map { Color(SidebarTone.ground($0, dark: dark, strength: strength).top) }
+    }
+}
+
+extension SidebarPalette {
+    /// The sidebar's colours for a space's colour, deepened as far as its white words need.
+    init(spaceColour: Color, dark: Bool) {
+        self.init(accent: ThemeRGB(spaceColour).map { Color(SidebarTone.base($0)) } ?? spaceColour, dark: dark)
+    }
+}
+
 /// Hands what it wraps the space's sidebar colours and text tints, in the appearance it is shown in.
 private struct SidebarPaletteScope: ViewModifier {
     /// Nil where there are none: a private window, the Agent space.
@@ -152,11 +174,10 @@ private struct SidebarPaletteScope: ViewModifier {
     func body(content: Content) -> some View {
         // Liquid Glass lets the desktop through, so the system's own text colours stay.
         if let accent, !settings.chromeGlass {
-            let deep = ThemeRGB(accent).map { Color(SidebarTone.base($0)) } ?? accent
-            let palette = SidebarPalette(accent: deep, dark: colorScheme == .dark)
+            let palette = SidebarPalette(spaceColour: accent, dark: colorScheme == .dark)
             content
                 .environment(\.nookSidebarPalette, palette)
-                .foregroundStyle(palette.ink, palette.second, palette.third)
+                .nookForeground(palette.ink, palette.second, palette.third)
         } else {
             content
         }
@@ -168,8 +189,7 @@ extension View {
     public func sidebarPalette(for space: SpaceRecord?) -> some View {
         let accent = space.flatMap { space -> Color? in
             guard !space.isAgent else { return nil }
-            if let point = space.theme?.points.first { return Color(SpaceTheme.puckColor(point, dark: false)) }
-            return space.accentColor
+            return space.chromeColour
         }
         return modifier(SidebarPaletteScope(accent: accent))
     }

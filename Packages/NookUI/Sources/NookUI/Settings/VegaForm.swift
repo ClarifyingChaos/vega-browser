@@ -26,7 +26,9 @@ public struct VegaFormStyle: FormStyle {
                 }
             }
         }
-        .toggleStyle(VegaToggleStyle())
+        .toggleStyle(.vega)
+        .buttonStyle(.vega)
+        .textFieldStyle(.vega)
         .labeledContentStyle(VegaRowStyle())
     }
 
@@ -70,7 +72,7 @@ private struct VegaSection: View {
                 Color.clear.frame(height: compact ? 16 : 24)
             } else {
                 HStack { ForEach(section.header) { $0 } }
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(NookDesign.Font.ui(13, .semibold))
                     .padding(.horizontal, 14)
                     .padding(.top, compact ? 16 : 30)
                     .padding(.bottom, compact ? 8 : 12)
@@ -80,9 +82,9 @@ private struct VegaSection: View {
                 Group {
                     if compact { VStack(spacing: 0) { rows } } else { LazyVStack(spacing: 0) { rows } }
                 }
-                .background(NookDesign.Radius.shape(16).fill(.quinary))
-                .overlay(NookDesign.Radius.shape(16).strokeBorder(.quinary))
-                .clipShape(NookDesign.Radius.shape(16))
+                .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.card))
+                .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
             if !section.footer.isEmpty {
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) { ForEach(section.footer) { $0 } }
@@ -91,19 +93,6 @@ private struct VegaSection: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 10)
             }
-        }
-    }
-}
-
-private struct VegaToggleStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 24) {
-            configuration.label
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-            Toggle(isOn: configuration.$isOn) { configuration.label }
-                .toggleStyle(.switch)
-                .labelsHidden()
         }
     }
 }

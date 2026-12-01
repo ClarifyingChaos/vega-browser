@@ -130,13 +130,13 @@ private struct ArchiveRowView: View {
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .padding(.vertical, NookDesign.Spacing.sm)
-        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onHoverTracking { hovered in
             withAnimation(NookDesign.Motion.hover(hovered)) { isHovered = hovered }
         }
         .onTapGesture(perform: restore)
-        .contextMenu {
+        .vegaContextMenu {
             Button("Restore", action: restore)
             Button("Remove from Archive", action: remove)
         }

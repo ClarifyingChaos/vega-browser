@@ -52,14 +52,12 @@ struct SpacesSideBarView: View {
                 isSidebarHovered = false
                 windowState.sidebarHoverCount -= 1
             }
-            .contextMenu {
+            .vegaContextMenu {
                 sidebarContextMenu
             }
             // Beside the sidebar, low down, so the panel covers the page rather than the tabs.
-            .popover(
-                isPresented: $showThemeEditor,
-                attachmentAnchor: .point(UnitPoint(x: nookSettings.sidebarPosition == .left ? 1 : 0, y: 0.7)),
-                arrowEdge: nookSettings.sidebarPosition == .left ? .trailing : .leading
+            .vegaPopover(
+                isPresented: $showThemeEditor
             ) {
                 if let space = themeableSpace {
                     SpaceThemeEditor(space: space)
@@ -296,16 +294,16 @@ struct SpacesSideBarView: View {
                 .foregroundColor(.secondary)
             VStack(spacing: NookDesign.Spacing.md) {
                 Text("No Spaces")
-                    .font(.title2)
+                    .font(NookDesign.Font.heading)
                     .fontWeight(.semibold)
                 Text("Create a space to start browsing")
-                    .font(.body)
+                    .font(NookDesign.Font.bodyRegular)
                     .foregroundColor(.secondary)
             }
             Button(action: showSpaceCreationDialog) {
                 Label("Create Space", nookIcon: "plus")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.vegaProminent)
         }
         .padding()
     }
@@ -359,7 +357,7 @@ struct SpacesSideBarView: View {
             }
 
             // FORK: features that otherwise live only in the menu bar.
-            Divider()
+            VegaMenuDivider()
             Button { EaselManager.shared.newEasel() } label: { Label("New Easel", nookIcon: "scribble.variable") }
             Button { browserManager.openLibrary(.easels) } label: { Label("Show Easels", nookIcon: "square.grid.2x2") }
             if !windowState.isIncognito {
@@ -368,7 +366,7 @@ struct SpacesSideBarView: View {
             }
 
             if themeableSpace != nil {
-                Divider()
+                VegaMenuDivider()
 
                 Button {
                     showThemeEditor = true
@@ -377,9 +375,9 @@ struct SpacesSideBarView: View {
                 }
             }
 
-            Divider()
+            VegaMenuDivider()
 
-            Menu {
+            VegaMenu {
                 ForEach(SidebarPosition.allCases) { position in
                     Toggle(isOn: Binding(
                         get: { nookSettings.sidebarPosition == position },
@@ -530,7 +528,7 @@ private struct AgentSpaceRow: View {
 
     var body: some View {
         Button(action: toggle) {
-            HStack(spacing: NookDesign.Spacing.md) {
+            HStack(spacing: NookDesign.Tab.iconInset) {
                 Image(systemName: "sparkles")
                     .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
                     .foregroundStyle(NookDesign.Surface.agentGradient)
@@ -541,11 +539,12 @@ private struct AgentSpaceRow: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isHovering ? .secondary : .tertiary)
-            .padding(.horizontal, NookDesign.Spacing.rowPadding)
-            .frame(height: NookDesign.Size.row)
+            .padding(.leading, NookDesign.Tab.iconInset)
+            .padding(.trailing, NookDesign.Tab.textInset)
+            .frame(height: NookDesign.Tab.height)
             .background(isHovering ? NookDesign.Surface.fill : Color.clear)
-            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
         .onHoverTracking { hovering in

@@ -39,7 +39,7 @@ struct SpaceSwitcherTitle: View {
                 HStack(spacing: 0) {
                     // As in Arc: the row folds the pinned section, the ellipsis holds the space menu.
                     Button(action: { toggleCollapsed(space) }) {
-                        HStack(spacing: NookDesign.Spacing.md) {
+                        HStack(spacing: NookDesign.Tab.iconInset) {
                             // FORK: as in Arc, a plain dot is not drawn; the name stands alone.
                             if showsLeadingIcon(space) {
                                 leadingIcon(space)
@@ -52,7 +52,7 @@ struct SpaceSwitcherTitle: View {
                     }
                     .buttonStyle(.plain)
                     if isHovering, windowState.privateTree == nil {
-                        Menu {
+                        VegaMenu {
                             SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
                         } label: {
                             NookSymbol("ellipsis", size: 16)
@@ -61,13 +61,12 @@ struct SpaceSwitcherTitle: View {
                                 .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                                 .contentShape(Rectangle())
                         }
-                        .menuStyle(.button)
                         .buttonStyle(.plain)
-                        .menuIndicator(.hidden)
                         .fixedSize()
                     }
                 }
-                .padding(.horizontal, NookDesign.Spacing.rowPadding)
+                .padding(.leading, NookDesign.Tab.iconInset)
+                .padding(.trailing, isHovering ? NookDesign.Tab.iconInset : NookDesign.Tab.textInset)
                 // A tab row's height, with no fill of its own: it already sits on the space folder's ground, which
                 // shows the drop (`SpaceView`).
                 .frame(height: NookDesign.Tab.height)
@@ -137,21 +136,14 @@ struct SpaceTitleMenu: View {
 
     var body: some View {
         ForEach(tabs.switchableSpaces(for: windowState)) { space in
-            Button {
-                tabs.setSpace(space.id, in: windowState)
-            } label: {
-                if space.id == current.id {
-                    Label(space.name, nookIcon: "checkmark")
-                } else {
-                    Text(space.name)
-                }
-            }
+            Toggle(space.name, isOn: Binding(get: { space.id == current.id },
+                                             set: { _ in tabs.setSpace(space.id, in: windowState) }))
         }
         // Other people's profiles open in their own window, as in Chrome.
         let others = windowState.isIncognito ? [] : tabs.profiles.filter { $0.id != tabs.profileID(of: windowState) }
         if !others.isEmpty {
-            Divider()
-            Section("Profiles") {
+            VegaMenuDivider()
+            VegaMenuSection("Profiles") {
                 ForEach(others) { profile in
                     Button("Open \(profile.name)\u{2019}s Window", nookIcon: "person.crop.circle") {
                         browserManager.openWindow(forProfile: profile.id)
@@ -159,11 +151,12 @@ struct SpaceTitleMenu: View {
                 }
             }
         }
-        Divider()
+        VegaMenuDivider()
         Button("New Space…", nookIcon: "plus", action: onNewSpace)
         Button("Space Settings", nookIcon: "gearshape") {
             SettingsNavigation.shared.currentSettingsTab = .spaces
             openSettings()
         }
+        .vegaShortcut("customize_space_gradient")
     }
 }

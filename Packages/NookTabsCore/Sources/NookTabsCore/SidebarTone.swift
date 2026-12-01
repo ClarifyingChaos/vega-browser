@@ -20,7 +20,16 @@ public enum SidebarTone {
         }
         let base = base(colour)
         let top = mix(mix(white, base, min(1, 0.6 + 0.5 * strength)), black, 0.04)
-        return (top, mix(white, base, min(1, 0.45 + 0.5 * strength)))
+        return (deepen(top, to: darkestTop), deepen(mix(white, base, min(1, 0.45 + 0.5 * strength)), to: darkestBottom))
+    }
+
+    /// The lightest the two ends may be, so every white tint of `SidebarPalette` reads at 4.5:1 or better.
+    static let darkestTop = 0.12, darkestBottom = 0.14
+
+    private static func deepen(_ colour: ThemeRGB, to luminance: Double) -> ThemeRGB {
+        var out = colour
+        while out.luminance > luminance { out = mix(out, black, 0.03) }
+        return out
     }
 
     static let white = ThemeRGB(r: 1, g: 1, b: 1), black = ThemeRGB(r: 0, g: 0, b: 0)

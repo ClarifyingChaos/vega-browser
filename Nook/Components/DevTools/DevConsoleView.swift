@@ -37,7 +37,7 @@ struct DevConsoleView: View {
 
     private func toolbar(_ capture: DevCapture) -> some View {
         HStack(spacing: NookDesign.Spacing.sm) {
-            Picker("", selection: $filter) {
+            VegaPicker("", selection: $filter) {
                 ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             .labelsHidden()
@@ -47,7 +47,7 @@ struct DevConsoleView: View {
                 .font(NookDesign.Font.secondary)
                 .padding(.horizontal, NookDesign.Spacing.sm)
                 .frame(height: NookDesign.Size.iconButton)
-                .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             Button("Clear", nookIcon: "trash") { capture.clearConsole() }
                 .nookIconButtons()
         }
@@ -108,7 +108,7 @@ struct DevConsoleView: View {
         }
         .padding(.horizontal, NookDesign.Spacing.md)
         .frame(height: NookDesign.Size.chromeControl)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         .padding(NookDesign.Spacing.md)
     }
 }
@@ -157,10 +157,10 @@ private struct DevConsoleRow: View {
                 Text("\(entry.repeatCount)")
                     .font(NookDesign.Font.micro)
                     .padding(.horizontal, NookDesign.Spacing.xs)
-                    .background(Capsule().fill(NookDesign.Surface.fill))
+                    .background(NookDesign.Radius.shape(NookDesign.Radius.xs).fill(NookDesign.Surface.fill))
             }
         }
-        .contextMenu {
+        .vegaContextMenu {
             Button("Send to Agent", action: sendToAgent)
             Button("Copy") {
                 NSPasteboard.general.clearContents()

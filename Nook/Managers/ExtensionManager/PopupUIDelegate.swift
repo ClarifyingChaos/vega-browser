@@ -10,6 +10,7 @@
 import AppKit
 import os
 import WebKit
+import NookUI
 
 // MARK: - Popup Clipboard Handler
 
@@ -112,32 +113,50 @@ class PopupClipboardHandler: NSObject, WKScriptMessageHandler {
 
 class PopupUIDelegate: NSObject, WKUIDelegate {
     weak var webView: WKWebView?
+    /// The pop-up's `window.close()`: this delegate stands where WebKit's own did, which closed it.
+    private let close: () -> Void
 
-    init(webView: WKWebView) {
+    #if os(macOS)
+    private var menus: (any NSObjectProtocol)?
+    #endif
+
+    init(webView: WKWebView, close: @escaping () -> Void) {
         self.webView = webView
+        self.close = close
         super.init()
+        #if os(macOS)
+        // The pop-up's view is WebKit's own, with no way into its right-click menu but this notice as one opens.
+        menus = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { [weak self] note in
+            MainActor.assumeIsolated { self?.draw(note.object as? NSMenu) }
+        }
+        #endif
     }
 
     #if os(macOS)
-    func webView(_ webView: WKWebView, contextMenu: NSMenu) -> NSMenu {
-        let reloadItem = NSMenuItem(
-            title: "Reload Extension Popup",
-            action: #selector(reloadPopup),
-            keyEquivalent: "r"
-        )
-        reloadItem.target = self
+    deinit { menus.map(NotificationCenter.default.removeObserver) }
 
-        let menu = NSMenu()
-        menu.addItem(reloadItem)
-        menu.addItem(.separator())
-        for item in contextMenu.items {
-            menu.addItem(item.copy() as! NSMenuItem)
-        }
-        return menu
+    /// A menu opening over the pop-up is drawn by Vega, with Reload Extension Popup above WebKit's items.
+    @MainActor private func draw(_ menu: NSMenu?) {
+        guard let menu, menu.supermenu == nil, !menu.items.isEmpty, VegaAppKitMenu.isUsed,
+              let webView, let window = webView.window,
+              window.convertToScreen(webView.convert(webView.bounds, to: nil)).contains(NSEvent.mouseLocation) else { return }
+        let point = NSEvent.mouseLocation
+        let own = VegaAppKitMenu.takeOver(menu)
+        let reload = NSMenuItem(title: "Reload Extension Popup", action: #selector(reloadPopup), keyEquivalent: "")
+        reload.target = self
+        own.insertItem(reload, at: 0)
+        own.insertItem(.separator(), at: 1)
+        menu.cancelTrackingWithoutAnimation()
+        DispatchQueue.main.async { VegaAppKitMenu.show(own, over: webView, at: point) }
     }
     #endif
 
+    func webViewDidClose(_ webView: WKWebView) { close() }
+
     @objc private func reloadPopup() {
-        webView?.reload()
+        guard let webView else { return }
+        webView.reload()
+        // Dressed again once the reload has had time to finish.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ExtensionPopupLook.dress(webView) }
     }
 }

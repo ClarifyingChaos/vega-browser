@@ -27,8 +27,8 @@ public struct LinksSettingsView: View {
         Form {
             #if os(macOS)
             Section {
-                Picker("Open in", selection: $settings.externalLinksInMiniWindow) {
-                    Text("Mini window").tag(true)
+                VegaPicker("Open in", selection: $settings.externalLinksInMiniWindow) {
+                    Text("Preview").tag(true)
                     Text("New tab in current Space").tag(false)
                 }
                 .vegaRow("Open in")
@@ -59,7 +59,7 @@ public struct LinksSettingsView: View {
                     } label: {
                         Label("Add Rule", nookIcon: "plus")
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.vega)
 
                     Spacer()
                 }
@@ -68,7 +68,7 @@ public struct LinksSettingsView: View {
             }
         }
         .formStyle(.vega)
-        .sheet(isPresented: $showingAddSheet) {
+        .vegaSheet(isPresented: $showingAddSheet) {
             RuleEditSheet(
                 spaces: tabs.orderedSpaces.filter { !$0.isAgent },
                 rules: nookSettings.siteRoutingRules,
@@ -77,7 +77,7 @@ public struct LinksSettingsView: View {
                 }
             )
         }
-        .sheet(item: $editingRule) { rule in
+        .vegaSheet(item: $editingRule) { rule in
             RuleEditSheet(
                 spaces: tabs.orderedSpaces.filter { !$0.isAgent },
                 rules: nookSettings.siteRoutingRules,
@@ -102,7 +102,7 @@ public struct LinksSettingsView: View {
                         siteRouting?.updateRule(updated)
                     }
                 ))
-                .toggleStyle(.switch)
+                .toggleStyle(.vega)
                 .labelsHidden()
 
                 Button {
@@ -173,13 +173,13 @@ private struct RuleEditSheet: View {
             Form {
                 Section("Website") {
                     TextField("Domain (e.g. github.com)", text: $domain)
-                        .textFieldStyle(.settings)
+                        .textFieldStyle(.vega)
                     TextField("Path prefix (optional, e.g. /myorg)", text: $pathPrefix)
-                        .textFieldStyle(.settings)
+                        .textFieldStyle(.vega)
                 }
 
                 Section("Destination") {
-                    Picker("Space", selection: $selectedSpaceId) {
+                    VegaPicker("Space", selection: $selectedSpaceId) {
                         Text("Select a space").tag(nil as UUID?)
                         ForEach(spaces) { space in
                             Text(space.name)

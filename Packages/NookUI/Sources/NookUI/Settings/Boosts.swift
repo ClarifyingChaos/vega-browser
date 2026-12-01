@@ -154,7 +154,7 @@ public struct BoostPanel: View {
                 .buttonStyle(.plain)
                 .font(NookDesign.Font.title)
                 .foregroundStyle(.secondary)
-                .help("Close")
+                .vegaHelp("Close")
                 .accessibilityLabel("Close Boost panel")
             Spacer(minLength: 0)
             if renaming {
@@ -171,7 +171,7 @@ public struct BoostPanel: View {
                 .buttonStyle(.plain)
                 .font(NookDesign.Font.title)
                 .foregroundStyle(.secondary)
-                .help("Reset to the site's own look")
+                .vegaHelp("Reset to the site's own look")
                 .accessibilityLabel("Reset Boost")
         }
         .padding(.horizontal, NookDesign.Spacing.md)
@@ -181,33 +181,29 @@ public struct BoostPanel: View {
     /// The Boost's name, opening everything about it: this site's other Boosts, on and off, rename,
     /// presets, the library, import and export.
     private var boostMenu: some View {
-        Menu {
+        VegaMenu {
             ForEach(siblings) { boost in
-                Button {
-                    select(boost)
-                } label: {
-                    let title = boost.name.isEmpty ? boost.host : boost.name
-                    let text = boost.isEnabled ? title : "\(title) (off)"
-                    if boost.id == draft.id { Label(text, nookIcon: "checkmark") } else { Text(text) }
-                }
+                let title = boost.name.isEmpty ? boost.host : boost.name
+                Toggle(boost.isEnabled ? title : "\(title) (off)",
+                       isOn: Binding(get: { boost.id == draft.id }, set: { _ in select(boost) }))
             }
             Button("New Boost") {
                 select(Boost(name: "Boost \(siblings.count + 1)", host: draft.host))
             }
-            Divider()
+            VegaMenuDivider()
             Button(draft.isEnabled ? "Turn Off Boost" : "Turn On Boost") { draft.isEnabled.toggle() }
             Button("Rename…") { renaming = true }
             Toggle("Include subdomains", isOn: $draft.includeSubdomains)
-            Menu("Presets") {
+            VegaMenu("Presets") {
                 ForEach(Boost.Preset.allCases, id: \.self) { preset in
                     Button(preset.rawValue) { draft.apply(preset) }
                 }
             }
-            Divider()
+            VegaMenuDivider()
             Button("All Boosts…") { showingLibrary = true }
             Button("Import Boosts…") { importing = true }
             Button("Export Boosts…") { exporting = true }.disabled(settings.boosts.isEmpty)
-            Divider()
+            VegaMenuDivider()
             Button("Delete Boost", role: .destructive, action: delete)
         } label: {
             HStack(spacing: NookDesign.Spacing.xs) {
@@ -220,11 +216,9 @@ public struct BoostPanel: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .fixedSize()
-        .help(draft.host)
+        .vegaHelp(draft.host)
         .accessibilityLabel("Boost options")
     }
 
@@ -279,7 +273,7 @@ public struct BoostPanel: View {
             slider("circle.lefthalf.filled", "Contrast", $draft.contrast, Boost.contrastRange, percent: true)
         }
         .padding(NookDesign.Spacing.md)
-        .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 
     private func tile(_ symbol: String, _ help: String, isOn: Bool, enabled: Bool = true, action: @escaping () -> Void) -> some View {
@@ -291,12 +285,12 @@ public struct BoostPanel: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: tileHeight)
                 .background(isOn ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill,
-                            in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                            in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(BoostPress())
         .disabled(!enabled)
-        .help(help)
+        .vegaHelp(help)
         .accessibilityLabel(help)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -326,7 +320,7 @@ public struct BoostPanel: View {
     ]
 
     private func specimen(_ choice: FontChoice) -> Font {
-        choice.css == "-apple-system" ? .system(size: 20) : .custom(choice.css, size: 20)
+        choice.css == "-apple-system" ? NookDesign.Font.ui(20) : .custom(choice.css, size: 20)
     }
 
     /// Arc's type card: every face as an "Aa" in itself; the first keeps the site's own font.
@@ -345,17 +339,17 @@ public struct BoostPanel: View {
                     .foregroundStyle(selected ? .primary : .secondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: tileHeight - NookDesign.Spacing.xs)
-                    .background(selected ? NookDesign.Surface.selection : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .background(selected ? NookDesign.Surface.selection : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(BoostPress())
-                .help(choice.label)
+                .vegaHelp(choice.label)
                 .accessibilityLabel(choice.label)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(NookDesign.Spacing.sm)
-        .background(NookDesign.Surface.previewCard, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .background(NookDesign.Surface.previewCard, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         .nookElevation(.raised)
     }
 
@@ -391,8 +385,8 @@ public struct BoostPanel: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: tileHeight)
-            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(BoostPress())
     }
@@ -421,7 +415,7 @@ public struct BoostPanel: View {
             .scrollContentBackground(.hidden)
             .padding(NookDesign.Spacing.xs)
             .frame(height: 120)
-            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .onChange(of: text.wrappedValue) { _, new in
                 if new.utf8.count > limit { text.wrappedValue = String(new.prefix(limit)) }
             }
@@ -438,7 +432,7 @@ public struct BoostPanel: View {
         rowButton(zapping ? "Click an element" : "Zap", trailing: zapping ? "esc" : "\(zapCount)") {
             zapping ? cancelZap() : startZap()
         }
-        .contextMenu {
+        .vegaContextMenu {
             Button("Undo Last Zap") {
                 if let lastZap, let i = draft.zaps.lastIndex(of: lastZap) { draft.zaps.remove(at: i) }
                 lastZap = nil
@@ -464,11 +458,11 @@ public struct BoostPanel: View {
                 }
             }
         }
-        .contextMenu {
+        .vegaContextMenu {
             Button("Clear Focus") { draft.focus = "" }
                 .disabled(draft.focus.isEmpty)
         }
-        .help("Dim everything except one part of the page")
+        .vegaHelp("Dim everything except one part of the page")
     }
 
     private var codeRow: some View {
@@ -484,8 +478,8 @@ public struct BoostPanel: View {
             }
             .padding(.horizontal, NookDesign.Spacing.lg)
             .frame(height: tileHeight)
-            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(BoostPress())
     }
@@ -536,7 +530,7 @@ public struct BoostPanel: View {
                     if boost.id == draft.id { draft.isEnabled = on; baseline.isEnabled = on }
                 }
             ))
-            .toggleStyle(.switch).controlSize(.mini).labelsHidden()
+            .toggleStyle(.vega).controlSize(.mini).labelsHidden()
 
             Button {
                 select(boost)
@@ -562,7 +556,7 @@ public struct BoostPanel: View {
             .accessibilityLabel("Delete \(boost.name.isEmpty ? boost.host : boost.name)")
         }
         .padding(NookDesign.Spacing.sm)
-        .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 
     // MARK: - Actions
@@ -633,7 +627,7 @@ public struct BoostPanel: View {
     private func slider(_ icon: String, _ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, percent: Bool) -> some View {
         HStack(spacing: NookDesign.Spacing.sm) {
             Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary)
-            Slider(value: value, in: range).accessibilityLabel(title)
+            VegaSlider(title, value: value, in: range)
             Text("\(Int((value.wrappedValue * 100).rounded()))%")
                 .font(NookDesign.Font.secondary)
                 .monospacedDigit()

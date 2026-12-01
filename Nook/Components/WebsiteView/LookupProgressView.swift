@@ -56,7 +56,7 @@ struct LookupProgressView: View {
             .frame(maxWidth: Self.textWidth, alignment: .leading)
             .padding(Self.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(NSColor.windowBackgroundColor))
+            .background(NookDesign.Surface.page)
             .animation(NookDesign.Motion.settle, value: stage)
         }
     }
@@ -77,7 +77,7 @@ struct LookupProgressView: View {
                     .truncatingRemainder(dividingBy: NookDesign.Motion.wavePeriod)
                     / NookDesign.Motion.wavePeriod * 2 * .pi
             )
-            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, lineCap: .round))
+            .stroke(NookDesign.Surface.accent, style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, lineCap: .round))
         }
         .frame(height: NookDesign.Size.waveAmplitude * 4)
         .accessibilityHidden(true)

@@ -33,10 +33,10 @@ struct LinkStatusBar: View {
                 .lineLimit(1)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
-                .background(.ultraThickMaterial)
-                .clipShape(Capsule())
+                .background(.vegaPanel)
+                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
                 .overlay(
-                    Capsule()
+                    NookDesign.Radius.shape(NookDesign.Radius.sm)
                         .stroke(borderColor, lineWidth: 1)
                 )
                 .opacity(shouldShow ? 1 : 0)
@@ -231,7 +231,7 @@ struct WebsiteView: View {
                         // time during playback.
                         .background(
                             webViewClipShape
-                                .fill(shouldShowSplit ? Color.clear : Color(nsColor: .windowBackgroundColor))
+                                .fill(shouldShowSplit ? Color.clear : NookDesign.Surface.page)
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // Critical: Use allowsHitTesting to prevent SwiftUI from intercepting mouse events
@@ -363,7 +363,7 @@ private struct AgentFrame: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, NookDesign.Spacing.md)
                     .padding(.vertical, NookDesign.Spacing.xs)
-                    .background(NookDesign.Surface.agentGradient, in: Capsule())
+                    .background(NookDesign.Surface.agentGradient, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                     .padding(.top, NookDesign.Spacing.md)
             }
             .allowsHitTesting(false)
@@ -1042,7 +1042,7 @@ private class ContainerView: NSView {
 
     private func updateBackground() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = showsSplit ? NSColor.clear.cgColor : (pageColor ?? NSColor.windowBackgroundColor).cgColor
+            layer?.backgroundColor = showsSplit ? NSColor.clear.cgColor : (pageColor ?? NSColor(NookDesign.Surface.page)).cgColor
         }
     }
 

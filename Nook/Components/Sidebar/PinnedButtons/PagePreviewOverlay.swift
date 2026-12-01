@@ -105,7 +105,7 @@ struct PagePreviewOverlay: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
         }
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }

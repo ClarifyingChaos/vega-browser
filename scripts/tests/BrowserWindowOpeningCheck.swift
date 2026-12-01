@@ -5,6 +5,7 @@
 import AppKit
 import NookSettings
 import NookWeb
+import NookTabsCore
 @testable import Nook
 
 @main
@@ -26,7 +27,7 @@ struct BrowserWindowOpeningCheck {
         let organizer = TabOrganizerManager()
         var registrations: [UUID: Int] = [:]
 
-        precondition(settings.externalLinksInMiniWindow, "New and upgrading users default to mini windows")
+        precondition(settings.externalLinksInMiniWindow, "New and upgrading users default to the preview")
         settings.externalLinksInMiniWindow = false
         precondition(!NookSettingsService().externalLinksInMiniWindow, "The external-link preference must persist")
         settings.externalLinksInMiniWindow = true
@@ -94,45 +95,42 @@ struct BrowserWindowOpeningCheck {
         precondition(reused.window != nil && reused.spaceID != nil)
         closeBrowserWindows()
 
-        // Mini-window promotion uses the same path, including when every browser window is closed.
+        // A link shown in the preview opens a window when every one is closed, and moves to a tab from there.
         settings.externalLinksInMiniWindow = true
-        manager.presentExternalURL(URL(string: "about:blank#mini")!)
-        precondition(registry.windows.isEmpty)
-
-        let mini = app.windows.compactMap { $0 as? MiniBrowserWindow }.first!
-
-        mini.openInSpaceAction!()
+        manager.presentExternalURL(URL(string: "about:blank#preview")!)
         precondition(registry.windows.count == 1)
-        precondition(manager.tabs.tree.items.values.contains { $0.url?.fragment == "mini" })
+
+        let previewWindow = registry.activeWindow!
+
+        precondition(manager.peekManager.page(in: previewWindow.id)?.url.fragment == "preview")
+        manager.peekManager.moveToNewTab(in: previewWindow.id)
+        precondition(manager.peekManager.page(in: previewWindow.id) == nil)
+        precondition(manager.tabs.tree.items.values.contains { $0.url?.fragment == "preview" })
         closeBrowserWindows()
 
-        // The button's named Space stays the destination after the source window switches Spaces.
+        // A newer preview covers the earlier one, which returns; each runs its `closed` once.
         let source = manager.createNewWindow()!
-        let firstSpace = manager.tabs.orderedSpaces.first!.id
-        let originalSpace = manager.tabs.createSpace(name: "Work", icon: "briefcase", accentHex: "#777777", after: firstSpace)!
-        let originalSpaceName = manager.tabs.space(originalSpace)!.name
-        let otherSpace = manager.tabs.createSpace(name: "Personal", icon: "house", accentHex: "#777777", after: originalSpace)!
-        let stickyURL = URL(string: "about:blank#sticky-space")!
+        let profile = manager.tabs.profile(forSpace: source.spaceID!)!
+        var closed: [String] = []
 
-        precondition(originalSpace != manager.tabs.orderedSpaces.first!.id,
-                     "The captured Space must differ from the first Space to detect an incorrect fallback")
-        manager.tabs.setSpace(originalSpace, in: source)
-        manager.externalMiniWindowManager.present(url: stickyURL)
+        func detached(_ name: String) -> PageSession {
+            manager.tabs.openDetached(url: URL(string: "about:blank#\(name)")!, profile: profile, in: source)
+        }
 
-        let stickyMini = app.windows.compactMap { $0 as? MiniBrowserWindow }.first { $0.isVisible }!
-        let openItem = stickyMini.toolbar!.items.first { $0.itemIdentifier.rawValue == "com.nook.miniwindow.openInSpace" }!
+        let earlier = detached("sign-in"), later = detached("popup")
 
-        precondition(openItem.title == "Open in \(originalSpaceName)")
-        manager.tabs.setSpace(otherSpace, in: source)
-        precondition(source.spaceID == otherSpace)
-        precondition(openItem.title == "Open in \(originalSpaceName)")
-        stickyMini.openInSpaceAction!()
-
-        let stickyTabs = manager.tabs.tree.items.values.filter { $0.url == stickyURL }
-
-        precondition(registry.activeWindow === source && source.spaceID == originalSpace)
-        precondition(stickyTabs.count == 1 && manager.tabs.spaceID(of: stickyTabs[0].id) == originalSpace,
-                     "The mini page must open in the Space named by its button, even after the source window switches")
+        manager.peekManager.present(earlier) { closed.append("sign-in") }
+        manager.peekManager.present(later) { closed.append("popup") }
+        precondition(manager.peekManager.page(in: source.id) === later && manager.peekManager.isCovered(earlier))
+        later.onClose?()
+        precondition(manager.peekManager.page(in: source.id) === earlier && closed == ["popup"])
+        manager.peekManager.present(detached("third")) { closed.append("third") }
+        earlier.onClose?()
+        precondition(manager.peekManager.page(in: source.id)?.url.fragment == "third" && closed == ["popup", "sign-in"],
+                     "A covered page can close itself without closing what covers it")
+        manager.peekManager.present(detached("fourth")) { closed.append("fourth") }
+        manager.peekManager.dismissAll(in: source.id)
+        precondition(manager.peekManager.page(in: source.id) == nil && closed == ["popup", "sign-in", "fourth", "third"])
         try await Task.sleep(for: .milliseconds(200))
         closeBrowserWindows()
 
@@ -191,16 +189,16 @@ struct BrowserWindowOpeningCheck {
         precondition(registrations.values.allSatisfy { $0 == 1 })
         closeBrowserWindows()
 
-        // A link from another app skips a focused private window in mini-window mode too.
+        // A link from another app skips a focused private window in preview mode too.
         let privateSource = manager.createIncognitoWindow()!
-        let privateURL = URL(string: "about:blank#mini-outside-private")!
+        let privateURL = URL(string: "about:blank#preview-outside-private")!
 
         manager.presentExternalURL(privateURL)
 
-        let privateMini = app.windows.compactMap { $0 as? MiniBrowserWindow }.first { $0.isVisible }!
+        let regular = registry.activeWindow!
 
-        privateMini.openInSpaceAction!()
-        precondition(registry.activeWindow?.isIncognito == false)
+        precondition(!regular.isIncognito && manager.peekManager.page(in: privateSource.id) == nil)
+        manager.peekManager.moveToNewTab(in: regular.id)
         precondition(privateSource.privateTree?.items.values.contains { $0.url == privateURL } != true)
         precondition(manager.tabs.tree.items.values.contains { $0.url == privateURL })
         try await Task.sleep(for: .milliseconds(200))
@@ -248,7 +246,7 @@ struct BrowserWindowOpeningCheck {
         }
 
         UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
-        print("Browser window opening checks passed: readiness, reuse, distinct windows, registration, external bursts, mini promotion, routing, private exclusion, regular-window recency, and saved-window restoration")
+        print("Browser window opening checks passed: readiness, reuse, distinct windows, registration, external bursts, previews, routing, private exclusion, regular-window recency, and saved-window restoration")
         exit(0)
     }
 }

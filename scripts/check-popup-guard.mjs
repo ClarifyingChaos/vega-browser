@@ -19,6 +19,8 @@ function page(from, link, reports = [], clicked = true, isActive = false) {
         HTMLAnchorElement: Object.assign(function () {}, { prototype: { click() {}, dispatchEvent() {} } }),
     };
     vm.runInNewContext(source, context);
+    // A page writing this for itself must change nothing: only the app's own answer allows a site.
+    window.__vegaAllowPopups = true;
     const anchor = link ? { href: link, getBoundingClientRect: () => ({ width: 1, height: 1 }) } : null;
     if (clicked) clicks[0]({ isTrusted: true, target: { closest: () => anchor } });
     return (to) => window.open(to) === "opened";

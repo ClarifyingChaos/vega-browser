@@ -49,7 +49,7 @@ public struct SettingsGeneralTab: View {
             // (the window in front to begin with).
             if tabs.profiles.count > 1 {
                 Section {
-                    Picker("Profile", selection: Binding(get: { accountProfile ?? currentProfileID }, set: { accountProfile = $0 })) {
+                    VegaPicker("Profile", selection: Binding(get: { accountProfile ?? currentProfileID }, set: { accountProfile = $0 })) {
                         ForEach(tabs.profiles) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
                     .vegaRow("Profile")
@@ -71,7 +71,7 @@ public struct SettingsGeneralTab: View {
                 #if os(macOS)
                 Toggle("Keep videos playing in the sidebar", isOn: $settings.autoPictureInPicture)
                 #endif
-                Picker("Archive tabs after", selection: $settings.archiveAfter) {
+                VegaPicker("Archive tabs after", selection: $settings.archiveAfter) {
                     Text("12 hours").tag(12)
                     Text("24 hours").tag(24)
                     Text("7 days").tag(168)
@@ -87,7 +87,7 @@ public struct SettingsGeneralTab: View {
                 #if os(macOS)
                 OpenAtLoginToggle()
                 #endif
-                Picker("On Startup", selection: Binding(
+                VegaPicker("On Startup", selection: Binding(
                     get: { nookSettings.startupLoadMode },
                     set: { nookSettings.startupLoadMode = $0 }
                 )) {
@@ -115,7 +115,7 @@ public struct SettingsGeneralTab: View {
             #endif
 
             Section {
-                Picker("Tab Management", selection: Binding(
+                VegaPicker("Tab Management", selection: Binding(
                     get: { nookSettings.tabManagementMode },
                     set: { nookSettings.tabManagementMode = $0 }
                 )) {
@@ -148,7 +148,7 @@ public struct SettingsGeneralTab: View {
                     .padding(.vertical, NookDesign.Spacing.xs)
                     .background(
                         NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(selectedSite == entry.id ? Color.accentColor.opacity(0.25) : .clear)
+                            .fill(selectedSite == entry.id ? NookDesign.Surface.accent.opacity(0.25) : .clear)
                     )
                     .contentShape(Rectangle())
                     .onTapGesture { selectedSite = selectedSite == entry.id ? nil : entry.id }
@@ -157,7 +157,7 @@ public struct SettingsGeneralTab: View {
 
                 HStack(spacing: NookDesign.Spacing.sm) {
                     Button { showingAddSite = true } label: { Image(systemName: "plus") }
-                        .help("Add Site")
+                        .vegaHelp("Add Site")
                         .accessibilityLabel("Add Site")
                     Button {
                         if let id = selectedSite {
@@ -166,7 +166,7 @@ public struct SettingsGeneralTab: View {
                         }
                     } label: { Image(systemName: "minus") }
                         .disabled(selectedSite == nil)
-                        .help("Remove Site")
+                        .vegaHelp("Remove Site")
                         .accessibilityLabel("Remove Site")
                     Spacer()
                     Button("Reset to Defaults") {
@@ -174,18 +174,18 @@ public struct SettingsGeneralTab: View {
                         selectedSite = nil
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.vega)
             } header: {
                 Text("Site Search")
             }
         }
         .formStyle(.vega)
-        .sheet(isPresented: $showingAddSite) {
+        .vegaSheet(isPresented: $showingAddSite) {
             SiteSearchEntryEditor(entry: nil) { newEntry in
                 nookSettings.siteSearchEntries.append(newEntry)
             }
         }
-        .sheet(isPresented: $showingAddEngine) {
+        .vegaSheet(isPresented: $showingAddEngine) {
             CustomSearchEngineEditor { newEngine in
                 nookSettings.customSearchEngines.append(newEngine)
             }
@@ -247,7 +247,7 @@ private struct SyncSection: View {
                 }
             }
             if sync.isEnabled {
-                Picker("Sync with", selection: Binding(get: { sync.backend }, set: { sync.backend = $0 })) {
+                VegaPicker("Sync with", selection: Binding(get: { sync.backend }, set: { sync.backend = $0 })) {
                     ForEach(SyncCoordinator.Backend.available) { Text($0.title).tag($0) }
                 }
                 .vegaRow("Sync with")
@@ -353,10 +353,10 @@ private struct SyncSection: View {
                 if sync.hasPassphrase { lockingOut = device.name }
             }
         }
-        .sheet(isPresented: $askingPassphrase) { SyncPassphraseSheet(sync: sync, changing: false) }
-        .sheet(isPresented: $settingUpPassphrase) { SyncPassphraseSheet(sync: sync, changing: false, sealOnly: true) }
-        .sheet(isPresented: $changingPassphrase) { SyncPassphraseSheet(sync: sync, changing: true) }
-        .sheet(isPresented: Binding(get: { lockingOut != nil }, set: { if !$0 { lockingOut = nil } })) {
+        .vegaSheet(isPresented: $askingPassphrase) { SyncPassphraseSheet(sync: sync, changing: false) }
+        .vegaSheet(isPresented: $settingUpPassphrase) { SyncPassphraseSheet(sync: sync, changing: false, sealOnly: true) }
+        .vegaSheet(isPresented: $changingPassphrase) { SyncPassphraseSheet(sync: sync, changing: true) }
+        .vegaSheet(isPresented: Binding(get: { lockingOut != nil }, set: { if !$0 { lockingOut = nil } })) {
             SyncPassphraseSheet(sync: sync, changing: true, reason: "Set a new passphrase so \(lockingOut ?? "the removed Mac") can't read what you sync from now on, even before it deletes its own copy.")
         }
     }
@@ -458,7 +458,7 @@ public struct SyncPassphraseSheet: View {
                 Section {
                     HStack {
                         TextField("Passphrase", text: $passphrase)
-                            .font(.body.monospaced())
+                            .font(NookDesign.Font.bodyRegular.monospaced())
                             .onChange(of: passphrase) { copied = false }
                         if !entering {
                             Button("Suggest") { passphrase = PasswordSyncMeta.suggestedPassphrase() }

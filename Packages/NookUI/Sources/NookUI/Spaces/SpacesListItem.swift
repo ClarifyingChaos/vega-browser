@@ -73,9 +73,9 @@ struct SpacesListItem: View {
                 if !Task.isCancelled { showsName = true }
             }
         }
-        .popover(isPresented: $showsName, arrowEdge: .top) {
+        .vegaPopover(isPresented: $showsName, arrowEdge: .top) {
             Text(space.name)
-                .font(.callout)
+                .font(NookDesign.Font.secondary)
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .padding(.vertical, NookDesign.Spacing.sm)
         }
@@ -124,22 +124,22 @@ private struct SpaceMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .popover(isPresented: $showThemePicker, arrowEdge: .top) {
+            .vegaPopover(isPresented: $showThemePicker, arrowEdge: .top) {
                 SpaceThemeEditor(space: space)
                     .environment(tabs)
             }
-            .popover(isPresented: $showsIconPicker) {
+            .vegaPopover(isPresented: $showsIconPicker) {
                 SpaceIconPicker(icon: Binding(
                     get: { tabs.space(space.id)?.icon ?? space.icon },
                     set: { tabs.updateSpace(space.id, name: nil, icon: $0, accentHex: nil) }
                 ), onSelect: { showsIconPicker = false })
             }
-            .contextMenu {
+            .vegaContextMenu {
                 if !space.isAgent {
                     Button("Change Icon or Emoji…", systemImage: "face.smiling") {
                         DispatchQueue.main.async { showsIconPicker = true }
                     }
-                    Divider()
+                    VegaMenuDivider()
                 }
                 SpaceContextMenu(
                     space: space,

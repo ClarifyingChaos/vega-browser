@@ -28,6 +28,7 @@ struct BrowserColdLaunchCheck {
         var device = DeviceState()
 
         settings.didFinishOnboarding = true
+        defaults.set(true, forKey: "fork.tour.seen") // the welcome tour is a window of its own
         settings.externalLinksInMiniWindow = routed
         tree.createSpace(id: work, name: "Work", icon: "briefcase", accentHex: "#777777", after: personal)
         settings.siteRoutingRules = routed ? [SiteRoutingRule(domain: "window-check.invalid", targetSpaceId: work)] : []
@@ -43,15 +44,14 @@ struct BrowserColdLaunchCheck {
             let state = store.load()
             let tabs = state.tree.items.values.filter { $0.url == incoming }
             let windows = NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }
-            let minis = NSApp.windows.filter { $0.isVisible && $0 is MiniBrowserWindow }
             let nativeTabs = windows.contains { ($0.tabbedWindows?.count ?? 0) > 1 }
             let tabbingDisabled = !NSWindow.allowsAutomaticWindowTabbing && windows.allSatisfy { $0.tabbingMode == .disallowed }
             let targetCorrect = tabs.count == 1 && (!routed || state.tree.spaceID(of: tabs[0].id) == work)
             let passed = windows.count == expectedWindows && state.device.windows.count == expectedWindows
-                && minis.isEmpty && targetCorrect && !nativeTabs && tabbingDisabled
+                && targetCorrect && !nativeTabs && tabbingDisabled
             let result: [String: Any] = ["passed": passed, "scenario": scenario,
                 "visibleWindows": windows.count, "savedWindows": state.device.windows.count,
-                "urlOccurrences": tabs.count, "miniWindows": minis.count, "targetCorrect": targetCorrect,
+                "urlOccurrences": tabs.count, "targetCorrect": targetCorrect,
                 "nativeWindowTabs": nativeTabs, "nativeTabbingDisabled": tabbingDisabled]
 
             try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]).write(to: report)

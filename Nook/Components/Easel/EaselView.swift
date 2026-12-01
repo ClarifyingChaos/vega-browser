@@ -9,17 +9,15 @@
 //
 
 import SwiftUI
+import NookUI
+import NookDesign
 import UniformTypeIdentifiers
 
 /// The easel's colours: a light grey desk with white cards, or a dark one with raised grey cards.
 private enum EaselPalette {
-    static let desk = Color(nsColor: NSColor(name: nil) { $0.isDark ? NSColor(white: 0.13, alpha: 1) : NSColor(white: 0.935, alpha: 1) })
-    static let card = Color(nsColor: NSColor(name: nil) { $0.isDark ? NSColor(white: 0.21, alpha: 1) : .white })
-    static let chrome = Color(nsColor: NSColor(name: nil) { $0.isDark ? NSColor(white: 0.17, alpha: 1) : NSColor(white: 0.985, alpha: 1) })
-}
-
-private extension NSAppearance {
-    var isDark: Bool { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+    static var desk: Color { NookDesign.Surface.page }
+    static var card: Color { NookDesign.Surface.raised }
+    static var chrome: Color { NookDesign.Surface.side }
 }
 
 struct EaselView: View {
@@ -83,12 +81,12 @@ struct EaselView: View {
             TextField("Untitled Easel", text: Binding(get: { easel?.name ?? "" }, set: { name in store.mutate(easelID) { $0.name = name } }))
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
-                .font(.system(size: 19, weight: .semibold, design: .serif))
+                .font(NookDesign.Font.ui(19, .semibold))
                 .frame(maxWidth: 360)
             HStack {
                 Spacer()
                 let count = easel?.items.count ?? 0
-                Text(count == 1 ? "1 card" : "\(count) cards").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                Text(count == 1 ? "1 card" : "\(count) cards").font(NookDesign.Font.ui(11, .medium)).foregroundStyle(.secondary)
             }
             .padding(.trailing, 18)
         }
@@ -101,17 +99,17 @@ struct EaselView: View {
     private var toolRail: some View {
         VStack(spacing: 4) {
             RailButton(title: "Note", symbol: "text.alignleft") { addNote() }
-            Menu {
+            VegaMenu {
                 Button("Add This Page") { addCurrentPage() }.disabled(currentPage() == nil)
                 Button("Add Link from Clipboard") { addClipboardLink() }
             } label: { RailLabel(title: "Link", symbol: "link") }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .buttonStyle(.plain).fixedSize()
             RailButton(title: "To-do", symbol: "checklist") { addTodo() }
             RailButton(title: "Image", symbol: "photo") { chooseImage() }
         }
         .padding(.vertical, 8).padding(.horizontal, 6)
-        .background(EaselPalette.chrome, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
+        .background(EaselPalette.chrome, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
     }
 
@@ -231,11 +229,11 @@ private struct RailLabel: View {
     var body: some View {
         VStack(spacing: 3) {
             Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(height: 18)
-            Text(title).font(.system(size: 10, weight: .medium))
+            Text(title).font(NookDesign.Font.ui(10, .medium))
         }
         .foregroundStyle(.primary.opacity(0.78))
         .frame(width: 48, height: 46)
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }
 
@@ -247,7 +245,7 @@ private struct RailButton: View {
     var body: some View {
         Button(action: action) { RailLabel(title: title, symbol: symbol) }
             .buttonStyle(.plain)
-            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .onHover { hovering = $0 }
     }
 }
@@ -282,7 +280,7 @@ struct EaselCard: View {
 
     private var width: Double { max(140, item.w + resize.width) }
     private var height: Double { max(item.kind == .link ? 150 : 64, item.h + resize.height) }
-    private let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    private let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
 
     /// Page and picture cards move by any part of them; notes and lists hold text, so they move by the strip along the top.
     private var movesFromBody: Bool { item.kind == .link || item.kind == .image }
@@ -313,18 +311,18 @@ struct EaselCard: View {
             .frame(width: width, height: height)
             .background(EaselPalette.card, in: shape)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: selected ? 2 : 0.75))
+            .overlay(shape.strokeBorder(selected ? NookDesign.Surface.accent : Color.primary.opacity(0.08), lineWidth: selected ? 2 : 0.75))
             .shadow(color: .black.opacity(selected ? 0.22 : 0.10), radius: selected ? 10 : 5, y: 2)
             .overlay(alignment: .top) { if !movesFromBody { gripStrip } }
             .overlay(alignment: .bottomTrailing) { resizeHandle }
             .offset(x: item.x + drag.width, y: item.y + drag.height)
             .gesture(moveGesture, isEnabled: movesFromBody)
             .pointerStyle(holding ? .grabActive : (movesFromBody ? .grabIdle : nil))
-            .contextMenu {
+            .vegaContextMenu {
                 if let text = item.url, let url = URL(string: text) {
                     Button("Open Page") { open(url) }
                     Button("Copy Link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
-                    Divider()
+                    VegaMenuDivider()
                 }
                 Button("Remove from Easel", role: .destructive, action: remove)
             }
@@ -336,7 +334,7 @@ struct EaselCard: View {
             ZStack(alignment: .topLeading) {
                 if item.text.isEmpty { Text("Write something…").foregroundStyle(.tertiary).padding(.top, 22).padding(.leading, 12).allowsHitTesting(false) }
                 TextEditor(text: Binding(get: { item.text }, set: { text in update { $0.text = text } }))
-                    .font(.system(size: 14))
+                    .font(NookDesign.Font.ui(14))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
                     .padding(.horizontal, 8).padding(.bottom, 8).padding(.top, 14)
@@ -364,12 +362,12 @@ struct EaselCard: View {
                 .clipped()
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.text.isEmpty ? (pageHost.isEmpty ? "Page" : pageHost) : item.text)
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary).lineLimit(2)
+                    .font(NookDesign.Font.ui(13, .semibold)).foregroundStyle(.primary).lineLimit(2)
                 HStack(spacing: 4) {
                     Image(systemName: "link").font(.system(size: 9, weight: .semibold))
                     Text(pageHost).lineLimit(1)
                 }
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.accentColor)
+                .font(NookDesign.Font.ui(11, .medium)).foregroundStyle(NookDesign.Surface.accent)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -387,10 +385,10 @@ struct EaselCard: View {
             Image(nsImage: image).resizable().scaledToFill().frame(minWidth: 0, minHeight: 0)
         } else {
             ZStack {
-                LinearGradient(colors: [Color.accentColor.opacity(0.18), Color.accentColor.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [NookDesign.Surface.accent.opacity(0.18), NookDesign.Surface.accent.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 VStack(spacing: 6) {
-                    Image(systemName: "globe").font(.system(size: 24, weight: .light)).foregroundStyle(Color.accentColor.opacity(0.8))
-                    Text(pageHost).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Image(systemName: "globe").font(.system(size: 24, weight: .light)).foregroundStyle(NookDesign.Surface.accent.opacity(0.8))
+                    Text(pageHost).font(NookDesign.Font.ui(11, .medium)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
@@ -403,7 +401,7 @@ struct EaselCard: View {
         return VStack(alignment: .leading, spacing: 6) {
             TextField("To-do list", text: Binding(get: { item.text }, set: { text in update { $0.text = text } }))
                 .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .semibold, design: .serif))
+                .font(NookDesign.Font.ui(14, .semibold))
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(todos) { todo in
@@ -412,14 +410,14 @@ struct EaselCard: View {
                                 update { change in if let i = change.todos?.firstIndex(where: { $0.id == todo.id }) { change.todos?[i].done.toggle() } }
                             } label: {
                                 Image(systemName: todo.done ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 14)).foregroundStyle(todo.done ? Color.accentColor : .secondary)
+                                    .font(.system(size: 14)).foregroundStyle(todo.done ? NookDesign.Surface.accent : .secondary)
                             }
                             .buttonStyle(.plain)
                             TextField("Item", text: Binding(
                                 get: { todo.text },
                                 set: { text in update { change in if let i = change.todos?.firstIndex(where: { $0.id == todo.id }) { change.todos?[i].text = text } } }))
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(NookDesign.Font.ui(13))
                                 .strikethrough(todo.done)
                                 .foregroundStyle(todo.done ? .secondary : .primary)
                                 .onSubmit { addTodo(after: todo.id) }
@@ -430,7 +428,7 @@ struct EaselCard: View {
                         }
                     }
                     Button { addTodo(after: todos.last?.id) } label: {
-                        Label("Add item", systemImage: "plus").font(.system(size: 12, weight: .medium))
+                        Label("Add item", systemImage: "plus").font(NookDesign.Font.ui(12, .medium))
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 2)
                 }

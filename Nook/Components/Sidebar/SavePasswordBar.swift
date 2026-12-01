@@ -26,7 +26,7 @@ struct SavePasswordBar: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 32, height: 32)
-                        .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .background(NookDesign.Surface.accent.gradient, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                         .accessibilityHidden(true)
                     Text(pending.isUpdate ? "Update Password?" : "Save Password?")
                         .font(NookDesign.Font.title)
@@ -50,7 +50,7 @@ struct SavePasswordBar: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.white.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
 
                 // What can be done: the main answer first and widest, the other two quieter.
                 VStack(spacing: 8) {
@@ -58,7 +58,7 @@ struct SavePasswordBar: View {
                         Text(pending.isUpdate ? "Update Password" : "Save Password")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.vegaProminent)
                     .keyboardShortcut(.defaultAction)
 
                     Button("Not Now") { prompter.dismiss() }
@@ -76,7 +76,7 @@ struct SavePasswordBar: View {
                 .controlSize(.large)
             }
             .padding(14)
-            .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg), bare: isBare)
+            .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
             .padding(.horizontal, NookDesign.Spacing.sidebarInset)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .accessibilityElement(children: .contain)
@@ -89,11 +89,11 @@ struct SavePasswordBar: View {
 private struct OnDarkSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .medium))
+            .font(NookDesign.Font.ui(13, .medium))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 28)
             .padding(.vertical, 2)
-            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.28 : 0.15)))
-            .contentShape(Capsule())
+            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.white.opacity(configuration.isPressed ? 0.28 : 0.15)))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }

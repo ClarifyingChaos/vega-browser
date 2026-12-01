@@ -14,8 +14,8 @@ extension TabsController {
     // MARK: - Open
 
     /// Creates a tab for `url`: at the top of `parent` when one is given; as the last child of
-    /// `opener`, the tab whose page opened the link (`childTabPosition`, when nesting is on); else right below the
-    /// window's selected tab (`newTabPosition`). `.newTab` selects it, `.background` leaves
+    /// `opener`, the tab whose page opened the link (`childTabPosition`, when nesting is on); else at the top of the
+    /// tabs section (`newTabPosition`). `.newTab` selects it, `.background` leaves
     /// selection alone and loads nothing, `.replaceCurrent` loads `url` in the selected page.
     /// `title` stands in for the page title until the page loads.
     @discardableResult
@@ -27,7 +27,7 @@ extension TabsController {
         }
         guard let position = parent.map({ ($0, UUID?.none) })
                 ?? opener.flatMap({ childTabPosition(in: window, opener: $0) })
-                ?? newTabPosition(in: window, after: window.selectedItemID)
+                ?? newTabPosition(in: window)
         else { return nil }
         let id = UUID()
         let created = perform(owner(of: window), "open") {
@@ -51,18 +51,9 @@ extension TabsController {
         }
     }
 
-    /// Where a new tab goes: right below `anchor` when it is a tab in the window's tabs section,
-    /// else the top of that section. A pinned tab or favorite keeps its section to itself.
-    /// A new tab is no one's child, so an anchor inside a trail places it below the trail's top tab.
-    func newTabPosition(in window: BrowserWindowState, space: UUID? = nil, after anchor: UUID?) -> (Parent, UUID?)? {
-        guard let spaceID = space ?? window.spaceID else { return nil }
-        let source = tree(owner(of: window))
-        if let anchor, var item = source.item(anchor), !item.isFolder,
-           source.scope(of: anchor) == .device, source.spaceID(of: anchor) == spaceID {
-            while let host = source.trailParent(of: item.id).flatMap(source.item) { item = host }
-            return (item.parent, item.id)
-        }
-        return (.tabs(spaceID: spaceID), nil)
+    /// Where a new tab goes: above every other tab in the window's tabs section.
+    func newTabPosition(in window: BrowserWindowState, space: UUID? = nil) -> (Parent, UUID?)? {
+        (space ?? window.spaceID).map { (.tabs(spaceID: $0), nil) }
     }
 
     /// Where a tab opened from `opener`'s page goes: with nesting off, like a new tab; else its last child, so a run of links keeps its
@@ -72,13 +63,13 @@ extension TabsController {
         let source = tree(owner(of: window))
         // An agent page's tabs stay in the Agent space whatever the window shows.
         let spaceID = isInAgentSpace(opener) ? agentSpaceID : window.spaceID
-        guard settings.nestTabsFromLinks else { return newTabPosition(in: window, space: spaceID, after: opener) }
+        guard settings.nestTabsFromLinks else { return newTabPosition(in: window, space: spaceID) }
         guard source.spaceID(of: opener) == spaceID, source.canTakeChild(opener) else {
             if let item = source.item(opener), source.scope(of: opener) == .device,
                source.spaceID(of: opener) == spaceID {
                 return (item.parent, opener)
             }
-            return newTabPosition(in: window, space: spaceID, after: opener)
+            return newTabPosition(in: window, space: spaceID)
         }
         let trail = Parent.folder(itemID: opener)
         return (trail, source.children(of: trail).last?.id)
@@ -130,7 +121,7 @@ extension TabsController {
     }
 
     /// Makes a detached page a selected tab of `window`, live view and all: a child of `opener`
-    /// when Peek opened it from that tab, else below the selected tab. A window whose space uses
+    /// when Peek opened it from that tab, else at the top of the tabs. A window whose space uses
     /// another data store opens the URL fresh instead, and the detached page ends.
     @discardableResult
     public func adopt(_ session: PageSession, in window: BrowserWindowState, from opener: UUID? = nil) -> UUID? {
@@ -138,7 +129,7 @@ extension TabsController {
         let store = window.privateTree != nil ? window.ephemeralProfile : window.spaceID.flatMap { profile(forSpace: $0) }
         guard store === session.detachedProfile,
               let position = opener.flatMap({ childTabPosition(in: window, opener: $0) })
-                ?? newTabPosition(in: window, after: window.selectedItemID),
+                ?? newTabPosition(in: window),
               perform(owner(of: window), "adopt", {
                   try $0.createTab(id: session.itemID, url: session.url, title: session.title, in: position.0, after: position.1)
               }) != nil
@@ -610,18 +601,17 @@ extension TabsController {
         perform(owner, "rename") { try $0.rename(itemID, customTitle: customTitle) }
     }
 
-    /// A copy of a tab showing its current page: next to it in the tabs section, or at the top of
-    /// the window's tabs section for pinned tabs and favorites. The copy is selected.
+    /// A copy of a tab showing its current page, at the top of the window's tabs section like any new tab.
+    /// The copy is selected.
     @discardableResult
     public func duplicate(_ itemID: UUID, in window: BrowserWindowState) -> UUID? {
         guard let owner = owner(ofItem: itemID), let item = tree(owner).item(itemID),
               case .tab(let url, let pageTitle) = item.kind else { return nil }
         let page = session(for: itemID)
-        let deviceScope = tree(owner).scope(of: itemID) == .device
-        guard let target = deviceScope ? item.parent : window.spaceID.map({ Parent.tabs(spaceID: $0) }) else { return nil }
+        guard let position = newTabPosition(in: window) else { return nil }
         let id = UUID()
         guard perform(owner, "duplicate", {
-            var change = try $0.createTab(id: id, url: page?.url ?? url, title: page?.title ?? pageTitle, in: target, after: deviceScope ? itemID : nil)
+            var change = try $0.createTab(id: id, url: page?.url ?? url, title: page?.title ?? pageTitle, in: position.0, after: position.1)
             if let customTitle = item.customTitle { change.merge(try $0.rename(id, customTitle: customTitle)) }
             return change
         }) != nil else { return nil }
@@ -859,10 +849,10 @@ extension TabsController {
 
     /// Unloads every page no window shows, except pages playing audio or in picture-in-picture.
     /// Leaves alone what unloading would cut off: sound, picture in picture, a call, chosen files that may still be
-    /// uploading, and tabs marked Keep Loaded.
+    /// uploading, unsent writing, and tabs marked Keep Loaded.
     public func unloadAllHidden() {
         for page in sessions where !page.isUnloaded && !isOnScreen(page.itemID)
-            && !page.hasPlayingAudio && !page.hasPiPActive && !page.holdsChosenFiles && !keepsAwake(page.itemID) {
+            && !page.hasPlayingAudio && !page.hasPiPActive && !page.holdsUnsentWork && !keepsAwake(page.itemID) {
             if let view = page.primaryWebView, view.cameraCaptureState != .none || view.microphoneCaptureState != .none { continue }
             page.unload()
         }

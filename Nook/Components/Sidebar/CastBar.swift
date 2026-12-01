@@ -34,12 +34,12 @@ struct CastBar: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle(size: 24))
                 .foregroundStyle(.white)
-                .help("Close")
+                .vegaHelp("Close")
         }
         .padding(.horizontal, 10)
         // In a panel of its own the space around it is the same on every side.
         .padding(.vertical, isBare ? 10 : 4)
-        .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), bare: isBare)
+        .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
         .padding(.horizontal, NookDesign.Spacing.sidebarInset)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Cast")

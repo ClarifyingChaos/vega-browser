@@ -46,11 +46,11 @@ struct SidebarMenuSpacesTab: View {
                         .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: addSize, height: addSize)
-                        .background(Color.black, in: Circle())
-                        .contentShape(Circle())
+                        .background(NookDesign.Surface.accent, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
                 .buttonStyle(PressScale())
-                .help("New Space")
+                .vegaHelp("New Space")
                 .accessibilityLabel("New Space")
             }
             .padding(NookDesign.Spacing.lg)
@@ -134,18 +134,19 @@ private struct SpaceColumn: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             // Each column on its own space's color, darkened like Arc's so the library reads as one.
-            SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: true, blursBehind: false)
+            SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: true, blursBehind: false, vivid: true)
                 .overlay(Color.black.opacity(0.12))
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         }
         .overlay {
-            NookDesign.Radius.shape(NookDesign.Radius.lg)
+            NookDesign.Radius.shape(NookDesign.Tab.folderRadius)
                 .strokeBorder(isCurrent ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1.5)
         }
+        .sidebarPalette(for: space)
         .spaceThemeAppearance(space.theme)
         .scaleEffect(isHovering ? 1.005 : 1)
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         .onTapGesture(perform: onOpen)
         .onHoverTracking { isHovering = $0 }
         .accessibilityElement(children: .contain)
@@ -172,10 +173,13 @@ private struct SpaceColumn: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton))
                 .foregroundStyle(.secondary)
-                .help("Edit Theme Color…")
-                .popover(isPresented: $showThemeEditor, arrowEdge: .bottom) {
+                .vegaHelp("Edit Theme Color…")
+                .vegaPopover(isPresented: $showThemeEditor, arrowEdge: .bottom) {
                     SpaceThemeEditor(space: space)
                         .environment(tabs)
+                        // A popover of its own: the column's white words would not read on it.
+                        .environment(\.nookSidebarPalette, nil)
+                        .foregroundStyle(Color(nsColor: .labelColor), Color(nsColor: .secondaryLabelColor), Color(nsColor: .tertiaryLabelColor))
                 }
         }
     }

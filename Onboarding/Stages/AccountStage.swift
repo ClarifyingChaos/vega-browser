@@ -40,7 +40,7 @@ struct AccountStage: View {
             Text(google.isSignedIn
                  ? (google.email ?? "")
                  : "Keep your spaces, favorites, open tabs and passwords the same on all your Macs.")
-                .font(.system(size: 14, weight: .medium))
+                .font(NookDesign.Font.ui(14, .medium))
                 .foregroundStyle(.white.opacity(0.75))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
@@ -58,7 +58,7 @@ struct AccountStage: View {
                         }))
                         .disabled(!sync.isEnabled)
                 }
-                .toggleStyle(.switch)
+                .toggleStyle(.vega)
                 .foregroundStyle(.white)
                 .padding(16)
                 .frame(width: 380)
@@ -67,7 +67,7 @@ struct AccountStage: View {
                 if sync.isEnabled && sync.status == .needsPassphrase {
                     VStack(spacing: 8) {
                         Text("Choose a sync passphrase. Your spaces, favorites and tabs are sealed with it before they leave this Mac.")
-                            .font(.system(size: 12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+                            .font(NookDesign.Font.ui(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
                         Button("Set Sync Passphrase\u{2026}") { settingUpPassphrase = true }
                     }
                     .frame(width: 380)
@@ -95,7 +95,7 @@ struct AccountStage: View {
                         }
                     } label: {
                         Text("Sign in with Google")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(NookDesign.Font.ui(14, .semibold))
                             .foregroundStyle(.black)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 22)
@@ -112,19 +112,19 @@ struct AccountStage: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(NookDesign.Font.ui(13, .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     if sync.isEnabled && sync.backend == .iCloud {
-                        Text("Syncing through iCloud Drive.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                        Text("Syncing through iCloud Drive.").font(NookDesign.Font.ui(12)).foregroundStyle(.white.opacity(0.6))
                     }
                 }
             }
             if let error {
-                Text(error).font(.system(size: 12)).foregroundStyle(.red)
+                Text(error).font(NookDesign.Font.ui(12)).foregroundStyle(.red)
             }
         }
-        .sheet(isPresented: $askingPassphrase) { SyncPassphraseSheet(sync: sync, changing: false).environment(\.colorScheme, .dark) }
-        .sheet(isPresented: $settingUpPassphrase) { SyncPassphraseSheet(sync: sync, changing: false, sealOnly: true).environment(\.colorScheme, .dark) }
+        .vegaSheet(isPresented: $askingPassphrase) { SyncPassphraseSheet(sync: sync, changing: false).environment(\.colorScheme, .dark) }
+        .vegaSheet(isPresented: $settingUpPassphrase) { SyncPassphraseSheet(sync: sync, changing: false, sealOnly: true).environment(\.colorScheme, .dark) }
         // Asked once, as soon as sync is on and a passphrase is missing; the button above brings it back.
         .onChange(of: sync.status) { _, status in
             if status == .needsPassphrase { settingUpPassphrase = true }

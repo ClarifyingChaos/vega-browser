@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 
 struct CacheManagementView: View {
@@ -38,7 +39,7 @@ struct CacheManagementView: View {
                     summarySection
                     filterSection
                 }
-                .formStyle(.grouped)
+                .formStyle(.vega)
                 .scrollDisabled(true)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -54,7 +55,7 @@ struct CacheManagementView: View {
                 await cacheManager.loadCacheData()
             }
         }
-        .sheet(isPresented: $showingCacheDetails) {
+        .vegaSheet(isPresented: $showingCacheDetails) {
             if let cache = selectedCache {
                 CacheDetailsView(cache: cache, cacheManager: cacheManager)
             }
@@ -152,30 +153,30 @@ struct CacheManagementView: View {
         Section("Filter") {
             TextField("Search", text: $searchText, prompt: Text("Search cache..."))
 
-            Picker("View", selection: $viewMode) {
+            VegaPicker("View", selection: $viewMode) {
                 ForEach(ViewMode.allCases, id: \.self) { mode in
                     Text(mode.rawValue).tag(mode)
                 }
             }
-            .pickerStyle(.segmented)
+            .vegaSegmented()
 
-            Picker("Show", selection: $selectedFilter) {
+            VegaPicker("Show", selection: $selectedFilter) {
                 ForEach(CacheFilter.allCases, id: \.self) { filter in
                     Text(filter.rawValue).tag(filter)
                 }
             }
 
-            Picker("Sort by", selection: $selectedSort) {
+            VegaPicker("Sort by", selection: $selectedSort) {
                 ForEach(CacheSortOption.allCases, id: \.self) { option in
                     Text(option.displayName).tag(option)
                 }
             }
 
-            Picker("Order", selection: $sortAscending) {
+            VegaPicker("Order", selection: $sortAscending) {
                 Text("Ascending").tag(true)
                 Text("Descending").tag(false)
             }
-            .pickerStyle(.segmented)
+            .vegaSegmented()
         }
     }
 
@@ -190,9 +191,9 @@ struct CacheManagementView: View {
                     await cacheManager.loadCacheData()
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
 
-            Menu("Clear Cache") {
+            VegaMenu("Clear Cache") {
                 Button("Clear Stale Cache") {
                     Task {
                         await cacheManager.clearStaleCache()
@@ -217,7 +218,7 @@ struct CacheManagementView: View {
                     }
                 }
 
-                Divider()
+                VegaMenuDivider()
 
                 Button("Clear All Cache", role: .destructive) {
                     Task {
@@ -225,7 +226,7 @@ struct CacheManagementView: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
             .fixedSize()
         }
     }
@@ -283,7 +284,7 @@ struct DomainCacheRowView: View {
     var body: some View {
         HStack {
             Image(systemName: "internaldrive")
-                .foregroundStyle(.blue)
+                .foregroundStyle(NookDesign.Surface.accent)
             
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(group.displayDomain)
@@ -312,14 +313,14 @@ struct DomainCacheRowView: View {
                     .foregroundStyle(group.cacheEfficiency > 0.7 ? .green : .orange)
                 
                 ProgressView(value: group.cacheEfficiency)
-                    .progressViewStyle(.linear)
+                    .progressViewStyle(.vega)
                     .frame(width: NookDesign.Size.fieldNarrow)
             }
             
             Button("Clear All") {
                 onDelete()
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.vega)
             .controlSize(.small)
             .foregroundStyle(.red)
         }
@@ -345,7 +346,7 @@ struct CacheRowView: View {
                         width: NookDesign.Size.statusDot,
                         height: NookDesign.Size.statusDot
                     )
-                    .help(cache.isStale ? "Stale" : "Fresh")
+                    .vegaHelp(cache.isStale ? "Stale" : "Fresh")
             }
 
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
@@ -375,13 +376,13 @@ struct CacheRowView: View {
                 Button("Details") {
                     onTap()
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.vega)
                 .controlSize(.small)
                 
                 Button("Clear") {
                     onDelete()
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.vega)
                 .controlSize(.small)
                 .foregroundStyle(.red)
             }

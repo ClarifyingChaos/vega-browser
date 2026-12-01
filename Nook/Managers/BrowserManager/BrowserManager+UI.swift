@@ -88,6 +88,17 @@ extension BrowserManager: TabActions {
         NSPasteboard.general.setString(string, forType: .string)
     }
 
+    /// A control's name for its hover label, with its keys beside it as a menu row shows them.
+    func named(_ title: String, _ action: ShortcutAction) -> String {
+        shortcutText(action.rawValue).map { "\(title)  \($0)" } ?? title
+    }
+
+    func shortcutText(_ action: String) -> String? {
+        guard let keys = ShortcutAction(rawValue: action).flatMap({ keyboardShortcutManager?.shortcut(for: $0) })?.keyCombination,
+              !keys.key.isEmpty else { return nil }
+        return keys.displayString
+    }
+
     func share(_ url: URL) {
         let picker = NSSharingServicePicker(items: [url as NSURL])
         guard let window = NSApp.keyWindow else { return }

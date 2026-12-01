@@ -159,3 +159,5 @@ Vega follows a manager-based architecture where:
 
 ### LICENSES
 With the exception of third-party libraries in Nook/ThirdParty, all code is under the GPL 3.0 License. The relevant third-party code is licensed per-folder under a variety of free, open-source software licenses. Vega is a fork and keeps the upstream project's copyright notices.
+
+Vega's typeface is [Manrope](https://github.com/googlefonts/manrope), under the [SIL Open Font License 1.1](Packages/NookDesign/Sources/NookDesign/Resources/Manrope-OFL.txt).

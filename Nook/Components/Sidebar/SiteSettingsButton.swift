@@ -34,8 +34,8 @@ struct SiteSettingsButton: View {
                 .accessibilityLabel("Site Settings")
                 .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
                 .foregroundStyle(Color.primary)
-                .help("Site Settings")
-                .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                .vegaHelp("Site Settings")
+                .vegaPopover(isPresented: $isPresented, arrowEdge: .bottom) {
                     SiteSettingsPopover(session: session, host: host) {
                         isPresented = false
                         confirmClear = true
@@ -108,11 +108,11 @@ private struct SiteSettingsPopover: View {
             policyPicker("Camera", .camera, $camera)
             policyPicker("Microphone", .microphone, $microphone)
             // From upstream Nook #384, kept in Vega's own per-site store. Applies from the next load.
-            Picker("Auto-Play", selection: Binding(get: { SitePreferences.shared.prefs(for: host).autoplay ?? .allowAll },
+            VegaPicker("Auto-Play", selection: Binding(get: { SitePreferences.shared.prefs(for: host).autoplay ?? .allowAll },
                                                     set: { v in SitePreferences.shared.update(host) { $0.autoplay = v == .allowAll ? nil : v } })) {
                 ForEach(SiteAutoplay.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            .pickerStyle(.menu)
+            .vegaSegmented(false)
 
             Toggle("Keep videos playing in the sidebar", isOn: Binding(get: { sidebarVideoAllowed && keepsVideo }, set: { on in
                 // Kept only while it differs from the switch in Settings, so the site follows that again.
@@ -121,7 +121,9 @@ private struct SiteSettingsPopover: View {
             .disabled(!sidebarVideoAllowed)
 
             Button("Clear Cookies and Site Data", role: .destructive, action: onClear)
+                .buttonStyle(.vega)
         }
+        .toggleStyle(.vega)
         .font(NookDesign.Font.secondary)
         .padding(NookDesign.Spacing.xl)
         .frame(width: width)
@@ -141,12 +143,12 @@ private struct SiteSettingsPopover: View {
     }
 
     private func policyPicker(_ title: String, _ permission: SitePermission, _ value: Binding<SitePermissionPolicy>) -> some View {
-        Picker(title, selection: Binding(get: { value.wrappedValue }, set: {
+        VegaPicker(title, selection: Binding(get: { value.wrappedValue }, set: {
             value.wrappedValue = $0
             nookSettings.setPermission(permission, to: $0, for: host)
         })) {
             ForEach(SitePermissionPolicy.allCases, id: \.self) { Text($0.label).tag($0) }
         }
-        .pickerStyle(.menu)
+        .vegaSegmented(false)
     }
 }

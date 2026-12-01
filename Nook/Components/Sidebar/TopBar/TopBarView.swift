@@ -39,7 +39,9 @@ struct TopBarView: View {
         ZStack {
             // Main content
             ZStack {
-                HStack(spacing: 8) {
+                // One gap everywhere: with the address bar's own padding, icons sit 16 points apart, as do the
+                // last icon and the Chat button.
+                HStack(spacing: NookDesign.Spacing.xs) {
                     // FORK: with the sidebar collapsed the window buttons sit here, so the toggle
                     // goes beside them and the navigation buttons start after both.
                     if !windowState.isSidebarVisible {
@@ -54,8 +56,6 @@ struct TopBarView: View {
                     navigationControls
 
                     urlBar
-
-                    Spacer()
 
                     if browserManager.nookSettings?.showAIAssistant ?? false
                         && !windowState.isSidebarAIChatVisible
@@ -132,7 +132,7 @@ struct TopBarView: View {
                 )
                 .disabled(!(session?.canGoBackOrReturn ?? false))
                 .opacity((session?.canGoBackOrReturn ?? false) ? 1.0 : 0.4)
-                .contextMenu {
+                .vegaContextMenu {
                     NavigationHistoryContextMenu(
                         historyType: .back,
                         windowState: windowState
@@ -153,7 +153,7 @@ struct TopBarView: View {
             )
             .disabled(!(session?.canGoForward ?? false))
             .opacity((session?.canGoForward ?? false) ? 1.0 : 0.4)
-            .contextMenu {
+            .vegaContextMenu {
                 NavigationHistoryContextMenu(
                     historyType: .forward,
                     windowState: windowState
@@ -208,27 +208,40 @@ struct TopBarView: View {
                     }
 
                 // Pinned extension buttons + library button (not covered by tap gesture)
-                if let extensionManager = browserManager.extensionManager(for: windowState) {
-                    let pinnedIDs = browserManager.nookSettings?.pinnedExtensionIDs ?? []
-                    let pinnedExtensions = extensionManager.installedExtensions.filter { pinnedIDs.contains($0.id) }
+                HStack(spacing: NookDesign.Spacing.xs) {
+                    if let extensionManager = browserManager.extensionManager(for: windowState) {
+                        let pinnedIDs = browserManager.nookSettings?.pinnedExtensionIDs ?? []
+                        let pinnedExtensions = extensionManager.installedExtensions.filter { pinnedIDs.contains($0.id) }
 
-                    if !pinnedExtensions.isEmpty {
-                        ExtensionActionView(extensions: pinnedExtensions)
-                            .environmentObject(browserManager)
-                    }
-
-                    if browserManager.tabs.selectedSession(in: windowState)?.blockedPopup != nil {
-                        BlockedPopupButton()
-                    }
-
-                    ExtensionLibraryButton()
-                        .environmentObject(browserManager)
-                        .onAppear {
-                            let installedIDs = extensionManager.installedExtensions
-                                .filter { $0.isEnabled }
-                                .map { $0.id }
-                            browserManager.nookSettings?.migrateExtensionPinStateIfNeeded(installedExtensionIDs: installedIDs)
+                        if !pinnedExtensions.isEmpty {
+                            ExtensionActionView(extensions: pinnedExtensions)
+                                .environmentObject(browserManager)
                         }
+
+                        if browserManager.tabs.selectedSession(in: windowState)?.blockedPopup != nil {
+                            BlockedPopupButton()
+                        }
+
+                        ExtensionLibraryButton()
+                            .environmentObject(browserManager)
+                            .onAppear {
+                                let installedIDs = extensionManager.installedExtensions
+                                    .filter { $0.isEnabled }
+                                    .map { $0.id }
+                                browserManager.nookSettings?.migrateExtensionPinStateIfNeeded(installedExtensionIDs: installedIDs)
+                            }
+                    }
+                }
+                .background {
+                    if let manager = browserManager.extensionManager(for: windowState) {
+                        ActionAnchorView(extensionId: "", extensionSet: manager)
+                    }
+                }
+                // These read as on the bar, which takes the page's colour whatever Vega's appearance is.
+                .transformEnvironment(\.colorScheme) { scheme in
+                    guard let page = browserManager.tabs.selectedSession(in: windowState),
+                          let bar = page.topBarBackgroundColor ?? page.pageBackgroundColor else { return }
+                    scheme = bar.isPerceivedDark ? .dark : .light
                 }
             } else {
                 EmptyView()
@@ -241,7 +254,7 @@ struct TopBarView: View {
             shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
             value: urlBarBackgroundColor
         )
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {
                 isHovering = hovering
@@ -292,7 +305,7 @@ struct TopBarView: View {
         }
         // Fallback to system theme colors when no tab or color available
         // This ensures the top bar has a proper background even before page loads
-        return Color(nsColor: .windowBackgroundColor)
+        return NookDesign.Surface.page
     }
 
     // Nav button color - light on dark backgrounds, dark on light backgrounds

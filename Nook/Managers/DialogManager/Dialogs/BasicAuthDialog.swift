@@ -108,14 +108,14 @@ struct BasicAuthDialog: DialogPresentable {
                     .padding(.vertical, 12)
                     .padding(.horizontal, 16)
                     .background(Color.primary.opacity(0.05))
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
 
             if model.canRemember {
                 Toggle(isOn: $model.rememberCredential) {
                     Text("Remember for this site")
                 }
-                .toggleStyle(.switch)
+                .toggleStyle(.vega)
             }
         }
         .padding(.horizontal, 4)

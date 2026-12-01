@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 
 struct CookieDetailsView: View {
@@ -92,7 +93,7 @@ struct CookieDetailsView: View {
                     .frame(maxHeight: NookDesign.Size.textEditorHeight)
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.vega)
 
             Divider()
 
@@ -112,14 +113,14 @@ struct CookieDetailsView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(cookie.value, forType: .string)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
             
             Button("Copy Details") {
                 let detailsText = formatDetailsForClipboard()
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(detailsText, forType: .string)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
             
             Spacer()
             
@@ -129,12 +130,12 @@ struct CookieDetailsView: View {
                     dismiss()
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
 
             Button("Close") {
                 dismiss()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
             .keyboardShortcut(.escape)
         }
         .padding(NookDesign.Spacing.xl)

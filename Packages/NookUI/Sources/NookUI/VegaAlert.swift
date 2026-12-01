@@ -9,6 +9,7 @@
 
 #if os(macOS)
 import AppKit
+import NookDesign
 import SwiftUI
 
 @MainActor
@@ -19,7 +20,7 @@ public final class VegaAlert: NSObject {
     public var alertStyle: NSAlert.Style = .warning
     public var accessoryView: NSView?
     public var showsSuppressionButton = false
-    public private(set) lazy var suppressionButton: NSButton? = NSButton(checkboxWithTitle: "Don't show again", target: nil, action: nil)
+    public private(set) lazy var suppressionButton: NSButton? = VegaAlert.checkbox("Don't show again")
     public private(set) var buttons: [NSButton] = []
     private var panel: Panel?
 
@@ -29,8 +30,8 @@ public final class VegaAlert: NSObject {
 
     @discardableResult
     public func addButton(withTitle title: String) -> NSButton {
-        let button = NSButton(title: title, target: self, action: #selector(pressed))
-        button.controlSize = .large
+        let button = RoundedButton(title: title, target: self, action: #selector(pressed))
+        button.isBordered = false
         button.tag = NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + buttons.count
         button.keyEquivalent = buttons.isEmpty ? "\r" : ""
         buttons.append(button)
@@ -62,8 +63,8 @@ public final class VegaAlert: NSObject {
 
     private func makePanel() -> Panel {
         if buttons.isEmpty { addButton(withTitle: "OK") }
-        var views: [NSView] = [label(messageText, .systemFont(ofSize: 15, weight: .bold))]
-        if !informativeText.isEmpty { views.append(scrolledIfTall(label(informativeText, .systemFont(ofSize: 13)))) }
+        var views: [NSView] = [label(messageText, NookDesign.Font.appKit(15, .bold))]
+        if !informativeText.isEmpty { views.append(scrolledIfTall(label(informativeText, NookDesign.Font.appKit(13)))) }
         if let accessoryView {
             let size = accessoryView.frame.size
             accessoryView.translatesAutoresizingMaskIntoConstraints = false
@@ -89,6 +90,7 @@ public final class VegaAlert: NSObject {
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 10
+        if !informativeText.isEmpty { stack.setCustomSpacing(14, after: views[0]) } // title, then its message
         stack.setCustomSpacing(20, after: views[views.count - 2])
         stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 20, right: 24)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -96,13 +98,15 @@ public final class VegaAlert: NSObject {
         // The stack's insets do not hold a wide view in: without this a text field ran to the dialog's edges.
         for view in views { stack.widthAnchor.constraint(greaterThanOrEqualTo: view.widthAnchor, constant: 48).isActive = true }
 
-        let panel = Panel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
-        panel.titlebarAppearsTransparent = true
-        panel.titleVisibility = .hidden
+        // No frame of macOS's: the ground below draws the dialog, at Vega's corner.
+        let panel = Panel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
         panel.title = messageText // for VoiceOver
         panel.isReleasedWhenClosed = false
         panel.escape = { [weak self] in self?.buttons.first { $0.title == "Cancel" }?.performClick(nil) }
-        let content = NSView()
+        let content = Ground()
         content.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor), stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -141,6 +145,82 @@ public final class VegaAlert: NSObject {
         scroll.widthAnchor.constraint(equalToConstant: Self.textWidth).isActive = true
         scroll.heightAnchor.constraint(equalToConstant: Self.tallestText).isActive = true
         return scroll
+    }
+
+    /// A checkbox drawn as `VegaCheckboxStyle` draws one.
+    private static func checkbox(_ title: String) -> NSButton {
+        func box(_ on: Bool) -> NSImage {
+            NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+                let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75),
+                                         xRadius: NookDesign.Radius.xs, yRadius: NookDesign.Radius.xs)
+                guard on else {
+                    NSColor.secondaryLabelColor.setStroke()
+                    shape.lineWidth = 1.5
+                    shape.stroke()
+                    return true
+                }
+                NSColor(NookDesign.Surface.accent).setFill()
+                shape.fill()
+                let tick = NSBezierPath()
+                tick.move(to: NSPoint(x: 5, y: 9.5))
+                tick.line(to: NSPoint(x: 8, y: 6))
+                tick.line(to: NSPoint(x: 13, y: 12))
+                tick.lineWidth = 2
+                tick.lineCapStyle = .round
+                tick.lineJoinStyle = .round
+                NSColor.white.setStroke()
+                tick.stroke()
+                return true
+            }
+        }
+        let button = NSButton(checkboxWithTitle: " " + title, target: nil, action: nil)
+        button.image = box(false)
+        button.alternateImage = box(true)
+        button.font = NookDesign.Font.appKit(13)
+        return button
+    }
+
+    /// A dialog button with the corners everything else has. The one Return presses is filled; a destructive one
+    /// is named in red.
+    private final class RoundedButton: NSButton {
+        private var shape: NSBezierPath {
+            NSBezierPath(roundedRect: bounds, xRadius: NookDesign.Tab.radius, yRadius: NookDesign.Tab.radius)
+        }
+
+        override var intrinsicContentSize: NSSize {
+            NSSize(width: ceil((title as NSString).size(withAttributes: [.font: NookDesign.Font.appKit(13, .medium)]).width) + 32,
+                   height: 32)
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            let filled = keyEquivalent == "\r" && !hasDestructiveAction
+            (filled ? NSColor(NookDesign.Surface.accent) : NSColor.labelColor.withAlphaComponent(0.1)).setFill()
+            shape.fill()
+            if isHighlighted {
+                NSColor.black.withAlphaComponent(0.2).setFill()
+                shape.fill()
+            }
+            let ink: NSColor = filled ? .white : hasDestructiveAction ? .systemRed : .labelColor
+            let text = NSAttributedString(string: title, attributes: [
+                .font: NookDesign.Font.appKit(13, .medium), .foregroundColor: ink.withAlphaComponent(isEnabled ? 1 : 0.4)])
+            let size = text.size()
+            text.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
+        }
+
+        override var focusRingMaskBounds: NSRect { bounds }
+        override func drawFocusRingMask() { shape.fill() }
+    }
+
+    private final class Ground: NSView {
+        override func draw(_ dirtyRect: NSRect) {
+            let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+                                     xRadius: NookDesign.Tab.panelRadius, yRadius: NookDesign.Tab.panelRadius)
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            NSColor(Color.spacePanel(VegaTheme.shared.accent, dark: dark)).setFill()
+            shape.fill()
+            NSColor.separatorColor.setStroke()
+            shape.stroke()
+        }
     }
 
     private final class Panel: NSPanel {

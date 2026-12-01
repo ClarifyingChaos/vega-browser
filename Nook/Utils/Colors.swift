@@ -10,9 +10,6 @@ struct AppColors {
     static let textSecondary = Color(nsColor: .secondaryLabelColor)
     static let textTertiary = Color(nsColor: .tertiaryLabelColor)
 
-    static let background = Color(nsColor: .windowBackgroundColor)
-    static let backgroundSecondary = Color(nsColor: .underPageBackgroundColor)
-
 }
 
 extension Color {

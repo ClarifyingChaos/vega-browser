@@ -92,7 +92,7 @@ extension TabsController {
     }
 
     /// Tabs auto-archive must not touch: marked Keep Loaded, shown, playing, in picture in picture, capturing or
-    /// holding chosen files.
+    /// holding chosen files or unsent writing.
     private func archiveProtectedIDs() -> Set<UUID> {
         var ids = device.keepAwake ?? []
         // Saved window records count too: at launch they hold the selection before a window attaches.
@@ -106,7 +106,7 @@ extension TabsController {
         }
         for page in sessions {
             let capturing = page.primaryWebView.map { $0.cameraCaptureState != .none || $0.microphoneCaptureState != .none } ?? false
-            if page.hasPlayingAudio || page.hasPiPActive || capturing || page.holdsChosenFiles || isOnScreen(page.itemID) { ids.insert(page.itemID) }
+            if page.hasPlayingAudio || page.hasPiPActive || capturing || page.holdsUnsentWork || isOnScreen(page.itemID) { ids.insert(page.itemID) }
         }
         return ids
     }

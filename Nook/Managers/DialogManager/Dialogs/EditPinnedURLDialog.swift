@@ -60,7 +60,7 @@ struct EditPinnedURLDialog: DialogPresentable {
 
                 if !isValidURL && !urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("Please enter a valid URL")
-                        .font(.caption)
+                        .font(NookDesign.Font.caption)
                         .foregroundColor(.red)
                 }
             }

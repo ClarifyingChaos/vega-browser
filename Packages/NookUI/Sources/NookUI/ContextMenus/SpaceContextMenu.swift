@@ -51,7 +51,7 @@ struct SpaceContextMenu: View {
                 }
             }
 
-            Divider()
+            VegaMenuDivider()
 
             // Delete space
             if canDelete {

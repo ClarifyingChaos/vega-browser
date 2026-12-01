@@ -734,7 +734,7 @@ public final class NookSettingsService {
             lookupEnabledKey: true,
             sponsorBlockEnabledKey: false,
             autoPictureInPictureKey: false,
-            nestTabsFromLinksKey: true,
+            nestTabsFromLinksKey: false,
         ])
 
         // Initialize properties from UserDefaults

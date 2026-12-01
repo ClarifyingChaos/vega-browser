@@ -39,7 +39,7 @@ struct PasswordsSettingsView: View {
             Section {
                 LabeledContent("Passwords are locked") {
                     Button("Unlock", systemImage: "touchid") { unlock() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.vegaProminent)
                 }
             } footer: {
                 if failed { Text("Couldn't unlock. Try again.") }
@@ -114,7 +114,7 @@ private struct PasswordsContent: View {
                     HStack {
                         Button(showsWaiting ? "Hide List" : "Show Which Ones") { showsWaiting.toggle() }
                         Spacer()
-                        Button("Import from CSV…") { importCSV() }.buttonStyle(.borderedProminent)
+                        Button("Import from CSV…") { importCSV() }.buttonStyle(.vegaProminent)
                     }
                     if showsWaiting {
                         ForEach(waiting) { login in
@@ -136,8 +136,8 @@ private struct PasswordsContent: View {
                     SidebarMenuSearchField(prompt: "Search passwords...", text: $query)
                     Button("Add Password", systemImage: "plus") { adding = true }
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.bordered)
-                        .help("Add Password")
+                        .buttonStyle(.vega)
+                        .vegaHelp("Add Password")
                 }
                 if shown.isEmpty {
                     Text(logins.isEmpty ? "No saved passwords yet. Vega offers to save one when you sign in, or add one with +." : "No passwords match \u{201C}\(query)\u{201D}.")
@@ -146,12 +146,12 @@ private struct PasswordsContent: View {
                 ForEach(shown) { login in
                     Button { opened = login } label: { LoginRow(login: login) }
                         .buttonStyle(.plain)
-                        .contextMenu {
+                        .vegaContextMenu {
                             Button("Copy Username", nookIcon: "doc.on.doc") { Clipboard.copy(login.username, secret: false) }
                             Button("Copy Password", nookIcon: "key") {
                                 PasswordReveal.ask(login) { if let secret = vault.password(host: login.host, username: login.username) { Clipboard.copy(secret, secret: true) } }
                             }
-                            Divider()
+                            VegaMenuDivider()
                             Button("Delete…", nookIcon: "trash", role: .destructive) { deleting = login }
                         }
                 }
@@ -185,7 +185,7 @@ private struct PasswordsContent: View {
             Section {
                 // Each profile keeps its own passwords, as in Chrome.
                 if browserManager.tabs.profiles.count > 1 {
-                    Picker("Profile", selection: $profileID) {
+                    VegaPicker("Profile", selection: $profileID) {
                         ForEach(browserManager.tabs.profiles) { profile in
                             Text(profile.name).tag(UUID?.some(profile.id))
                         }
@@ -195,11 +195,11 @@ private struct PasswordsContent: View {
                 Toggle("Offer to save passwords", isOn: $settings.offerToSave)
                 Toggle("AutoFill passwords", isOn: $settings.autofill)
                 LabeledContent {
-                    Picker("Ask before filling", selection: $settings.askEveryTime) {
+                    VegaPicker("Ask before filling", selection: $settings.askEveryTime) {
                         Text("Every time").tag(true)
                         Text("Once per session").tag(false)
                     }
-                    .pickerStyle(.segmented)
+                    .vegaSegmented()
                     .labelsHidden()
                     .fixedSize()
                     .disabled(!settings.autofill)
@@ -245,8 +245,8 @@ private struct PasswordsContent: View {
             reload()
         }
         .onChange(of: profileID) { reload() }
-        .sheet(isPresented: $adding) { LoginEditor { save($0, $1, $2) } }
-        .sheet(item: $opened) { login in
+        .vegaSheet(isPresented: $adding) { LoginEditor { save($0, $1, $2) } }
+        .vegaSheet(item: $opened) { login in
             LoginDetail(login: login, vault: vault,
                         onChange: { reload() },
                         onOpen: { url in
@@ -391,10 +391,10 @@ private struct SiteIcon: View {
                     .background(.background, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             } else {
                 Text(host.first.map { String($0).uppercased() } ?? "?")
-                    .font(.system(size: size * 0.45, weight: .semibold, design: .rounded))
+                    .font(NookDesign.Font.ui(size * 0.45, .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+                    .background(NookDesign.Surface.accent.gradient, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             }
         }
         .frame(width: size, height: size)
@@ -471,16 +471,16 @@ private struct LoginDetail: View {
                                 Button(shown ? "Hide Password" : "Show Password", systemImage: shown ? "eye.slash" : "eye") {
                                     if shown { shown = false } else { unlock { _ in shown = true } }
                                 }
-                                .labelStyle(.iconOnly).buttonStyle(.borderless)
-                                .help(shown ? "Hide Password" : "Show Password")
+                                .labelStyle(.iconOnly).buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+                                .vegaHelp(shown ? "Hide Password" : "Show Password")
                                 copyButton("Password") { unlock { copy($0, secret: true, what: "Password") } }
                             }
                         }
                     }
                     LabeledContent("Website") {
                         Button(login.host) { openSite() }
-                            .buttonStyle(.link)
-                            .help("Open \(login.host) in a new tab")
+                            .buttonStyle(.plain).foregroundStyle(NookDesign.Surface.accent)
+                            .vegaHelp("Open \(login.host) in a new tab")
                     }
                     LabeledContent("Verification Code") {
                         HStack(spacing: NookDesign.Spacing.md) {
@@ -490,14 +490,14 @@ private struct LoginDetail: View {
                                     .font(NookDesign.Font.mono).monospacedDigit().textSelection(.enabled)
                                 Text("\(code.secondsLeft(at: now))s").font(NookDesign.Font.caption).foregroundStyle(.secondary).monospacedDigit()
                                 copyButton("Code") { copy(value, secret: true, what: "Code") }
-                                Menu {
+                                VegaMenu {
                                     Button("Remove Verification Code", role: .destructive) {
                                         vault.setTOTP(nil, host: login.host, username: login.username)
                                         self.code = nil
                                         hasCode = false
                                     }
                                 } label: { Image(systemName: "ellipsis.circle") }
-                                .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                                .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm)).fixedSize()
                                 .accessibilityLabel("More for the verification code")
                             } else if hasCode {
                                 Button("Show Code") { unlock { _ in code = vault.totp(host: login.host, username: login.username) } }
@@ -546,7 +546,7 @@ private struct LoginDetail: View {
         .frame(width: 480)
         .onAppear { hasCode = vault.hasTOTP(host: login.host, username: login.username) }
         .onReceive(tick) { now = $0 }
-        .sheet(isPresented: $settingUpCode) {
+        .vegaSheet(isPresented: $settingUpCode) {
             CodeSetupSheet { totp in
                 vault.setTOTP(totp, host: login.host, username: login.username)
                 code = totp
@@ -557,8 +557,8 @@ private struct LoginDetail: View {
 
     private func copyButton(_ what: String, action: @escaping () -> Void) -> some View {
         Button("Copy \(what)", systemImage: "doc.on.doc", action: action)
-            .labelStyle(.iconOnly).buttonStyle(.borderless)
-            .help("Copy \(what)")
+            .labelStyle(.iconOnly).buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+            .vegaHelp("Copy \(what)")
     }
 
     /// Touch ID once per sheet: the password is kept only while the sheet is open.
@@ -616,7 +616,7 @@ private struct CodeSetupSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("Setup key or otpauth:// link", text: $text)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.vega)
                 .font(NookDesign.Font.mono)
             if let parsed {
                 Text("Current code: \(parsed.code())  ·  type it on the site to finish").font(NookDesign.Font.secondary).foregroundStyle(.secondary)

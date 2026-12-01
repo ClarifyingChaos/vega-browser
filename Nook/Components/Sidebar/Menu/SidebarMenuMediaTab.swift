@@ -121,10 +121,10 @@ struct SidebarMenuMediaTab: View {
                             .buttonStyle(.plain)
                             .font(NookDesign.Font.secondary)
                             .lineLimit(1)
-                            .foregroundStyle(chosen ? Color(NSColor.windowBackgroundColor) : Color.primary)
+                            .foregroundStyle(chosen ? AnyShapeStyle(NookDesign.Surface.page) : AnyShapeStyle(.primary))
                             .padding(.horizontal, NookDesign.Spacing.md)
                             .padding(.vertical, NookDesign.Spacing.xs)
-                            .background(chosen ? Color.primary : NookDesign.Surface.hover, in: Capsule())
+                            .background(chosen ? Color.primary : NookDesign.Surface.hover, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                             .accessibilityAddTraits(chosen ? .isSelected : [])
                     }
                 }
@@ -144,7 +144,7 @@ private struct MediaTile: View {
     @EnvironmentObject private var browserManager: BrowserManager
     @State private var isHovering = false
 
-    private var shape: some InsettableShape { NookDesign.Radius.shape(NookDesign.Radius.lg) }
+    private var shape: some InsettableShape { NookDesign.Radius.shape(NookDesign.Tab.radius) }
 
     var body: some View {
         NookDesign.Surface.fill
@@ -175,7 +175,7 @@ private struct MediaTile: View {
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.white)
                         .padding(5)
-                        .background(Color.black.opacity(0.55), in: Circle())
+                        .background(Color.black.opacity(0.55), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                         .padding(NookDesign.Spacing.sm)
                 }
             }
@@ -193,7 +193,7 @@ private struct MediaTile: View {
             .scaleEffect(isHovering ? 1.02 : 1)
             .animation(NookDesign.Motion.quick, value: isHovering)
             .onHoverTracking { isHovering = $0 }
-            .help(download.displayName)
+            .vegaHelp(download.displayName)
             .accessibilityLabel(download.displayName)
             .task(id: download.destinationURL) {
                 if download.downloadThumbnail == nil { await download.loadThumbnail(size: CGSize(width: 480, height: 300)) }
@@ -201,18 +201,18 @@ private struct MediaTile: View {
             .onTapGesture(count: 2) { if let file = download.completedFile { NSWorkspace.shared.open(file) } }
             .onTapGesture { DownloadManager.shared.previewing = download }
             .onDrag { download.dragItemProvider() }
-            .contextMenu {
+            .vegaContextMenu {
                 if let file = download.completedFile {
                     Button("Open") { NSWorkspace.shared.open(file) }
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
-                    Divider()
+                    VegaMenuDivider()
                 }
                 if isCapture {
                     Button("Save As…") { browserManager.saveCaptureAs(download) }
-                    Divider()
+                    VegaMenuDivider()
                     Button("Move to Trash") { CaptureLibrary.shared.delete(download) }
                 } else if source == .screenshot {
-                    Divider()
+                    VegaMenuDivider()
                     Button("Move to Trash") { CaptureLibrary.shared.trash(download) }
                 } else {
                     Button("Hide from Vega") { DownloadManager.shared.removeDownload(download.id) }
@@ -231,7 +231,7 @@ private struct MediaTile: View {
                 .background(Color.black.opacity(0.65), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
         }
         .buttonStyle(.plain)
-        .help(title)
+        .vegaHelp(title)
         .accessibilityLabel(title)
     }
 

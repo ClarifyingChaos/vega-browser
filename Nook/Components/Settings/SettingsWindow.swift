@@ -19,16 +19,8 @@ struct SettingsWindow: View {
     private let windowSize = CGSize(width: 860, height: 600)
     @State private var query = ""
 
-    // Back/forward walk every place visited, sidebar picks and sub-pane pushes alike.
+    /// The pages pushed on top of each tab's own.
     @State private var paths: [SettingsTabs: [SettingsSubPane]] = [:]
-    @State private var back: [SettingsLocation] = []
-    @State private var forward: [SettingsLocation] = []
-    @State private var restoring = false
-
-    private var location: SettingsLocation {
-        let tab = SettingsNavigation.shared.currentSettingsTab
-        return SettingsLocation(tab: tab, path: paths[tab] ?? [])
-    }
 
     var body: some View {
         let navigation = SettingsNavigation.shared
@@ -38,140 +30,77 @@ struct SettingsWindow: View {
             get: { navigation.currentSettingsTab },
             set: { paths[$0] = []; navigation.currentSettingsTab = $0 }
         )
-        // FORK: System Settings (macOS 27): the native split view, whose sidebar is the glass panel
-        // with the capsule search field, monochrome symbols and the blue selection.
-        NavigationSplitView {
+        // Vega's own sidebar and page, in Vega's colours.
+        HStack(spacing: 0) {
             SettingsSidebar(selection: selection, query: $query)
-                .navigationSplitViewColumnWidth(min: 232, ideal: 232, max: 280)
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
+                .frame(width: 232)
+                .background(NookDesign.Surface.side)
             SettingsDetailPane(
                 tab: tab,
-                path: Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 }),
-                history: HistoryToolbar(
-                    canGoBack: !back.isEmpty,
-                    canGoForward: !forward.isEmpty,
-                    goBack: { go(from: &back, to: &forward) },
-                    goForward: { go(from: &forward, to: &back) }
-                )
+                path: Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 })
             )
             .environmentObject(browserManager)
             .environmentObject(gradientColorManager)
             // Rebuilds the pane per tab so each opens scrolled to the top.
             .id(tab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .scrollContentBackground(.hidden)
         }
-        .onChange(of: location) { old, _ in
-            if restoring { restoring = false; return }
-            // A fresh move abandons the forward history, like a browser.
-            back.append(old)
-            forward.removeAll()
-        }
+        .background(NookDesign.Surface.page)
+        .ignoresSafeArea(.container, edges: .top)
         // System Settings is resizable and remembers its size; a fixed frame is not.
         .frame(minWidth: windowSize.width, minHeight: windowSize.height)
-        .toggleStyle(SettingsSwitch())
-        .background(UnifiedToolbarWindow())
+        .toggleStyle(.vega)
+        .modifier(TitleBarRoom())
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .containerBackground(NookDesign.Surface.page, for: .window)
+        .overlay { DialogView(inSettings: true) }
+        .background(UnifiedToolbarWindow { browserManager.dialogManager.settingsWindow = $0 })
+        // A dialog over a window that closes has nowhere left to be answered.
+        .onDisappear { if browserManager.dialogManager.inSettings { browserManager.dialogManager.closeDialog() } }
     }
 
-    private func go(from stack: inout [SettingsLocation], to other: inout [SettingsLocation]) {
-        guard let target = stack.popLast() else { return }
-        other.append(location)
-        restoring = true
-        paths[target.tab] = target.path
-        SettingsNavigation.shared.currentSettingsTab = target.tab
-    }
 }
 
-/// System Settings' switches measure 44x20, which is `.small`; a grouped Form's default
-/// renders them at the mini size. Scoped to switches so buttons and pickers stay regular.
-private struct SettingsSwitch: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration)
-            .toggleStyle(.switch)
-            .controlSize(.small)
-    }
-}
+/// An empty item: an empty toolbar shrinks the title bar and crowds the window buttons into the corner.
+private struct TitleBarRoom: ViewModifier {
+    private var room: some View { Color.clear.frame(width: 1, height: 36).accessibilityHidden(true) }
 
-/// One place the window can show: a sidebar tab and whatever is pushed on top of it.
-private struct SettingsLocation: Hashable {
-    let tab: SettingsTabs
-    let path: [SettingsSubPane]
-}
-
-/// Both buttons always show, disabled when there is nowhere to go, as standalone icon buttons
-/// with the toolbar's glass backing hidden.
-private struct HistoryToolbar: ViewModifier {
-    let canGoBack: Bool
-    let canGoForward: Bool
-    let goBack: () -> Void
-    let goForward: () -> Void
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        // Branch at the View level: ToolbarContentBuilder's availability erasure fails to link in
-        // optimized builds. On 26+, a fixed spacer keeps the capsule clear of the sidebar, as in
-        // System Settings; padding on the item only widens its glass.
+        // Branch at the View level: ToolbarContentBuilder's availability erasure fails to link in optimized builds.
         if #available(macOS 26, *) {
-            content
-                .toolbar {
-                    // The item's shared glass would grow with any padding, so the capsule draws its
-                    // own glass and the 8 pt gap to the sidebar sits outside it, as in System Settings.
-                    ToolbarItem(placement: .navigation) {
-                        navigationPair
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            // The item starts under the sidebar's edge; 14 pt leaves System Settings' 8 pt gap.
-                            .padding(.leading, 14)
-                            // and 12 pt before the page title, which otherwise runs under the glass.
-                            .padding(.trailing, 12)
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                }
+            content.toolbar { ToolbarItem(placement: .navigation) { room }.sharedBackgroundVisibility(.hidden) }
         } else {
-            content
-                .toolbar { buttons }
-        }
-    }
-
-    /// System Settings' pair: back and forward joined in one capsule, the page title beside it.
-    private var buttons: some ToolbarContent {
-        ToolbarItem(placement: .navigation) { navigationPair }
-    }
-
-    private var navigationPair: some View {
-        ControlGroup {
-            Button("Back", nookIcon: "chevron.backward", action: goBack)
-                .disabled(!canGoBack)
-            Button("Forward", nookIcon: "chevron.forward", action: goForward)
-                .disabled(!canGoForward)
-        }
-        .controlGroupStyle(.navigation)
-    }
-}
-
-/// System Settings blurs pages softly where they scroll under the back/forward capsule and title;
-/// without it the page's own heading ran straight into the window title.
-private struct SoftTopScrollEdge: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.scrollEdgeEffectStyle(.soft, for: .top)
-        } else {
-            content
+            content.toolbar { ToolbarItem(placement: .navigation) { room } }
         }
     }
 }
 
 /// The Settings scene ignores `.windowToolbarStyle` and lays its toolbar out in the old two-row
-/// preference style. System Settings' single row (back button, then the title inline, traffic
+/// preference style. System Settings' single row ( traffic
 /// lights 26pt in from the corner) needs the style set on the window itself.
 private struct UnifiedToolbarWindow: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Probe() }
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView { Probe(found) }
     func updateNSView(_ nsView: NSView, context: Context) {}
 
     private final class Probe: NSView {
+        private let found: (NSWindow) -> Void
+
+        init(_ found: @escaping (NSWindow) -> Void) {
+            self.found = found
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             // SwiftUI installs the toolbar after the view lands, so wait one turn.
             guard let window else { return }
+            found(window)
             DispatchQueue.main.async { window.toolbarStyle = .unified }
         }
     }
@@ -184,40 +113,64 @@ private struct SettingsSidebar: View {
     @Binding var query: String
     @EnvironmentObject var browserManager: BrowserManager
 
+    private var groups: [[SettingsTabs]] {
+        SettingsTabs.sidebarGroups.map { group in
+            group.tabs.filter { $0.matches(query) && ($0 != .extensions || browserManager.extensionManager != nil) }
+        }
+        .filter { !$0.isEmpty }
+    }
+
     var body: some View {
-        List(selection: Binding<SettingsTabs?>(get: { selection }, set: { if let tab = $0 { selection = tab } })) {
-            ForEach(Array(SettingsTabs.sidebarGroups.enumerated()), id: \.offset) { _, group in
-                let tabs = group.tabs.filter { tab in
-                    guard tab.matches(query) else { return false }
-                    return tab != .extensions || browserManager.extensionManager != nil
-                }
-                if !tabs.isEmpty {
-                    // Untitled sections: the list draws System Settings' gap between groups.
-                    Section {
-                        ForEach(tabs, id: \.self) { tab in
-                            Label {
-                                Text(tab.name)
-                            } icon: {
-                                // macOS 27 System Settings: symbols in the label colour, not the accent.
-                                AnimatedIcon(tab.animatedIcon, fallback: tab.icon, size: 18)
-                            }
-                            .tag(tab)
-                            .listItemTint(.fixed(Color(nsColor: .labelColor)))
+        VStack(spacing: NookDesign.Spacing.lg) {
+            TextField("Search", text: $query)
+                .textFieldStyle(.vega)
+            ScrollView {
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
+                    ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                        VStack(spacing: NookDesign.Spacing.xxs) {
+                            ForEach(group, id: \.self) { row($0) }
                         }
                     }
                 }
             }
+            .scrollIndicators(.never)
+            .focusable()
+            .focusEffectDisabled()
+            .onMoveCommand { direction in
+                let all = groups.flatMap { $0 }
+                guard let at = all.firstIndex(of: selection), direction == .up || direction == .down else { return }
+                selection = all[min(max(at + (direction == .up ? -1 : 1), 0), all.count - 1)]
+            }
         }
-        .listStyle(.sidebar)
-        // System Settings' sidebar is 232 pt; the split view otherwise opens it at its narrowest.
-        .frame(minWidth: 232)
-        .searchable(text: $query, placement: .sidebar, prompt: "Search")
+        .padding(.horizontal, NookDesign.Spacing.lg)
+        // Clear of the window's buttons.
+        .padding(.top, 56)
+        .padding(.bottom, NookDesign.Spacing.lg)
+    }
+
+    private func row(_ tab: SettingsTabs) -> some View {
+        let on = selection == tab
+        return Button { selection = tab } label: {
+            HStack(spacing: NookDesign.Spacing.lg) {
+                AnimatedIcon(tab.animatedIcon, fallback: tab.icon, size: 18, ink: on ? .white : nil)
+                Text(tab.name)
+                Spacer(minLength: 0)
+            }
+            .font(NookDesign.Font.body)
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .padding(.horizontal, NookDesign.Spacing.lg)
+            .frame(height: 34)
+            .background { if on { NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.chosen) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 // MARK: - Sub-Panes
 
-/// Pages shown in place of a tab's own page. Typed so back/forward can replay them.
+/// Pages shown in place of a tab's own page.
 enum SettingsSubPane: Hashable {
     case cookies
     case cache
@@ -242,20 +195,28 @@ extension EnvironmentValues {
 private struct SettingsDetailPane: View {
     let tab: SettingsTabs
     @Binding var path: [SettingsSubPane]
-    let history: HistoryToolbar
     @EnvironmentObject var browserManager: BrowserManager
 
     var body: some View {
         NavigationStack {
             Group {
                 if let pane = path.last {
-                    pane.view(browserManager)
+                    VStack(alignment: .leading, spacing: 0) {
+                        // In line with the left edge of the page's cards.
+                        Button { path.removeLast() } label: { Image(systemName: "chevron.backward") }
+                            .buttonStyle(.vega)
+                            .vegaHelp("Back")
+                            .accessibilityLabel("Back")
+                            .keyboardShortcut("[", modifiers: .command)
+                            .padding(.leading, 28)
+                            .padding(.top, NookDesign.Spacing.xl)
+                        pane.view(browserManager)
+                    }
                 } else {
                     tabPage
                         // FORK: room to breathe: taller rows on every page.
                         .environment(\.defaultMinListRowHeight, 40)
-                        .modifier(SoftTopScrollEdge())
-                    .navigationTitle(tab.name)
+                        .navigationTitle(tab.name)
                 }
             }
             .environment(\.showSettingsSubPane) { path.append($0) }
@@ -267,7 +228,8 @@ private struct SettingsDetailPane: View {
                     window.makeFirstResponder(nil)
                 }
             }
-            .modifier(history)
+            // No bar over the page: the sidebar names it, and it starts at the window's top.
+            .ignoresSafeArea(.container, edges: .top)
         }
     }
 

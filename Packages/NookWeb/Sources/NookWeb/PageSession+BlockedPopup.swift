@@ -79,6 +79,6 @@ extension PageSession {
     /// The page showing learns the new choice at once; later pages are told as they load.
     public func popupChoiceChanged() {
         if !blocksPopups { blockedPopup = nil; showsPopupNotice = false }
-        primaryWebView?.evaluateJavaScript("window.__vegaAllowPopups = \(!blocksPopups)", completionHandler: nil)
+        primaryWebView?.evaluateJavaScript("window.__vegaRefreshPopups?.()", completionHandler: nil)
     }
 }

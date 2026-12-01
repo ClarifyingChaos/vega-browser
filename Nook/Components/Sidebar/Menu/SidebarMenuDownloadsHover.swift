@@ -176,21 +176,21 @@ struct SidebarMenuHoverDownloadItem: View {
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(NookIconButtonStyle(size: 24))
-                    .help(paused ? "Resume" : "Pause")
+                    .vegaHelp(paused ? "Resume" : "Pause")
                     Button("Cancel", nookIcon: "xmark") {
                         DownloadManager.shared.cancelDownload(download.id)
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(NookIconButtonStyle(size: 24))
-                    .help("Cancel")
+                    .vegaHelp("Cancel")
                 }
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, NookDesign.Spacing.xs)
         .padding(.vertical, NookDesign.Spacing.xs)
-        .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
         .onHoverTracking { state in
             isHovering = state
@@ -207,7 +207,7 @@ struct SidebarMenuHoverDownloadItem: View {
             return download.dragItemProvider()
         }
         // FORK: Arc's menu for a downloaded file.
-        .contextMenu { contextMenu }
+        .vegaContextMenu { contextMenu }
     }
 
     // MARK: - Context menu
@@ -227,17 +227,17 @@ struct SidebarMenuHoverDownloadItem: View {
                 if isImage, let image = NSImage(contentsOf: file) { pasteboard.writeObjects([image]) }
                 else { pasteboard.writeObjects([file as NSURL]) }
             }
-            Divider()
+            VegaMenuDivider()
             Button("Send via iMessage") { NSSharingService(named: .composeMessage)?.perform(withItems: [file]) }
             Button("AirDrop") { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [file]) }
-            Divider()
+            VegaMenuDivider()
             if let preview = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Preview") {
                 Button("Open in Preview") {
                     NSWorkspace.shared.open([file], withApplicationAt: preview, configuration: NSWorkspace.OpenConfiguration())
                 }
             }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
-            Divider()
+            VegaMenuDivider()
         }
         Button("Hide from Vega") { DownloadManager.shared.removeDownload(download.id) }
         if file != nil {

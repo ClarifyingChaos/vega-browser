@@ -69,7 +69,7 @@ struct HistoryPageView: View {
                 Button("Close", nookIcon: "xmark", action: close)
                     .labelStyle(.iconOnly)
                     .nookIconButtons()
-                    .help("Close History")
+                    .vegaHelp("Close History")
             }
             .padding(.bottom, NookDesign.Spacing.lg)
 
@@ -89,7 +89,7 @@ struct HistoryPageView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, NookDesign.Spacing.rowPadding)
                 .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
         .nookRowSelection(isSelected)
@@ -110,7 +110,7 @@ struct HistoryPageView: View {
             .font(NookDesign.Font.body)
             .padding(.horizontal, NookDesign.Spacing.lg)
             .frame(height: NookDesign.Size.row + NookDesign.Spacing.md)
-            .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         } else {
             HStack(spacing: NookDesign.Spacing.md) {
                 Text("\(selection.count) selected")
@@ -124,7 +124,7 @@ struct HistoryPageView: View {
             }
             .padding(.horizontal, NookDesign.Spacing.lg)
             .frame(height: NookDesign.Size.row + NookDesign.Spacing.md)
-            .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
     }
 
@@ -167,7 +167,7 @@ struct HistoryPageView: View {
                 }
             }
             .padding(.bottom, NookDesign.Spacing.xl)
-            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .padding(.bottom, NookDesign.Spacing.xl)
         }
         .scrollIndicators(.automatic)
@@ -270,7 +270,7 @@ private struct HistoryPageRow: View {
     var body: some View {
         HStack(spacing: NookDesign.Spacing.lg) {
             Toggle("Select", isOn: Binding(get: { isSelected }, set: { _ in onToggle() }))
-                .toggleStyle(.checkbox)
+                .toggleStyle(.vegaCheckbox)
                 .labelsHidden()
             Text(entry.lastVisited.formatted(date: .omitted, time: .shortened))
                 .font(NookDesign.Font.secondary.monospacedDigit())
@@ -287,35 +287,33 @@ private struct HistoryPageRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Menu {
+            VegaMenu {
                 Button("Open in New Tab", action: onOpenInNewTab)
                 Button("Copy Link") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(entry.url.absoluteString, forType: .string)
                 }
-                Divider()
+                VegaMenuDivider()
                 Button("Remove from History", action: onDelete)
             } label: {
                 Image(systemName: "ellipsis")
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
             .buttonStyle(NookIconButtonStyle())
             .opacity(isHovered ? 1 : 0)
         }
         .padding(.horizontal, NookDesign.Spacing.lg)
         .frame(height: NookDesign.Size.row + NookDesign.Spacing.md)
-        .background(isHovered || isSelected ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovered || isSelected ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .padding(.horizontal, NookDesign.Spacing.sm)
         .onHoverTracking { hovered in
             withAnimation(NookDesign.Motion.hover(hovered)) { isHovered = hovered }
         }
         .onTapGesture(perform: onOpen)
-        .contextMenu {
+        .vegaContextMenu {
             Button("Open", action: onOpen)
             Button("Open in New Tab", action: onOpenInNewTab)
-            Divider()
+            VegaMenuDivider()
             Button("Remove from History", action: onDelete)
         }
     }

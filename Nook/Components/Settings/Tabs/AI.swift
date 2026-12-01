@@ -49,11 +49,11 @@ struct SettingsAITab: View {
                 toggleRow("Look It Up", "Searches DuckDuckGo.", isOn: $settings.lookupEnabled)
 
                 // Either way the chat stays on the right and leaves the tab sidebar alone.
-                Picker("Chat position", selection: $settings.aiChatFloating) {
+                VegaPicker("Chat position", selection: $settings.aiChatFloating) {
                     Text("Sidebar").tag(false)
                     Text("Floating").tag(true)
                 }
-                .pickerStyle(.segmented)
+                .vegaSegmented()
                 .vegaRow("Chat position")
                 .disabled(!settings.showAIAssistant)
             } header: {
@@ -136,7 +136,7 @@ struct SettingsAITab: View {
                         Button { configService.setActiveModel(model.id) } label: {
                             HStack(spacing: NookDesign.Spacing.md) {
                                 Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary.opacity(0.6))
+                                    .foregroundStyle(isActive ? NookDesign.Surface.accent : Color.secondary.opacity(0.6))
                                     .font(.system(size: 16))
                                 VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                                     Text(model.displayName)
@@ -154,20 +154,17 @@ struct SettingsAITab: View {
                         .accessibilityLabel("\(model.displayName)\(isActive ? ", active" : "")")
                         .accessibilityHint("Use this model for the chat")
 
-                        Menu {
+                        VegaMenu {
                             Button("Use This Model", systemImage: "checkmark.circle") { configService.setActiveModel(model.id) }
                                 .disabled(isActive)
-                            Divider()
+                            VegaMenuDivider()
                             Button("Remove", systemImage: "trash", role: .destructive) {
                                 configService.removeModel(model.id, providerId: model.providerId)
                             }
                         } label: {
                             Image(systemName: "ellipsis")
                         }
-                        .menuStyle(.button)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.circle)
-                        .menuIndicator(.hidden)
+                        .buttonStyle(.vega)
                         .fixedSize()
                         .accessibilityLabel("More for \(model.displayName)")
                     }
@@ -176,7 +173,7 @@ struct SettingsAITab: View {
                 // Add by ID
                 HStack {
                     TextField("Add model by ID (e.g., gpt-4o)", text: $addModelId)
-                        .textFieldStyle(.settings)
+                        .textFieldStyle(.vega)
                         .font(NookDesign.Font.secondary)
                     Button("Add") {
                         guard !addModelId.isEmpty,
@@ -184,7 +181,7 @@ struct SettingsAITab: View {
                         configService.addModelById(addModelId, displayName: nil, providerId: providerId)
                         addModelId = ""
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.vega)
                     .controlSize(.small)
                     .disabled(addModelId.isEmpty || configService.config.activeProviderId == nil)
                 }
@@ -194,14 +191,14 @@ struct SettingsAITab: View {
                     DisclosureGroup("Fetch from OpenRouter", isExpanded: $showFetchedModels) {
                         HStack {
                             TextField("Search models...", text: $openRouterSearch)
-                                .textFieldStyle(.settings)
+                                .textFieldStyle(.vega)
                                 .font(NookDesign.Font.secondary)
                             Button("Fetch") {
                                 Task {
                                     await configService.fetchOpenRouterModels(search: openRouterSearch.isEmpty ? nil : openRouterSearch)
                                 }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.vega)
                             .controlSize(.small)
                             .disabled(configService.isFetchingModels)
                         }
@@ -226,7 +223,7 @@ struct SettingsAITab: View {
                         Button("Refresh") {
                             Task { await configService.fetchOllamaModels() }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.vega)
                         .controlSize(.small)
                         .disabled(configService.isFetchingModels)
 
@@ -251,7 +248,8 @@ struct SettingsAITab: View {
                 // Temperature
                 LabeledContent {
                     HStack(spacing: NookDesign.Spacing.md) {
-                        Slider(
+                        VegaSlider(
+                            "Temperature",
                             value: Binding(
                                 get: { configService.generationConfig.temperature },
                                 set: {
@@ -264,7 +262,6 @@ struct SettingsAITab: View {
                             step: 0.1
                         )
                         .frame(width: 180)
-                        .accessibilityLabel("Temperature")
                         Text(String(format: "%.1f", configService.generationConfig.temperature))
                             .font(NookDesign.Font.secondary.monospacedDigit())
                             .foregroundStyle(.secondary)
@@ -288,7 +285,7 @@ struct SettingsAITab: View {
                     ), format: .number)
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
-                    .textFieldStyle(.settings)
+                    .textFieldStyle(.vega)
                     .frame(width: NookDesign.Size.fieldNarrow)
                 }
 
@@ -303,7 +300,7 @@ struct SettingsAITab: View {
                             configService.generationConfig = config
                         }
                         .font(NookDesign.Font.caption)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.vega)
                         .controlSize(.small)
                     }
                     TextEditor(text: Binding(
@@ -319,7 +316,7 @@ struct SettingsAITab: View {
                     .scrollContentBackground(.hidden)
                     .padding(NookDesign.Spacing.md)
                     .frame(height: NookDesign.Size.textEditorHeight)
-                    .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
 
                 // Streaming
@@ -343,7 +340,7 @@ struct SettingsAITab: View {
                 ))
 
                 if configService.generationConfig.webSearchEnabled {
-                    Picker("Engine", selection: Binding(
+                    VegaPicker("Engine", selection: Binding(
                         get: { configService.generationConfig.webSearchEngine },
                         set: {
                             var config = configService.generationConfig
@@ -355,10 +352,10 @@ struct SettingsAITab: View {
                         Text("Native").tag("native")
                         Text("Exa").tag("exa")
                     }
-                    .pickerStyle(.menu)
+                    .vegaSegmented(false)
                     .vegaRow("Engine")
 
-                    Picker("Context Size", selection: Binding(
+                    VegaPicker("Context Size", selection: Binding(
                         get: { configService.generationConfig.webSearchContextSize },
                         set: {
                             var config = configService.generationConfig
@@ -370,10 +367,10 @@ struct SettingsAITab: View {
                         Text("Medium").tag("medium")
                         Text("High").tag("high")
                     }
-                    .pickerStyle(.menu)
+                    .vegaSegmented(false)
                     .vegaRow("Context Size")
 
-                    Picker("Max Results", selection: Binding(
+                    VegaPicker("Max Results", selection: Binding(
                         get: { configService.generationConfig.webSearchMaxResults },
                         set: {
                             var config = configService.generationConfig
@@ -385,14 +382,14 @@ struct SettingsAITab: View {
                         Text("5").tag(5)
                         Text("10").tag(10)
                     }
-                    .pickerStyle(.menu)
+                    .vegaSegmented(false)
                     .vegaRow("Max Results")
                 }
             }
 
             // MARK: - Browser Tools
             Section("Browser Tools") {
-                Picker("Execution Mode", selection: Binding(
+                VegaPicker("Execution Mode", selection: Binding(
                     get: { configService.browserToolsConfig.executionMode },
                     set: {
                         var config = configService.browserToolsConfig
@@ -516,7 +513,7 @@ struct SettingsAITab: View {
                 .labelsHidden()
 
                 // Use and Remove live in a menu, as in System Settings, so the row keeps one control and a toggle.
-                Menu {
+                VegaMenu {
                     if configService.config.activeProviderId != provider.id {
                         Button("Use This Provider", systemImage: "checkmark.circle") { configService.setActiveProvider(provider.id) }
                     }
@@ -527,10 +524,7 @@ struct SettingsAITab: View {
                 } label: {
                     Image(systemName: "ellipsis")
                 }
-                .menuStyle(.button)
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .menuIndicator(.hidden)
+                .buttonStyle(.vega)
                 .fixedSize()
                 .accessibilityLabel("More for \(provider.displayName)")
             }
@@ -544,14 +538,14 @@ struct SettingsAITab: View {
                         get: { keyDrafts[provider.id] ?? provider.apiKey },
                         set: { keyDrafts[provider.id] = $0; keyErrors[provider.id] = nil }
                     ))
-                    .textFieldStyle(.settings)
+                    .textFieldStyle(.vega)
                     .font(NookDesign.Font.secondary)
                     .onSubmit { saveKey(provider) }
 
                     if let draft = keyDrafts[provider.id], draft != provider.apiKey {
                         Button("Save") { saveKey(provider) }
                             .font(NookDesign.Font.caption)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.vegaProminent)
                             .controlSize(.small)
                     }
 
@@ -560,7 +554,7 @@ struct SettingsAITab: View {
                             testConnection(provider)
                         }
                         .font(NookDesign.Font.caption)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.vega)
                         .controlSize(.small)
                         .disabled(testingConnection)
                     }
@@ -578,20 +572,20 @@ struct SettingsAITab: View {
                         configService.updateProvider(updated)
                     }
                 ))
-                .textFieldStyle(.settings)
+                .textFieldStyle(.vega)
                 .font(NookDesign.Font.secondary)
 
                 HStack(spacing: NookDesign.Spacing.md) {
                     if provider.providerType == .ollama {
                         Button("Test") { testConnection(provider) }
-                            .font(NookDesign.Font.caption).buttonStyle(.bordered).controlSize(.small).disabled(testingConnection)
+                            .font(NookDesign.Font.caption).buttonStyle(.vega).controlSize(.small).disabled(testingConnection)
                     }
                     if provider.providerType == .openAICompatible {
                         Button("Fetch Models") {
                             connectionTestResults[provider.id] = "Fetching models…"
                             Task { connectionTestResults[provider.id] = await configService.fetchModels(for: provider) }
                         }
-                        .font(NookDesign.Font.caption).buttonStyle(.bordered).controlSize(.small)
+                        .font(NookDesign.Font.caption).buttonStyle(.vega).controlSize(.small)
                     }
                 }
             }
@@ -616,7 +610,7 @@ struct SettingsAITab: View {
                     connectionTestResults[provider.id] = "Fetching models…"
                     Task { connectionTestResults[provider.id] = await configService.fetchModels(for: provider) }
                 }
-                .font(NookDesign.Font.caption).buttonStyle(.bordered).controlSize(.small)
+                .font(NookDesign.Font.caption).buttonStyle(.vega).controlSize(.small)
                 .disabled((keyDrafts[provider.id] ?? provider.apiKey).isEmpty)
             }
 
@@ -658,12 +652,12 @@ struct SettingsAITab: View {
                             enablingAll.remove(provider.id)
                         }
                     }
-                    .font(NookDesign.Font.caption).buttonStyle(.bordered).controlSize(.small)
+                    .font(NookDesign.Font.caption).buttonStyle(.vega).controlSize(.small)
                     .disabled(enablingAll.contains(provider.id))
                 }
             }
             TextField("Search \(listed.count) models", text: Binding(get: { modelSearch[provider.id] ?? "" }, set: { modelSearch[provider.id] = $0 }))
-                .textFieldStyle(.settings)
+                .textFieldStyle(.vega)
                 .font(NookDesign.Font.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -731,7 +725,7 @@ struct SettingsAITab: View {
                 Button("Add") {
                     configService.addModel(model)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.vega)
                 .controlSize(.small)
             }
         }
@@ -789,7 +783,7 @@ struct SettingsAITab: View {
                     NookSymbol("arrow.clockwise", size: 14)
                         .font(NookDesign.Font.caption)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.vega)
                 .controlSize(.small)
 
                 Button(action: {
@@ -800,7 +794,7 @@ struct SettingsAITab: View {
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.red)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
             }
 
             if state.isConnected {

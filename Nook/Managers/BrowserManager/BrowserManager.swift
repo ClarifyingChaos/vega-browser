@@ -417,7 +417,6 @@ class BrowserManager: ObservableObject {
     weak var aiConfigService: AIConfigService?
 
     var siteRoutingManager: SiteRoutingManager
-    var externalMiniWindowManager = ExternalMiniWindowManager()
     let peekManager = PeekManager()
     /// Look It Up. Made on first use: nothing of it runs until a lookup is asked for.
     lazy var lookupManager = LookupManager(browserManager: self)
@@ -519,7 +518,6 @@ class BrowserManager: ObservableObject {
         SocialImageTweaks.downloader = self
         // Note: tracking protection will be configured after settingsManager injection
 
-        self.externalMiniWindowManager.attach(browserManager: self)
         self.peekManager.attach(browserManager: self)
         self.authenticationManager.attach(browserManager: self)
         // Migrate legacy history entries (with nil profile) to default profile to avoid cross-profile leakage
@@ -625,14 +623,12 @@ class BrowserManager: ObservableObject {
 
     /// Abort speculative warming after a slow page; other tabs remain available on demand.
     private static func waitForStartupNavigation(_ webView: WKWebView) async -> Bool {
-        let completion = Task { @MainActor in
-            for await loading in webView.publisher(for: \.isLoading, options: [.initial, .new]).values {
-                if !loading || Task.isCancelled { return }
-            }
+        // Polled: a stream of `isLoading` drops the change when a page finishes quickly.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while webView.isLoading {
+            guard ContinuousClock.now < deadline, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
         }
-        let finished = await TaskDeadline.wait(for: completion, timeout: .seconds(10))
-        completion.cancel()
-        return finished
+        return true
     }
 
     // MARK: - Space Switching
@@ -991,7 +987,7 @@ class BrowserManager: ObservableObject {
         }
 
         if nookSettings?.externalLinksInMiniWindow != false {
-            externalMiniWindowManager.present(url: url)
+            peekManager.present(url: url)
 
             return
         }
@@ -1146,6 +1142,7 @@ class BrowserManager: ObservableObject {
         content
             .background(BackgroundWindowModifier())
             .ignoresSafeArea(.all)
+            .vegaText()
             .environmentObject(self)
             .environment(\.tabActions, self)
             .environment(tabs)

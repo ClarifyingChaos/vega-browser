@@ -9,6 +9,7 @@ let package = Package(
         .library(name: "NookDesign", targets: ["NookDesign"]),
     ],
     targets: [
-        .target(name: "NookDesign", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "NookDesign", resources: [.copy("Resources/Manrope.ttf"), .copy("Resources/Manrope-OFL.txt")],
+                swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

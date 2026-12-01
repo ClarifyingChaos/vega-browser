@@ -46,10 +46,15 @@ struct OnboardingView: View {
 
             VStack {
                 StageIndicator(stages: Self.stages, activeStage: currentStage)
-                Spacer()
-                stageView
-                    .transition(.slideAndBlur)
-                Spacer()
+                // Centred, and scrolling when the window is too short for the step, so no title or button is cut off.
+                GeometryReader { room in
+                    ScrollView {
+                        stageView
+                            .transition(.slideAndBlur)
+                            .frame(maxWidth: .infinity, minHeight: room.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
                 if !showsOwnButtons {
                     StageFooter(
                         currentStage: currentStage,
@@ -68,6 +73,10 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
+        // Setup keeps its own blue, whatever space it is opened from.
+        .tint(NookDesign.Surface.onboardingAccent)
+        .environment(\.vegaSpaceAccent, NookDesign.Surface.onboardingAccent)
+        .environment(\.vegaGround, nil)
         .onAppear(perform: readChoices)
         .focusable()
         .focusEffectDisabled()

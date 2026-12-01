@@ -42,12 +42,9 @@ public extension View {
         }
     }
 
-    /// A layer that floats over content: solid raised card, hairline edge, floating shadow.
+    /// A floating panel whose content is held to its shape.
     func nookFloatingSurface<S: InsettableShape>(in shape: S) -> some View {
-        self.clipShape(shape)
-            .background(shape.fill(NookDesign.Surface.raised))
-            .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
-            .nookElevation(.floating)
+        clipShape(shape).nookGlassSurface(in: shape)
     }
 
     /// Controls over video: a dark scrim, whatever the page or appearance.

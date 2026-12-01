@@ -48,6 +48,7 @@ private struct PaletteKeyHint: View {
 }
 
 struct CommandPaletteView: View {
+    @Environment(\.vegaGround) private var vegaGround
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
@@ -225,7 +226,7 @@ struct CommandPaletteView: View {
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 4)
                                         .background(site.color)
-                                        .clipShape(Capsule())
+                                        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
                                         .transition(
                                             .blur(intensity: 8, scale: 0.6)
                                             .animation(NookDesign.Motion.spring)
@@ -240,13 +241,13 @@ struct CommandPaletteView: View {
                                         text: $text
                                     )
                                     .textFieldStyle(.plain)
-                                    .font(.system(size: 17, weight: .regular)) // FORK: Arc's input, measured from its screenshot (17 pt regular; was 17 semibold)
+                                    .font(NookDesign.Font.ui(17, .regular)) // FORK: Arc's input, measured from its screenshot (17 pt regular; was 17 semibold)
                                     .foregroundColor(textFieldColor)
                                     .tint(gradientColorManager.accentColor)
                                     .overlay(alignment: .leading) {
                                         if let suffix = inlineCompletionSuffix {
                                             (Text(text).foregroundColor(.clear) + Text(suffix).foregroundColor(.secondary))
-                                                .font(.system(size: 17, weight: .regular))
+                                                .font(NookDesign.Font.ui(17, .regular))
                                                 .lineLimit(1)
                                                 .allowsHitTesting(false)
                                         }
@@ -384,17 +385,20 @@ struct CommandPaletteView: View {
                         .frame(maxWidth: .infinity)
                         .frame(width: effectiveCommandPaletteWidth)
                         // FORK: dark glass in any theme, as Arc's command bar is.
+                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius + 10), tint: vegaGround == nil ? .black.opacity(0.25) : nil) // FORK: its rows' corner plus the 10 pt around them
+                        // After the surface, so that is dark too.
                         .environment(\.colorScheme, .dark)
-                        .nookGlassSurface(in: NookDesign.Radius.shape(14), tint: .black.opacity(0.6)) // FORK: Arc's ~14 pt corner (was 24)
                         .animation(
                             NookDesign.Motion.quick,
                             value: searchManager.suggestions.count
                         )
                         Spacer()
                     }
+                    // Top-aligned: a list taller than this grows downward, the field stays put.
                     .frame(
                         width: effectiveCommandPaletteWidth,
-                        height: 328
+                        height: 328,
+                        alignment: .top
                     )
 
                     Spacer()
@@ -494,11 +498,11 @@ struct CommandPaletteView: View {
                                     : .clear
                         )
                         .clipShape(
-                            NookDesign.Radius.shape(NookDesign.Radius.sm)
+                            NookDesign.Radius.shape(NookDesign.Tab.radius)
                         )
                         .font(NookDesign.Font.label)
                         .foregroundStyle(.primary)
-                        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
+                        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                         .onHoverTracking { hovering in
                             withAnimation(NookDesign.Motion.hover(hovering)) {
                                 if hovering {

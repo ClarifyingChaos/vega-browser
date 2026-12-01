@@ -178,9 +178,9 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
     /// The page while it is still a Peek or mini window page; nil once adopted as a tab.
     var detached: PageSession? { detachedPage.flatMap { $0.isDetached ? $0 : nil } }
 
-    /// A detached page is in front when Peek shows it over its window or its mini window is key.
+    /// A detached page is in front when the preview shows it over its window.
     var isInFront: Bool {
-        guard let page = detached else { return false }
+        guard let page = detached, !browserManager.peekManager.isCovered(page) else { return false }
         guard let window = page.webView?.window else { return true }
         return window.isKeyWindow || window.isMainWindow || window === page.detachedWindow?.window
     }

@@ -59,10 +59,10 @@ struct NookTextField: View {
         .padding(.horizontal, 16)
         .background(backgroundColor)
         .overlay(
-            NookDesign.Radius.shape(NookDesign.Radius.lg)
+            NookDesign.Radius.shape(NookDesign.Tab.radius)
                 .stroke(borderColor, lineWidth: borderWidth)
         )
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .focused($isFocused)
         .animation(NookDesign.Motion.quick, value: isFocused)
         .animation(NookDesign.Motion.quick, value: hasError)

@@ -17,6 +17,9 @@ class DialogManager {
     var isVisible: Bool = false
     var activeDialog: AnyView?
     var closesOnBackdropClick = true
+    /// The Settings window, and whether the dialog showing was asked for there: it shows where it was asked for.
+    @ObservationIgnored weak var settingsWindow: NSWindow?
+    private(set) var inSettings = false
 
     private var tabKeyMonitor: Any?
 
@@ -24,6 +27,7 @@ class DialogManager {
 
     func showDialog<Content: View>(_ dialog: Content, closesOnBackdropClick: Bool = true) {
         activeDialog = AnyView(dialog)
+        inSettings = settingsWindow?.isKeyWindow == true
         self.closesOnBackdropClick = closesOnBackdropClick
         isVisible = true
         installTabKeyMonitor()
@@ -176,8 +180,9 @@ struct DialogCard<Content: View>: View {
             .padding(NookDesign.Spacing.xl)
             .frame(maxWidth: NookDesign.Size.dialogMaxWidth, alignment: .leading)
             // Solid, not glass: over a busy page the clear surface left the words and buttons unreadable.
-            .background(Color(nsColor: .windowBackgroundColor), in: NookDesign.Radius.shape(NookDesign.Radius.xl))
-            .overlay(NookDesign.Radius.shape(NookDesign.Radius.xl).strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
+            .vegaOnPanel()
+            .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+            .overlay(NookDesign.Radius.shape(NookDesign.Tab.panelRadius).strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
             .shadow(color: .black.opacity(0.28), radius: 24, y: 8)
     }
 }
@@ -235,7 +240,7 @@ struct DialogHeader: View {
         self.subtitle = subtitle
     }
     var body: some View {
-        VStack(spacing: NookDesign.Spacing.sm) {
+        VStack(spacing: NookDesign.Spacing.md + NookDesign.Spacing.xxs) {
             Text(title)
                 .font(NookDesign.Font.heading)
                 .foregroundStyle(.primary)
@@ -383,13 +388,12 @@ struct DialogButtonStyle: ButtonStyle {
         bottom: 10,
         trailing: 16
     )
-    private let cornerRadius: CGFloat = NookDesign.Radius.md
+    private let cornerRadius: CGFloat = NookDesign.Tab.radius
 
-    // The main action is the brightest thing in the dialog, and a button that cannot be pressed is plainly faded.
-    // The space's accent did neither: a grey one made a working button look switched off.
+    // The main action carries Vega's accent, and a button that cannot be pressed is plainly faded.
     private var backgroundColor: Color {
         switch variant {
-        case .primary: return isEnabled ? .primary : NookDesign.Surface.fill
+        case .primary: return isEnabled ? NookDesign.Surface.accent : NookDesign.Surface.fill
         case .secondary: return NookDesign.Surface.fill
         case .danger: return NookDesign.Surface.danger
         }
@@ -397,7 +401,7 @@ struct DialogButtonStyle: ButtonStyle {
 
     private var foregroundColor: Color {
         switch variant {
-        case .primary: return isEnabled ? Color(nsColor: .windowBackgroundColor) : .primary
+        case .primary: return isEnabled ? .white : .primary
         case .secondary: return .primary
         case .danger: return .white
         }
@@ -438,7 +442,6 @@ struct KeycapLabel: View {
     var body: some View {
         Text(text.uppercased())
             .font(NookDesign.Font.caption)
-            .fontDesign(.rounded)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
             .background(NookDesign.Surface.fill)

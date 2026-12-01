@@ -68,6 +68,11 @@ struct URLBarView: View {
             if visible == true { cancelEditing() }
         }
         .onDisappear { cancelEditing() }
+        .background {
+            if let manager = browserManager.extensionManager(for: windowState) {
+                ActionAnchorView(extensionId: "", extensionSet: manager)
+            }
+        }
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {
                 isHovering = hovering
@@ -84,9 +89,9 @@ struct URLBarView: View {
         collapsedAddress(session: session)
         .frame(maxWidth: .infinity, minHeight: controlHeight, maxHeight: controlHeight)
         // FORK: no load bar in the address field; as in Arc, the reload button turns into stop while loading.
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: NookDesign.Tab.radius, style: .continuous))
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: NookDesign.Tab.radius, style: .continuous)
                 .fill(colorScheme == .dark
                       ? Color.white.opacity(splitItemID == nil ? (isHovering ? 0.10 : 0.15) : 0)
                       : splitItemID == nil ? palette?.field ?? Color.black.opacity(0.08) : .clear)
@@ -121,6 +126,7 @@ struct URLBarView: View {
                         .frame(width: expandedPanelWidth)
                         .fixedSize(horizontal: false, vertical: true)
                         .environment(\.colorScheme, colorScheme)
+                        .vegaText()
                         .background(AddressOutsideClickRegion(onOutsideClick: cancelEditing))
                 }
             }
@@ -152,8 +158,8 @@ struct URLBarView: View {
                 .modifier(AddressActivationAccessibility(enabled: !isEditing) {
                     beginEditing(addressText(for: session) ?? item.url?.absoluteString ?? "")
                 })
-                .help("Search or Enter URL...")
-                .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                .vegaHelp("Search or Enter URL...")
+                .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             } else {
                 sidebarAddress(session: session)
             }
@@ -181,7 +187,7 @@ struct URLBarView: View {
                                 Text(displayPath(for: session)).foregroundStyle(.tertiary)
                                     .truncationMode(.tail)
                             }
-                            .font(.system(size: 13, weight: .regular)) // FORK: Arc's address text (was 12 medium); a lighter color reads as Arc's lighter weight
+                            .font(NookDesign.Font.ui(13, .regular)) // FORK: Arc's address text (was 12 medium); a lighter color reads as Arc's lighter weight
                             .lineLimit(1)
                             if let errors = devErrorCount(for: session) {
                                 Button {
@@ -191,10 +197,10 @@ struct URLBarView: View {
                                         .font(NookDesign.Font.micro.monospacedDigit())
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, NookDesign.Spacing.xs)
-                                        .background(Capsule().fill(.red))
+                                        .background(NookDesign.Radius.shape(NookDesign.Radius.xs).fill(.red))
                                 }
                                 .buttonStyle(.plain)
-                                .help("Console")
+                                .vegaHelp("Console")
                             }
                         }
                     } else {
@@ -235,8 +241,8 @@ struct URLBarView: View {
                     }
                     .accessibilityLabel(session.isReaderActive ? "Hide Reader" : "Show Reader")
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
-                    .foregroundStyle(session.isReaderActive ? Color.accentColor : Color.primary)
-                    .help(session.isReaderActive ? "Hide Reader" : "Show Reader (⌥⌘R)")
+                    .foregroundStyle(session.isReaderActive ? NookDesign.Surface.accent : Color.primary)
+                    .vegaHelp(session.isReaderActive ? "Hide Reader" : "Show Reader (⌥⌘R)")
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
 
@@ -282,8 +288,14 @@ struct URLBarView: View {
                         }
                 }
             }
-            // FORK: Arc's address text starts 13 pt in (measured: 21 pt from the window edge, field at 8)
-            .padding(.horizontal, 13)
+            // The text keeps a title's distance from the ends; a button at the end sits as far in as from the top.
+            .padding(.leading, textEnd)
+            .padding(.trailing, !isEditing && (isHovering || windowState.isExtensionLibraryVisible || session?.blockedPopup != nil)
+                     ? (NookDesign.Size.chromeControl - NookDesign.Size.iconButton) / 2 : textEnd)
+    }
+
+    private var textEnd: CGFloat {
+        NookDesign.Tab.textInset(height: NookDesign.Size.chromeControl, fontSize: 13)
     }
 
     private var controlHeight: CGFloat {
@@ -394,7 +406,7 @@ struct URLBarView: View {
             }
         }
         // FORK: glass with a lit edge; the solid #181818 card vanished over dark pages.
-        .nookGlassSurface(in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius + 6))
     }
 
     private var inlineSuggestionList: some View {
@@ -426,7 +438,7 @@ struct URLBarView: View {
                     .padding(.horizontal, 12)
                     .frame(maxWidth: .infinity, minHeight: 45, maxHeight: 45, alignment: .leading)
                     .background(index == selectedSuggestionIndex ? NookDesign.Surface.fillPressed : .clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -829,7 +841,7 @@ private struct SplitAddressSearchField: NSViewRepresentable {
     func makeNSView(context: Context) -> Field {
         let field = Field()
         field.placeholderString = "Search or Enter URL..."
-        field.font = .systemFont(ofSize: 14)
+        field.font = NookDesign.Font.appKit(14)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none

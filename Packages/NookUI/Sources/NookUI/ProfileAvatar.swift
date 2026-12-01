@@ -9,6 +9,7 @@
 //
 
 import SwiftUI
+import NookDesign
 #if canImport(AppKit)
 import AppKit
 import UniformTypeIdentifiers
@@ -190,10 +191,10 @@ public struct ProfileAvatarPicker: View {
                     Button { store.setPreset(preset, for: id) } label: {
                         PixelGlyph(preset: preset)
                             .frame(width: 40, height: 40)
-                            .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: store.choice(for: id) == .preset(preset) ? 2.5 : 0).padding(-3))
+                            .overlay(Circle().strokeBorder(NookDesign.Surface.accent, lineWidth: store.choice(for: id) == .preset(preset) ? 2.5 : 0).padding(-3))
                     }
                     .buttonStyle(.plain)
-                    .help(preset.name)
+                    .vegaHelp(preset.name)
                 }
             }
             HStack {
@@ -209,7 +210,7 @@ public struct ProfileAvatarPicker: View {
                 }
             }
             if failed {
-                Text("That file isn't a picture Vega can use, or it's over 25 MB.").font(.caption).foregroundStyle(.red)
+                Text("That file isn't a picture Vega can use, or it's over 25 MB.").font(NookDesign.Font.caption).foregroundStyle(.red)
             }
         }
         .padding(16)

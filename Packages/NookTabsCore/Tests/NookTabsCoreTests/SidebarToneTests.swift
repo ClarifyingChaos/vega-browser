@@ -6,11 +6,14 @@ struct SidebarToneTests {
     /// Contrast of white text on `ground`, as WCAG measures it.
     private func contrast(_ ground: ThemeRGB) -> Double { 1.05 / (ground.luminance + 0.05) }
 
-    @Test func whiteTextReadsOnEveryLightGroundAtTheUsualStrength() {
-        for hex in ["#14808C", "#6C57C9", "#C9731F", "#FFE45C", "#FFFFFF", "#A8E6CF", "#000000"] {
-            let ground = SidebarTone.ground(ThemeRGB(hex: hex)!, dark: false, strength: 0.65)
-            #expect(contrast(ground.top) >= 3, "\(hex) top")
-            #expect(contrast(ground.bottom) >= 2.3, "\(hex) bottom")
+    @Test func whiteTextReadsOnEveryLightGroundAtAnyStrength() {
+        for strength in [0.4, 0.65, 1.0] {
+          for hex in ["#14808C", "#6C57C9", "#C9731F", "#FFE45C", "#FFFFFF", "#A8E6CF", "#000000"] {
+            let ground = SidebarTone.ground(ThemeRGB(hex: hex)!, dark: false, strength: strength)
+            // The faintest tint is 88% white; at 5.5:1 for full white it still passes 4.5:1.
+            #expect(contrast(ground.top) >= 5.5, "\(hex) top \(strength)")
+            #expect(contrast(ground.bottom) >= 5.5, "\(hex) bottom \(strength)")
+          }
         }
     }
 

@@ -28,7 +28,8 @@ struct ExtensionPermissionView: View {
 
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        // Centred, as Vega's dialogs are. Add stays a quiet button: Return never installs.
+        VStack(spacing: 20) {
             VStack(spacing: 8) {
                 HStack(spacing: 24) {
                     Image("nook-logo-1024")
@@ -75,18 +76,19 @@ struct ExtensionPermissionView: View {
                 .frame(maxHeight: 240)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            HStack{
+            HStack(spacing: NookDesign.Spacing.md) {
                 Button("Cancel") {
                     onDeny()
                 }
                 .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(grantTitle) {
                     onGrant()
                 }
             }
         }
-        .padding(20)
+        .multilineTextAlignment(.center)
+        .frame(minWidth: 340)
+        .padding(NookDesign.Spacing.xxxl)
     }
 
     private var lines: ExtensionConsentLines {

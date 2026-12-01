@@ -16,6 +16,7 @@ import NookUI
 import NookWeb
 
 struct IconSidebar: View {
+    @Environment(\.self) private var environment
     let onNewSpace: () -> Void
 
     @EnvironmentObject private var browserManager: BrowserManager
@@ -44,11 +45,14 @@ struct IconSidebar: View {
     /// Where the pointer is while recent downloads hang off the Library cell.
     @State private var isOverLibrary = false
     @State private var isOverDownloads = false
+    @State private var isOverFavorites = false
+    @State private var isOverFavoritesList = false
     @ObservedObject private var drag = NookDragSessionManager.shared
 
     var body: some View {
         VStack(spacing: NookDesign.Spacing.rowGap) {
-            IconCell(title: "Hide Sidebar", height: NookDesign.Size.iconButton, action: { browserManager.toggleSidebar(for: windowState) }) {
+            IconCell(title: "Hide Sidebar", keys: browserManager.shortcutText(ShortcutAction.toggleSidebar.rawValue),
+                     height: NookDesign.Size.iconButton, action: { browserManager.toggleSidebar(for: windowState) }) {
                 NookSymbol("sidebar.left", size: NookDesign.Size.favicon)
             }
             .sidebarViewMenu(settings)
@@ -109,16 +113,18 @@ struct IconSidebar: View {
         let items = tabs.favorites(of: spaceID)
         // There even when empty, to drop the first one on; a private window has none, as in the full sidebar.
         if !windowState.isIncognito {
-            // The favorite on the page stands in the folder's place.
+            // The favorite on the page marks the cell as chosen; the cell keeps its own icon.
             let shown = items.first { $0.id == tabs.selectedItemID(in: windowState) }
             dropCell("Favorites", zone: .favorites(spaceID: spaceID), drop: { id in
                 dropGroup(id) { tabs.dropOnFavorites(id, spaceID: spaceID, index: items.count) }
             }) {
+                // The pointer opens and closes the list; the click is for the keyboard and VoiceOver.
                 IconCell(title: "Favorites", selected: shown != nil, labelled: false, action: { flyout = .favorites }) {
-                    if let shown { favicon(shown) } else { FourSparkles().frame(width: FourSparkles.side, height: FourSparkles.side) }
+                    FourSparkles().frame(width: FourSparkles.side, height: FourSparkles.side)
                 }
             }
-            .beside(tint: panel, isPresented: presenting(.favorites), onRight: onRight) {
+            .onHoverTracking { isOverFavorites = $0; showFavorites() }
+            .sidebarPopup(isPresented: presenting(.favorites), tint: panel, staysOpen: true) {
                 // As wide as its tiles, so the space around them is the same on both sides.
                 let columns = items.isEmpty ? 4 : min(4, max(items.count, 2))
                 let width = CGFloat(columns) * Self.favoriteWidth + CGFloat(columns - 1) * NookDesign.Spacing.favoriteGap
@@ -136,12 +142,12 @@ struct IconSidebar: View {
                                                    zoneID: .favorites(spaceID: spaceID), manager: drag) {
                                     FlyoutButton(selected: shown?.id == item.id, action: { choose(item.id) }) {
                                         favicon(item).frame(maxWidth: .infinity).frame(height: NookDesign.Size.favoriteTile)
-                                            .background(Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-                                            .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(Color.white.opacity(0.12)))
+                                            .background(Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                                            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.white.opacity(0.12)))
                                     }
-                                    .help(tabs.title(for: item))
+                                    .vegaHelp(tabs.title(for: item))
                                     .accessibilityLabel(tabs.title(for: item))
-                                    .contextMenu { TabContextMenu(itemID: item.id, context: .favorite) }
+                                    .vegaContextMenu { TabContextMenu(itemID: item.id, context: .favorite) }
                                 }
                             }
                         }
@@ -155,7 +161,14 @@ struct IconSidebar: View {
                         .environment(tabs)
                     }
                 }
+                .onHoverTracking(always: true) { isOverFavoritesList = $0; showFavorites() }
             }
+        }
+    }
+
+    private func showFavorites() {
+        showOnHover(.favorites, over: isOverFavorites || isOverFavoritesList, allowed: true, closesAfter: .milliseconds(150)) {
+            isOverFavorites || isOverFavoritesList
         }
     }
 
@@ -248,10 +261,11 @@ struct IconSidebar: View {
     /// `opens`: a card the full sidebar puts up unasked, so its list opens by itself once the cell is there.
     private func card<Content: View>(_ which: Flyout, title: String, symbol: String, marked: Bool = false, opens: Bool = false,
                                      @ViewBuilder content: @escaping () -> Content) -> some View {
-        IconCell(title: title, height: NookDesign.Size.iconButton, labelled: flyout == nil, action: { flyout = which }) {
+        IconCell(title: title, height: NookDesign.Size.iconButton, labelled: flyout == nil,
+                 action: { flyout = flyout == which ? nil : which }) {
             NookSymbol(symbol, size: NookDesign.Size.favicon)
                 .overlay(alignment: .topTrailing) {
-                    if marked { Circle().fill(Color.accentColor).frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm) }
+                    if marked { Circle().fill(NookDesign.Surface.accent).frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm) }
                 }
         }
         .task {
@@ -311,11 +325,12 @@ struct IconSidebar: View {
                 .onHoverTracking(always: true) { isOverDownloads = $0; showDownloads() }
                 .environmentObject(browserManager)
         }
-        .contextMenu {
+        .vegaContextMenu {
             Group {
                 if settings.showAIAssistant {
                     Button("Toggle AI Assistant", nookIcon: "message") { browserManager.toggleAISidebar(for: windowState) }
-                    Divider()
+                        .vegaShortcut("toggle_ai_assistant")
+                    VegaMenuDivider()
                 }
                 CreateMenuItems(onNewSpace: onNewSpace)
             }
@@ -326,17 +341,25 @@ struct IconSidebar: View {
         }
     }
 
-    /// Open while the pointer is on the Library cell or the list, and a moment after, to cross between them. A held
-    /// button keeps it: a download is being dragged out.
     private func showDownloads() {
-        if isOverLibrary || isOverDownloads {
-            // Not over the Library itself: a click opens it with the pointer still on the cell.
-            if flyout == nil, !windowState.isSidebarMenuVisible, !browserManager.downloadManager.recentDownloads.isEmpty { flyout = .downloads }
+        // Not over the Library itself: a click opens it with the pointer still on the cell.
+        showOnHover(.downloads, over: isOverLibrary || isOverDownloads,
+                    allowed: !windowState.isSidebarMenuVisible && !browserManager.downloadManager.recentDownloads.isEmpty) {
+            isOverLibrary || isOverDownloads
+        }
+    }
+
+    /// Open while the pointer is on the cell or its list, and a moment after, to cross between them. A held button
+    /// keeps it, as something is being dragged out, and so does a menu opened from it.
+    private func showOnHover(_ which: Flyout, over: Bool, allowed: Bool, closesAfter: Duration = .milliseconds(400),
+                             still: @escaping @MainActor () -> Bool) {
+        if over {
+            if flyout == nil, allowed { flyout = which }
             return
         }
         Task { @MainActor in
-            repeat { try? await Task.sleep(for: .milliseconds(400)) } while NSEvent.pressedMouseButtons != 0
-            if !isOverLibrary, !isOverDownloads, flyout == .downloads { flyout = nil }
+            repeat { try? await Task.sleep(for: closesAfter) } while NSEvent.pressedMouseButtons != 0 || VegaAppKitMenu.isOpen
+            if !still(), flyout == which { flyout = nil }
         }
     }
 
@@ -357,7 +380,8 @@ struct IconSidebar: View {
     @ViewBuilder
     private var currentSpace: some View {
         if let space = windowState.spaceID.flatMap({ id in tabs.switchableSpaces(for: windowState).first { $0.id == id } }) {
-            IconCell(title: space.name, height: NookDesign.Size.iconButton, labelled: flyout == nil, action: { flyout = .spaces }) {
+            IconCell(title: space.name, height: NookDesign.Size.iconButton, labelled: flyout == nil,
+                     action: { flyout = flyout == .spaces ? nil : .spaces }) {
                 // On the sidebar's own colour; the flyout's dark panel below keeps each space's.
                 SpaceIcon(space.icon).foregroundStyle(palette?.mark ?? space.accentColor)
             }
@@ -390,9 +414,7 @@ struct IconSidebar: View {
     private var onRight: Bool { settings.sidebarPosition == .right }
 
     /// What an opened view sits on: the space's colour, deep enough that nothing behind it shows through.
-    private var panel: Color {
-        .spacePanel(windowState.spaceID.flatMap { tabs.space($0) }?.accentColor ?? .gray, dark: true)
-    }
+    private var panel: Color { environment.vegaPanelColour }
 
     private func presenting(_ which: Flyout) -> Binding<Bool> {
         Binding(get: { flyout == which }, set: { if !$0, flyout == which { flyout = nil } })
@@ -410,13 +432,14 @@ struct IconSidebar: View {
     }
 
     private func flyoutRow<Icon: View>(_ title: String, @ViewBuilder icon: () -> Icon) -> some View {
-        HStack(spacing: NookDesign.Spacing.md) {
+        HStack(spacing: NookDesign.Tab.iconInset) {
             icon().frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
             Text(title).font(NookDesign.Font.body).lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, NookDesign.Spacing.rowPadding)
-        .frame(height: NookDesign.Size.row)
+        .padding(.leading, NookDesign.Tab.iconInset)
+        .padding(.trailing, NookDesign.Tab.textInset)
+        .frame(height: NookDesign.Tab.height)
     }
 
     /// A titled list that scrolls only when it is taller than its limit.
@@ -424,7 +447,7 @@ struct IconSidebar: View {
         let content = VStack(alignment: .leading, spacing: NookDesign.Spacing.rowGap) {
             Text(title).font(NookDesign.Font.captionStrong).foregroundStyle(.secondary)
                 .lineLimit(1)
-                .padding(.horizontal, NookDesign.Spacing.rowPadding)
+                .padding(.horizontal, NookDesign.Tab.iconInset)
                 .padding(.bottom, NookDesign.Spacing.xs)
             rows()
         }
@@ -498,6 +521,8 @@ private struct FlyoutButton<Label: View>: View {
 /// One cell of the icon sidebar; its title shows beside it on hover and is read out.
 struct IconCell<Icon: View>: View {
     let title: String
+    /// The keys that do the same, shown beside the name on hover.
+    var keys: String? = nil
     var selected = false
     var height: CGFloat = 36
     /// Off while a list is open, which the name would cover.
@@ -516,7 +541,7 @@ struct IconCell<Icon: View>: View {
         }
         .buttonStyle(.plain)
         .onHoverTracking { isHovering = $0 }
-        .iconSidebarLabel(labelled ? title : nil)
+        .iconSidebarLabel(labelled ? keys.map { "\(title)  \($0)" } ?? title : nil)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -533,7 +558,7 @@ extension View {
     /// The translucent card the full sidebar's notices sit on.
     @ViewBuilder
     func sidebarCardSurface(bare: Bool) -> some View {
-        if bare { self } else { nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg)) }
+        if bare { self } else { nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius)) }
     }
 
     /// The same for the cards with white text (media, cast, passwords): the site menu's dark glass.
@@ -600,7 +625,7 @@ struct IconSidebarLabelOverlay: View {
                         .padding(.vertical, NookDesign.Spacing.sm)
                         .environment(\.colorScheme, .dark)
                         .foregroundStyle(.white)
-                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), tint: .black.opacity(0.35))
+                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), tint: .black.opacity(0.35))
                         .alignmentGuide(.leading) { size in onRight ? size.width - cell.minX + NookDesign.Spacing.md : -(cell.maxX + NookDesign.Spacing.md) }
                         .alignmentGuide(.top) { size in size.height / 2 - cell.midY }
                 }

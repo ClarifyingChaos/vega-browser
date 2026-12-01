@@ -9,6 +9,7 @@
 
 import AppKit
 import SwiftUI
+import NookUI
 import NookDesign
 import NookSettings
 import NookWeb
@@ -107,14 +108,14 @@ struct WindowGlyph: Shape {
 extension View {
     /// Right-click on a sidebar button: icons and titles, or icons alone.
     func sidebarViewMenu(_ settings: NookSettingsService) -> some View {
-        contextMenu {
-            Picker("Sidebar View", selection: Binding(
-                get: { settings.sidebarIconsOnly },
-                set: { value in withAnimation(NookDesign.Motion.standard) { settings.sidebarIconsOnly = value } })) {
-                Text("Icons and Titles").tag(false)
-                Text("Icons Only").tag(true)
+        vegaContextMenu {
+            ForEach([false, true], id: \.self) { iconsOnly in
+                Button(iconsOnly ? "Icons Only" : "Icons and Titles") {
+                    withAnimation(NookDesign.Motion.standard) { settings.sidebarIconsOnly = iconsOnly }
+                }
+                    // The keys belong to the view they would switch to.
+                    .vegaShortcut(settings.sidebarIconsOnly != iconsOnly ? "toggle_sidebar_view" : nil)
             }
-            .pickerStyle(.inline)
         }
     }
 

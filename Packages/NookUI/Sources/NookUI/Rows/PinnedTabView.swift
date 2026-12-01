@@ -62,23 +62,23 @@ public struct PinnedTabView<Icon: View>: View {
     public var body: some View {
         Button(action: action) {
             ZStack {
-                NookDesign.Radius.shape(NookDesign.Radius.lg)
+                NookDesign.Radius.shape(NookDesign.Tab.radius)
                     .fill(backgroundColor)
                     .animation(NookDesign.Motion.hover(isHovered), value: isHovered)
                 if let glow, colors != nil {
                     glowImage(glow)
                         .opacity(NookDesign.Surface.favoriteGlowOpacity(dark: colorScheme == .dark, hovered: isHovered, dimmed: isDimmed))
-                        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                         .allowsHitTesting(false)
                 }
                 if isActive, palette == nil, let colors {
                     if let glow, !isDimmed {
                         glowImage(glow)
-                            .mask(NookDesign.Radius.shape(NookDesign.Radius.lg)
+                            .mask(NookDesign.Radius.shape(NookDesign.Tab.radius)
                                 .strokeBorder(Color.black, lineWidth: NookDesign.Size.favoriteBorder))
                             .allowsHitTesting(false)
                     } else {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .strokeBorder(Color(colors.selectedBorder).opacity(isDimmed ? NookDesign.Surface.favoriteDimmedBorderOpacity : 1),
                                           lineWidth: NookDesign.Size.favoriteBorder)
                     }
@@ -92,7 +92,7 @@ public struct PinnedTabView<Icon: View>: View {
             .frame(maxWidth: .infinity)
             .frame(height: NookDesign.Size.favoriteTile)
             .frame(minWidth: NookDesign.Size.favoriteTile)
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .modifier(TileSelection(isActive: isActive, themed: colors != nil || palette != nil))
         }
         // The action is a selection, safe to run on the press and again on the release.
@@ -147,7 +147,7 @@ private struct TileSelection: ViewModifier {
             content
         } else {
             content
-                .nookRowSelection(isActive, radius: NookDesign.Radius.lg)
+                .nookRowSelection(isActive, radius: NookDesign.Tab.radius)
                 .nookElevation(isActive ? .raised : .flat)
         }
     }

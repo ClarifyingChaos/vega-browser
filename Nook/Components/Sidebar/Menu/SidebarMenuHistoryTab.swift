@@ -116,8 +116,8 @@ struct SidebarMenuHistoryTab: View {
                     .foregroundStyle(isShowingFilters || isFiltersHovered ? .primary : .secondary)
                     .padding(.horizontal, NookDesign.Spacing.lg)
                     .frame(height: NookDesign.Size.chromeControl)
-                    .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-                    .background(isShowingFilters || isFiltersHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .background(isShowingFilters || isFiltersHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
                 .buttonStyle(.plain)
                 .animation(NookDesign.Motion.quick, value: isShowingFilters)
@@ -377,12 +377,12 @@ struct HistoryRowView: View {
                     Button(action: onDelete) {
                         Image(systemName: "trash")
                     }
-                    .help("Remove from history")
+                    .vegaHelp("Remove from history")
 
                     Button(action: onOpenInNewTab) {
                         Image(systemName: "arrow.uturn.backward")
                     }
-                    .help("Open in a new tab")
+                    .vegaHelp("Open in a new tab")
                 }
                 .font(NookDesign.Font.caption)
                 .buttonStyle(NookIconButtonStyle())
@@ -391,8 +391,8 @@ struct HistoryRowView: View {
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .padding(.vertical, NookDesign.Spacing.sm)
-        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onHoverTracking { hovered in
             withAnimation(NookDesign.Motion.hover(hovered)) {
                 isHovered = hovered
@@ -401,12 +401,12 @@ struct HistoryRowView: View {
         .onTapGesture {
             onTap()
         }
-        .contextMenu {
+        .vegaContextMenu {
             Button("Open") { onTap() }
             Button("Open in New Tab") {
                 onOpenInNewTab()
             }
-            Divider()
+            VegaMenuDivider()
             Button("Remove from History") { onDelete() }
         }
     }
@@ -497,8 +497,8 @@ struct FiltersSelectButton: View {
                 .lineLimit(1)
                 .padding(.horizontal, NookDesign.Spacing.lg)
                 .frame(height: NookDesign.Size.iconButton)
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-                .background(!isActive && isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .background(!isActive && isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .nookRowSelection(isActive)
         }
         .buttonStyle(.plain)

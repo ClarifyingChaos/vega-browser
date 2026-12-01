@@ -37,7 +37,7 @@ struct PageLoadingProgressBar: View {
         .onAppear {
             observer.attach(to: session?.webView)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: NookDesign.Tab.radius, style: .continuous))
         .allowsHitTesting(false)
     }
 }

@@ -27,7 +27,7 @@ struct ShortcutRecorderView: View {
             if let conflictAction {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
-                    .help("Conflicts with \(conflictAction.displayName)")
+                    .vegaHelp("Conflicts with \(conflictAction.displayName)")
             }
 
             Button(action: toggleRecording) {
@@ -37,7 +37,7 @@ struct ShortcutRecorderView: View {
             }
             .buttonStyle(RectNavButtonStyle())
             .controlSize(.small)
-            .nookControlSurface(isRecording, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .nookControlSurface(isRecording, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .onDisappear { stopRecording() }
     }

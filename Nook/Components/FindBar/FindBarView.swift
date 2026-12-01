@@ -54,16 +54,16 @@ struct FindBarView: View {
                         Group {
                             if findManager.matchCount > 0 {
                                 Text("\(findManager.currentMatchIndex) of \(findManager.matchCount)")
-                                    .font(.caption)
+                                    .font(NookDesign.Font.caption)
                                     .foregroundColor(.secondary)
                             } else if !findManager.searchText.isEmpty {
                                 Text("0/0")
-                                    .font(.caption)
+                                    .font(NookDesign.Font.caption)
                                     .foregroundColor(.secondary)
                             } else {
                                 // Placeholder to maintain width when empty
                                 Text("0/0")
-                                    .font(.caption)
+                                    .font(NookDesign.Font.caption)
                                     .foregroundColor(.clear)
                             }
                         }
@@ -131,7 +131,7 @@ struct FindBarView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+                    .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
                     .padding(.trailing, 16)
                 }
                 .padding(.top, 12)

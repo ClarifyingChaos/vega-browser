@@ -11,10 +11,12 @@ import NookDesign
 
 struct DialogView: View {
     @EnvironmentObject var browserManager: BrowserManager
+    /// True for the copy over the Settings window; the others are over browser windows.
+    var inSettings = false
 
     var body: some View {
         ZStack {
-            if browserManager.dialogManager.isVisible,
+            if browserManager.dialogManager.isVisible, browserManager.dialogManager.inSettings == inSettings,
                let dialog = browserManager.dialogManager.activeDialog {
                 overlayBackground
                 dialogContent(dialog)

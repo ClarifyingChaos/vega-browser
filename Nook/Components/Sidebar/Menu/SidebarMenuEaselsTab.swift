@@ -76,15 +76,15 @@ private struct EaselRowView: View {
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .padding(.vertical, NookDesign.Spacing.sm)
-        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovered ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onHoverTracking { hovered in withAnimation(NookDesign.Motion.hover(hovered)) { isHovered = hovered } }
         .onTapGesture { EaselManager.shared.open(easel.id) }
-        .contextMenu {
+        .vegaContextMenu {
             Button("Open", nookIcon: "arrow.up.forward.app") { EaselManager.shared.open(easel.id) }
             Button("Add This Page", nookIcon: "plus") { EaselManager.shared.addCurrentPage(to: easel.id) }
                 .disabled(EaselManager.shared.currentPage() == nil)
-            Divider()
+            VegaMenuDivider()
             Button("Delete Easel…", nookIcon: "trash", role: .destructive) { confirmingDelete = true }
         }
         .nookConfirm("Delete \u{201C}\(easel.name.isEmpty ? "Untitled Easel" : easel.name)\u{201D}?", message: "You can't undo this.",

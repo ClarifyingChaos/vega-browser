@@ -73,6 +73,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // FORK: create the updater now so its scheduled checks run; it was only made on demand.
         _ = updaterController
         OverlayScrollers.install()
+        // macOS brings back a colour window left open, from before Vega had its own picker. A web page's colour field
+        // can still open one; it just does not return at the next launch.
+        if NSColorPanel.sharedColorPanelExists {
+            NSColorPanel.shared.isRestorable = false
+            NSColorPanel.shared.close()
+        }
         FullscreenVideoClicks.install()
         CrashReporter.launch()
         setupURLEventHandling()

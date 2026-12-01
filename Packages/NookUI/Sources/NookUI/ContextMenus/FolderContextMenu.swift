@@ -51,7 +51,7 @@ public struct FolderContextMenu: View {
             } label: {
                 Label("New Folder Inside", nookIcon: "folder.badge.plus")
             }
-            Divider()
+            VegaMenuDivider()
             Button(action: alphabetize) {
                 Label("Alphabetize Tabs", systemImage: "textformat.abc")
             }
@@ -67,7 +67,7 @@ public struct FolderContextMenu: View {
                     Label("Expand All Folders", systemImage: "rectangle.expand.vertical")
                 }
             }
-            Divider()
+            VegaMenuDivider()
             Button(role: .destructive) {
                 tabs.close(itemID)
             } label: {

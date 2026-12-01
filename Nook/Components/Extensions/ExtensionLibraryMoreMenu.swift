@@ -115,7 +115,7 @@ struct MoreMenuView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .background(.clear)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
                 .buttonStyle(.plain)
                 .disabled(currentHost == nil)
@@ -220,8 +220,8 @@ private struct MoreMenuItem<Trailing: View>: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(isHovering && action != nil ? NookDesign.Surface.hover : Color.clear)
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onHoverTracking { isHovering = $0 }
         .onTapGesture { action?() }
     }
@@ -242,13 +242,13 @@ private struct SitePermissionPicker: View {
     @State private var policy: SitePermissionPolicy = .ask
 
     var body: some View {
-        Picker("", selection: $policy) {
+        VegaPicker("", selection: $policy) {
             ForEach(SitePermissionPolicy.allCases, id: \.self) { option in
                 Text(option.label).tag(option)
             }
         }
         .labelsHidden()
-        .pickerStyle(.menu)
+        .vegaSegmented(false)
         .controlSize(.small)
         .fixedSize()
         .onAppear { policy = settings.permission(permission, for: host) }

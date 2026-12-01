@@ -60,14 +60,15 @@ struct NotesSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, NookDesign.Spacing.rowPadding)
+            .padding(.leading, NookDesign.Tab.iconInset)
+            .padding(.trailing, hovered == note.id ? NookDesign.Tab.buttonInset : NookDesign.Tab.textInset)
             .frame(height: NookDesign.Tab.height)
             .nookTabSurface(selected: selected, hovered: hovered == note.id)
             .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 ? note.id : (hovered == note.id ? nil : hovered) }
-        .contextMenu { Button("Delete Note", nookIcon: "trash") { confirmDelete(note) } }
+        .vegaContextMenu { Button("Delete Note", nookIcon: "trash") { confirmDelete(note) } }
         .accessibilityLabel(note.displayTitle)
     }
 

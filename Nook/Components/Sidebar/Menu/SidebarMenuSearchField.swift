@@ -39,8 +39,8 @@ struct SidebarMenuSearchField: View {
         .padding(.horizontal, NookDesign.Spacing.lg)
         .frame(height: NookDesign.Size.chromeControl)
         .frame(maxWidth: .infinity)
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .onTapGesture { isFocused = true }
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }

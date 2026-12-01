@@ -83,6 +83,7 @@ struct NookApp: App {
             // AppDelegate routes URLs; reuse the open scene instead of creating another one.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .nookReduceMotion() // FORK
+            .vegaText()
 
         }
         // TabsController restores browser windows; SwiftUI must not restore a second set.
@@ -102,6 +103,7 @@ struct NookApp: App {
         Settings {
             SettingsWindow()
                 .nookReduceMotion() // FORK
+                .vegaText()
                 .environmentObject(browserManager)
                 .environment(browserManager.tabs)
                 .environmentObject(browserManager.gradientColorManager)
@@ -248,7 +250,7 @@ struct NookApp: App {
             // Only cleanup if browserManager still exists (it's captured weakly)
             if let browserManager = browserManager {
                 browserManager.sidebarPiPWindowClosing(windowId)
-                if browserManager.peekManager.windowId == windowId { browserManager.peekManager.dismissPeek() }
+                browserManager.peekManager.dismissAll(in: windowId)
                 webViewCoordinator.cleanupWindow(windowId, tabs: browserManager.tabs)
                 if let windowState = browserManager.windowRegistry?.windows[windowId] {
                     browserManager.tabs.detach(window: windowState)

@@ -52,7 +52,7 @@ struct StageFooter: View {
             } label: {
                 HStack {
                     Text(primaryText)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(NookDesign.Font.ui(14, .semibold))
                         .foregroundStyle(.black)
                         .contentTransition(.numericText(value: Double(primaryText.count)))
                     if(isLoading) {
@@ -78,7 +78,7 @@ struct StageFooter: View {
                     if currentStage == 1 || currentStage == 2, let onSkip { onSkip() } else { onBack() }
                 } label: {
                     Text(secondaryText)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(NookDesign.Font.ui(14, .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                         .padding(12)
                 }
@@ -88,7 +88,7 @@ struct StageFooter: View {
             if let onSkipStep {
                 Button(action: onSkipStep) {
                     Text("Skip")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(NookDesign.Font.ui(14, .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                         .padding(12)
                 }

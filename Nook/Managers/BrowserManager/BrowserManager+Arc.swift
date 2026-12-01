@@ -148,9 +148,9 @@ extension BrowserManager {
 
     // MARK: - Windows
 
-    /// Arc's Little Arc: a small window, outside the sidebar, on the start page.
+    /// Arc's Little Arc: the start page in a preview, outside the sidebar.
     func openLittleArcWindow() {
-        externalMiniWindowManager.present(url: startPageURL)
+        peekManager.present(url: startPageURL)
     }
 
     /// Arc's Blank Window: a new window with the sidebar hidden, so the page has the whole frame.

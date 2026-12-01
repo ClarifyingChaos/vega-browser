@@ -31,6 +31,7 @@ struct PopupFlagAnchorKey: PreferenceKey {
 /// A sidebar pop-up hung from a button elsewhere in the window, on the space's colour as every pop-up of the
 /// sidebar is.
 private struct AnchoredPopover<Content: View>: View {
+    @Environment(\.self) private var environment
     let anchor: Anchor<CGRect>?
     @Binding var isPresented: Bool
     var takesKeys = true
@@ -46,7 +47,7 @@ private struct AnchoredPopover<Content: View>: View {
             Color.clear
                 .frame(width: frame.width, height: frame.height)
                 .sidebarPopup(isPresented: $isPresented,
-                              tint: .spacePanel(windowState.spaceID.flatMap { tabs.space($0) }?.accentColor ?? .gray, dark: true),
+                              tint: environment.vegaPanelColour,
                               takesKeys: takesKeys, content: content)
                 .allowsHitTesting(false)
                 .position(x: frame.midX, y: frame.midY)
@@ -130,11 +131,12 @@ struct PopupNoticeOverlay: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .help(blocked.absoluteString)
+                            .vegaHelp(blocked.absoluteString)
                     }
                     PopupChoiceButtons(session: session)
                 }
-                .padding(NookDesign.Spacing.lg)
+                // Even space around buttons whose corners share the pop-up's centres.
+                .padding(NookDesign.Spacing.md)
                 .frame(width: 244)
             }
         }
@@ -171,8 +173,8 @@ struct PopupChoiceButtons: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 32)
-                .background(prominent ? Color.accentColor : Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                .background(prominent ? NookDesign.Surface.accent : Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
     }

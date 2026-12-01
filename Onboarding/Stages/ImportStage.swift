@@ -15,7 +15,7 @@ struct ImportStage: View {
     var body: some View {
         VStack(spacing: 24) {
             Text("Transition to Vega")
-                .font(.system(size: 22, weight: .semibold))
+                .font(NookDesign.Font.ui(22, .semibold))
                 .foregroundStyle(.white)
             BrowserPicker(selection: $selectedBrowser)
                 .frame(maxWidth: NookDesign.Size.sheetSmallWidth)

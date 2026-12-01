@@ -20,7 +20,7 @@ final class SplitPaneView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            layer?.backgroundColor = NSColor(NookDesign.Surface.page).cgColor
         }
     }
 
@@ -47,7 +47,8 @@ final class SplitPaneView: NSView {
         let cover = SplitCoverHostingView(rootView: SplitPaneCover(itemID: itemID)
             .environment(browserManager.tabs)
             .environment(browserManager.lookupManager)
-            .environmentObject(browserManager.gradientColorManager))
+            .environmentObject(browserManager.gradientColorManager)
+            .vegaText())
         cover.covers = { [weak browserManager] in
             guard let page = browserManager?.tabs.session(for: itemID) else { return false }
             return page.loadError != nil || page.blockedURL != nil || browserManager?.lookupManager.stage(forPage: page.url) != nil
@@ -64,7 +65,8 @@ final class SplitPaneView: NSView {
             let host = SplitControlHostingView(rootView: view
                 .environment(browserManager.tabs)
                 .environment(windowState)
-                .environment(\.tabActions, browserManager))
+                .environment(\.tabActions, browserManager)
+                .vegaText())
             host.usesTextCursor = textCursor
             host.translatesAutoresizingMaskIntoConstraints = false
             host.safeAreaRegions = []
@@ -165,7 +167,7 @@ private struct SplitPaneButtons: View {
         }
         .padding(.horizontal, NookDesign.Spacing.xs)
         .frame(height: NookDesign.Size.navRow)
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }
 
@@ -186,7 +188,7 @@ private struct SplitPaneButton: View {
                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
         }
         .buttonStyle(PlainButtonStyle())
-        .help(help)
+        .vegaHelp(help)
         .onHoverTracking { isHovering = $0 }
     }
 }

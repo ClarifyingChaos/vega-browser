@@ -40,7 +40,7 @@ public final class PageSession: NSObject, Identifiable {
     /// Set while the page is shown outside the tab tree, in Peek or a mini window: the data store
     /// it uses and the window it belongs to. Cleared when the page becomes a tab.
     @ObservationIgnored public internal(set) var detachedProfile: Profile?
-    @ObservationIgnored public internal(set) weak var detachedWindow: BrowserWindowState?
+    @ObservationIgnored public weak var detachedWindow: BrowserWindowState?
     /// The tab whose page opened this popup, so a guarded one passes its guard on when the popup becomes a tab.
     @ObservationIgnored var popupOpenerID: UUID?
     /// Runs when the page calls `window.close()`, so Peek or the mini window can close.
@@ -201,6 +201,10 @@ public final class PageSession: NSObject, Identifiable {
     /// A file was chosen or dropped into this page, which may still be sending it. Until the page is left,
     /// it is not unloaded or archived on its own.
     public var holdsChosenFiles = false
+    /// FORK: the frames of this page holding writing not yet sent (Resources/unsent-text.js).
+    @ObservationIgnored var framesWithUnsentText: Set<String> = []
+    /// Chosen files or typed writing that unloading the page would lose.
+    public var holdsUnsentWork: Bool { holdsChosenFiles || !framesWithUnsentText.isEmpty }
     public var hasAudioContent: Bool = false {
         didSet {
             if oldValue != hasAudioContent {
@@ -522,6 +526,8 @@ public final class PageSession: NSObject, Identifiable {
         controller.add(self, contentWorld: Self.translateWorld, name: Self.translateHandlerName)
         controller.removeScriptMessageHandler(forName: Self.readerHandlerName, contentWorld: Self.readerWorld)
         controller.add(self, contentWorld: Self.readerWorld, name: Self.readerHandlerName)
+        controller.removeScriptMessageHandler(forName: Self.unsentTextHandlerName, contentWorld: Self.unsentTextWorld)
+        controller.add(self, contentWorld: Self.unsentTextWorld, name: Self.unsentTextHandlerName)
         webView.customUserAgent = PlatformUserAgent.custom
         // Let the web content control its own background so extension styles (like Dark
         // Reader) can paint dark backgrounds. The themed background shows only while loading.
@@ -588,6 +594,7 @@ public final class PageSession: NSObject, Identifiable {
         hasAudioContent = false
         hasVideoContent = false
         holdsChosenFiles = false
+        framesWithUnsentText = []
         // Also covers `tearDown`, which unloads first.
         switcherSnapshot = nil
     }
@@ -623,6 +630,7 @@ public final class PageSession: NSObject, Identifiable {
         }
         controller.removeScriptMessageHandler(forName: Self.translateHandlerName, contentWorld: Self.translateWorld)
         controller.removeScriptMessageHandler(forName: Self.readerHandlerName, contentWorld: Self.readerWorld)
+        controller.removeScriptMessageHandler(forName: Self.unsentTextHandlerName, contentWorld: Self.unsentTextWorld)
         self.controller?.sessionDelegate?.removeWebStoreHandler(from: controller)
         detachDevCaptureHandler(from: webView)
         controller.removeScriptMessageHandler(

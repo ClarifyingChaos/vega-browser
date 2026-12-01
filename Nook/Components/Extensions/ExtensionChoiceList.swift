@@ -133,7 +133,7 @@ struct ExtensionChoiceList: View {
         let toggle = { isIncluded.wrappedValue.toggle() }
         return HStack(alignment: .top, spacing: NookDesign.Spacing.md) {
             Toggle("Install", isOn: isIncluded)
-                .toggleStyle(.checkbox)
+                .toggleStyle(.vegaCheckbox)
                 .labelsHidden()
 
             Group {
@@ -154,7 +154,7 @@ struct ExtensionChoiceList: View {
                     .lineLimit(1)
                     .onTapGesture(perform: toggle)
                 if choice.versions.count > 1 {
-                    Picker(
+                    VegaPicker(
                         "Version",
                         selection: Binding(get: { version.id }, set: { selection.pick($0, for: choice) })
                     ) {
@@ -162,7 +162,7 @@ struct ExtensionChoiceList: View {
                             Text(offer.source.name).tag(offer.id)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .vegaSegmented()
                     .labelsHidden()
                     .controlSize(.small)
                     .fixedSize()

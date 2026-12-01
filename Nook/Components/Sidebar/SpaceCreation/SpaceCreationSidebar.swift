@@ -88,9 +88,9 @@ struct SpaceCreationSidebar: View {
                 // Back cards in the theme's first and last color, a neutral card in front.
                 let cards = [theme.points[0], .center, theme.points[theme.points.count - 1]]
                 ForEach(0..<3, id: \.self) { index in
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
+                    NookDesign.Radius.shape(NookDesign.Tab.radius)
                         .fill(Color(hex: SpaceTheme.swatchColor(cards[index]).hex))
-                        .overlay(NookDesign.Radius.shape(NookDesign.Radius.md).strokeBorder(NookDesign.Surface.hairline))
+                        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline))
                         .frame(width: cardSize.width, height: cardSize.height)
                         .rotationEffect(.degrees(Double(index - 1) * 12))
                         .offset(x: CGFloat(index - 1) * NookDesign.Spacing.xl, y: index == 1 ? -NookDesign.Spacing.xs : 0)
@@ -121,7 +121,7 @@ struct SpaceCreationSidebar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Space icon")
-            .popover(isPresented: $showIconPicker) {
+            .vegaPopover(isPresented: $showIconPicker) {
                 SpaceIconPicker(icon: $icon, onSelect: { showIconPicker = false })
             }
             TextField("Space name…", text: $name)
@@ -132,7 +132,7 @@ struct SpaceCreationSidebar: View {
         .font(NookDesign.Font.body)
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 
     private var profileRow: some View {
@@ -141,23 +141,22 @@ struct SpaceCreationSidebar: View {
                 .foregroundStyle(.secondary)
             Text("Profile")
             Spacer(minLength: 0)
-            Menu {
+            VegaMenu {
                 ForEach(tabs.profiles) { profile in
                     Button(profile.name) { loginsFrom = profile.spaceIDs.first }
                 }
-                Divider()
+                VegaMenuDivider()
                 Button("New Profile") { loginsFrom = nil }
             } label: {
                 Text(profileName)
             }
-            .menuStyle(.button)
             .buttonStyle(RectNavButtonStyle())
             .fixedSize()
         }
         .font(NookDesign.Font.body)
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 
     private var extensionOptions: [ExtensionSetOption] {
@@ -171,21 +170,20 @@ struct SpaceCreationSidebar: View {
                 .foregroundStyle(.secondary)
             Text("Extensions")
             Spacer(minLength: 0)
-            Menu {
+            VegaMenu {
                 ForEach(extensionOptions) { option in
                     Button(option.label) { extensionsFrom = option.set }
                 }
             } label: {
                 Text(extensionOptions.first { $0.set == extensionsFrom }?.label ?? "Separate")
             }
-            .menuStyle(.button)
             .buttonStyle(RectNavButtonStyle())
             .fixedSize()
         }
         .font(NookDesign.Font.body)
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
         .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 
     private var profileName: String {
@@ -209,11 +207,11 @@ struct SpaceCreationSidebar: View {
             .font(NookDesign.Font.body)
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
-        .popover(isPresented: $showThemeEditor, arrowEdge: .trailing) {
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .vegaPopover(isPresented: $showThemeEditor, arrowEdge: .trailing) {
             SpaceThemePanel(theme: draftTheme)
         }
     }
@@ -256,7 +254,7 @@ private struct CreateButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(darkText ? Color.black : Color.white)
-            .background(fill.opacity(configuration.isPressed ? 0.85 : 1), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .background(fill.opacity(configuration.isPressed ? 0.85 : 1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(NookDesign.Motion.quick, value: configuration.isPressed)
     }

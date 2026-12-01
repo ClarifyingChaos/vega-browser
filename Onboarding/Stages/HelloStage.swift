@@ -7,20 +7,21 @@
 //
 
 import SwiftUI
+import NookDesign
 
 struct HelloStage: View {
 
     var body: some View {
         VStack(spacing: 24){
             Text("Say Hi to Vega")
-                .font(.system(size: 22, weight: .semibold))
+                .font(NookDesign.Font.ui(22, .semibold))
                 .foregroundStyle(.white)
             Image("nook-logo-1024")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 128 ,height: 128)
             Text("Your new open-source browser.")
-                .font(.system(size: 14, weight: .semibold))
+                .font(NookDesign.Font.ui(14, .semibold))
                 .foregroundStyle(.white)
         }
     }

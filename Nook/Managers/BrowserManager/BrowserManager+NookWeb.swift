@@ -88,7 +88,7 @@ extension BrowserManager: PageSessionDelegate {
     }
 
     func presentPopupWindow(_ session: PageSession) {
-        externalMiniWindowManager.present(session)
+        peekManager.present(session)
     }
 
     func handleAuthenticationChallenge(

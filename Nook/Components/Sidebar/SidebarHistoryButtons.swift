@@ -36,16 +36,16 @@ struct SidebarHistoryButtons: View {
     private var arrows: some View {
         Button(action: goBack) { AnimatedIcon("arrow-left", fallback: "arrow.left") }
             .accessibilityLabel("Go Back")
-            .iconSidebarLabel(vertical ? "Back" : nil)
+            .iconSidebarLabel(vertical ? browserManager.named("Back", .goBack) : nil)
             .disabled(!canGoBack)
-            .contextMenu {
+            .vegaContextMenu {
                 NavigationHistoryContextMenu(historyType: .back, windowState: windowState)
             }
         Button(action: goForward) { AnimatedIcon("arrow-right", fallback: "arrow.right") }
             .accessibilityLabel("Go Forward")
-            .iconSidebarLabel(vertical ? "Forward" : nil)
+            .iconSidebarLabel(vertical ? browserManager.named("Forward", .goForward) : nil)
             .disabled(!canGoForward)
-            .contextMenu {
+            .vegaContextMenu {
                 NavigationHistoryContextMenu(historyType: .forward, windowState: windowState)
             }
     }
@@ -61,7 +61,8 @@ struct SidebarHistoryButtons: View {
             }
         }
         .accessibilityLabel(session?.isLoading == true ? "Stop Loading" : "Reload")
-        .iconSidebarLabel(vertical ? (session?.isLoading == true ? "Stop Loading" : "Reload") : nil)
+        .iconSidebarLabel(!vertical ? nil : session?.isLoading == true ? browserManager.named("Stop Loading", .stopLoading)
+                          : browserManager.named("Reload", .refresh))
     }
 
     /// Nil while another window holds the page: its controls stay inert until Move Here.

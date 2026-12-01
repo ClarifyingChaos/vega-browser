@@ -109,8 +109,8 @@ struct DeveloperBar: View {
             .labelStyle(.iconOnly)
             .contentTransition(.symbolEffect(.replace))
             .buttonStyle(NookIconButtonStyle())
-            .background(isOn ? NookDesign.Surface.fillPressed : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-            .help(help)
+            .background(isOn ? NookDesign.Surface.fillPressed : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .vegaHelp(help)
     }
 
     private func copyScreenshot() {

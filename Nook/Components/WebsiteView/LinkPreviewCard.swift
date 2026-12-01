@@ -131,7 +131,7 @@ struct LinkPreviewCard: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(height: imageHeight)
                     .frame(maxWidth: .infinity)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg - photoInset))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius - photoInset))
                     .padding([.horizontal, .top], photoInset)
                     .transition(.opacity)
             }
@@ -150,8 +150,8 @@ struct LinkPreviewCard: View {
         }
         .background(NookDesign.Surface.previewCard)
         // On screen a rounded floating card; the copied image is a plain rectangle, as Arc's is.
-        .clipShape(NookDesign.Radius.shape(style == .live ? NookDesign.Radius.lg : 0))
-        .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(NookDesign.Surface.hairline).opacity(style == .live ? 1 : 0))
+        .clipShape(NookDesign.Radius.shape(style == .live ? NookDesign.Tab.radius : 0))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline).opacity(style == .live ? 1 : 0))
         .nookElevation(style == .live ? .floating : .flat)
         .animation(NookDesign.Motion.standard, value: state)
         .animation(NookDesign.Motion.standard, value: service.images[url] != nil)
@@ -242,34 +242,30 @@ struct LinkPreviewCard: View {
     }
 
     // The copied image is always light, as Arc's is; these are its footer's fixed colors.
-    private static let footerBand = Color(red: 0.96, green: 0.96, blue: 0.99)
-    private static let footerRule = Color(red: 0.84, green: 0.83, blue: 0.95)
-    private static let footerInk = Color(red: 0.58, green: 0.57, blue: 0.66)
+    private static var footerBand: Color { NookDesign.Surface.side }
+    private static var footerRule: Color { NookDesign.Surface.hairline }
+    private static var footerInk: Color { .secondary }
 
     // MARK: Share
 
     private var shareButton: some View {
-        Menu {
+        VegaMenu {
             Button("Copy as Text", nookIcon: "doc.on.doc", action: copyText)
             Button("Copy as Image", nookIcon: "photo.on.rectangle", action: copyImage)
             Button("Messages", nookIcon: "message") {
                 NSSharingService(named: .composeMessage)?.perform(withItems: [url])
             }
-            ShareLink(item: url) {
-                Label("Share", nookIcon: "square.and.arrow.up")
-            }
+            VegaShareButton(url)
         } label: {
             NookSymbol("square.and.arrow.up", size: 18)
                 .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
                 .frame(width: shareSize, height: shareSize)
-                .background(NookDesign.Surface.fillPressed, in: Circle())
-                .contentShape(Circle())
+                .background(NookDesign.Surface.fillPressed, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .fixedSize()
-        .help("Share")
+        .vegaHelp("Share")
     }
 
     private func copyText() {

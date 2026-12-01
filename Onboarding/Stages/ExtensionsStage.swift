@@ -29,10 +29,10 @@ struct ExtensionsStage: View {
         VStack(spacing: 24) {
             VStack(spacing: 8) {
                 Text("Bring your extensions")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(NookDesign.Font.ui(22, .semibold))
                     .foregroundStyle(.white)
                 Text(ExtensionChoiceList.subtitle(for: choices))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(NookDesign.Font.ui(13, .medium))
                     .foregroundStyle(.white.opacity(0.6))
             }
 
@@ -47,7 +47,7 @@ struct ExtensionsStage: View {
                     onDone(selection.chosen(from: choices))
                 } label: {
                     Text(selection.installTitle)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(NookDesign.Font.ui(14, .semibold))
                         .foregroundStyle(.black)
                         .padding(.vertical, 12)
                         .padding(.horizontal, 24)
@@ -60,7 +60,7 @@ struct ExtensionsStage: View {
                     onDone([])
                 } label: {
                     Text("Skip")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(NookDesign.Font.ui(14, .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                         .padding(12)
                 }

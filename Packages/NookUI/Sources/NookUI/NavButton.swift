@@ -15,6 +15,7 @@ import NookDesign
 public struct NookIconButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nookSidebarPalette) private var palette
     @State private var isHovering = false
     /// Counts hover entries; SF Symbols animate when it changes (not on leaving).
     @State private var hoverTicks = 0
@@ -39,7 +40,7 @@ public struct NookIconButtonStyle: ButtonStyle {
                 .symbolEffect(.bounce, options: .speed(1.4), value: reduceMotion ? 0 : hoverTicks)
         }
         .frame(width: size, height: size)
-        .opacity(isEnabled ? 1.0 : 0.3)
+        .opacity(isEnabled ? 1.0 : palette?.disabledOpacity ?? 0.3)
         .contentTransition(.symbolEffect(.replace.upUp.byLayer, options: .nonRepeating))
         .scaleEffect(configuration.isPressed && isEnabled ? 0.95 : 1.0)
         .animation(NookDesign.Motion.quick, value: configuration.isPressed)

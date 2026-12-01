@@ -24,7 +24,7 @@ final class NookDragPreviewWindow: NSWindow {
         hasShadow = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        contentView = NSHostingView(rootView: NookDragPreviewContent(manager: manager))
+        contentView = NSHostingView(rootView: NookDragPreviewContent(manager: manager).vegaText())
 
         manager.$draggedItem
             .map { $0 != nil }
@@ -108,7 +108,7 @@ private struct NookDragPreviewContent: View {
                 // Keep the space's colored material under the same selected-tab surface.
                 SpaceChromeBackground(theme: manager.draggedTheme, accent: manager.draggedAccent, isActive: true, blursBehind: false)
                 Color.clear.nookTabSurface(selected: true)
-                HStack(spacing: NookDesign.Spacing.md) {
+                HStack(spacing: NookDesign.Tab.iconInset) {
                     if let icon = manager.draggedIcon {
                         icon.resizable().scaledToFit()
                             .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
@@ -129,14 +129,15 @@ private struct NookDragPreviewContent: View {
                                 .font(NookDesign.Font.micro)
                                 .padding(.horizontal, NookDesign.Spacing.sm)
                                 .padding(.vertical, NookDesign.Spacing.xxs)
-                                .nookControlSurface(in: Capsule())
+                                .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                         }
                     }
                 }
-                .padding(.horizontal, iconOnly ? 0 : NookDesign.Spacing.rowPadding)
+                .padding(.leading, iconOnly ? 0 : NookDesign.Tab.iconInset)
+                .padding(.trailing, iconOnly ? 0 : NookDesign.Tab.textInset)
             }
             .frame(width: size.width, height: size.height)
-            .clipShape(NookDesign.Radius.shape(isTile ? NookDesign.Radius.lg : NookDesign.Tab.radius))
+            .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .shadow(color: .black.opacity(NookDesign.Tab.liftShadowOpacity), radius: NookDesign.Tab.liftShadowRadius, y: NookDesign.Tab.liftShadowY)
             .padding(inset)
         }

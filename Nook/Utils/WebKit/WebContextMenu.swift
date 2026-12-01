@@ -112,6 +112,7 @@ enum WebContextMenuItem {
             guard let identifier = systemIdentifier,
                   let existing = baseMenu.items.first(where: { $0.identifier == identifier })
             else { return nil }
+            if self == .systemInspect { existing.showKeys(of: .openDevTools, on: webView) }
             return existing
         default:
             guard let title = title(on: webView) else { return nil }
@@ -120,7 +121,21 @@ enum WebContextMenuItem {
                 self.performAction(on: webView, payload: payload)
             }
             item.isEnabled = isEnabled(context: webView)
+            if let shortcut { item.showKeys(of: shortcut, on: webView) }
+            if self == .textCopy { item.showKeys("c", .command) }
             return item
+        }
+    }
+
+    /// The Vega shortcut that does the same as this item.
+    private var shortcut: ShortcutAction? {
+        switch self {
+        case .pageBack: .goBack
+        case .pageForward: .goForward
+        case .pageReload: .refresh
+        case .pageCopyAddress: .copyCurrentURL
+        case .pagePrint: .printPage
+        default: nil
         }
     }
 
@@ -253,6 +268,28 @@ private extension WebContextMenuPayload {
 }
 
 @MainActor
+extension NSMenuItem {
+    /// Shows the keys of `action`, as the person has them set; none where it has none.
+    @MainActor
+    func showKeys(of action: ShortcutAction, on webView: FocusableWKWebView) {
+        let manager = (webView.owningSession?.controller?.sessionDelegate as? BrowserManager)?.keyboardShortcutManager
+        guard let keys = manager?.shortcut(for: action), keys.isEnabled, keys.keyCombination.key.count == 1 else { return }
+        let held = keys.keyCombination.modifiers
+        var mask: NSEvent.ModifierFlags = []
+        if held.contains(.command) { mask.insert(.command) }
+        if held.contains(.shift) { mask.insert(.shift) }
+        if held.contains(.option) { mask.insert(.option) }
+        if held.contains(.control) { mask.insert(.control) }
+        showKeys(keys.keyCombination.key, mask)
+    }
+
+    @MainActor
+    func showKeys(_ key: String, _ mask: NSEvent.ModifierFlags) {
+        keyEquivalent = key
+        keyEquivalentModifierMask = mask
+    }
+}
+
 final class HandlerMenuItem: NSMenuItem {
     private let handler: (NSMenuItem) -> Void
 

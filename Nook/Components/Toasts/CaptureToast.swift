@@ -33,7 +33,7 @@ struct CaptureToast: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 52, height: 40)
                     .background(NookDesign.Surface.fill)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -47,13 +47,13 @@ struct CaptureToast: View {
             Button(action: onOpen) {
                 Text("Open")
                     .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.black)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, NookDesign.Spacing.lg)
                     .padding(.vertical, NookDesign.Spacing.sm)
-                    .background(Color.white.opacity(0.95), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .background(NookDesign.Surface.accent, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
             .buttonStyle(.plain)
-            .help("Open in Library")
+            .vegaHelp("Open in Library")
         }
         .padding(NookDesign.Spacing.md)
         .frame(width: 300)

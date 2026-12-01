@@ -9,6 +9,7 @@
 
 #if os(macOS)
 import SwiftUI
+import NookDesign
 import ServiceManagement
 
 struct OpenAtLoginToggle: View {
@@ -25,7 +26,7 @@ struct OpenAtLoginToggle: View {
         }
         if let failure {
             Text(failure)
-                .font(.caption)
+                .font(NookDesign.Font.caption)
                 .foregroundStyle(.secondary)
         }
     }

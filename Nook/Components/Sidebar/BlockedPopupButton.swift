@@ -29,7 +29,7 @@ struct BlockedPopupButton: View {
         .overlay(alignment: .topTrailing) {
             Circle().fill(.orange).frame(width: 6, height: 6).padding(NookDesign.Spacing.xs).allowsHitTesting(false)
         }
-        .help("Pop-up blocked")
+        .vegaHelp("Pop-up blocked")
         .anchorPreference(key: PopupFlagAnchorKey.self, value: .bounds) { $0 }
         if anchorsPanel {
             button.transformAnchorPreference(key: ExtensionLibraryAnchorKey.self, value: .bounds) { $0 = $1 }

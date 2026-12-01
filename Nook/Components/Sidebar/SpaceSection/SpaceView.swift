@@ -100,6 +100,8 @@ struct SpaceView: View {
         let selected = windowState.spaceID == spaceID ? windowState.selectedItemID : nil
         let inFolder = pinned[..<cut].filter { !collapsed || $0.id == selected }
         let apart = Array(pinned[cut...])
+        // A folder's own ground last in the space folder: the outer one keeps the same 4 pt below it and shares its centres.
+        let endsOnGround = !inFolder.isEmpty && NookDragSessionManager.isOnFolderGround(inFolder, inFolder.count - 1)
 
         VStack(spacing: 0) {
             if isCompact {
@@ -112,15 +114,19 @@ struct SpaceView: View {
             }
         }
         .padding(.horizontal, isCompact ? 0 : NookDesign.Spacing.xs)
-        .padding(.vertical, NookDesign.Spacing.xxs)
+        .padding(.top, NookDesign.Spacing.xxs)
+        .padding(.bottom, NookDesign.Spacing.xxs + (endsOnGround ? NookDesign.Tab.folderPad : 0))
         .frame(maxWidth: .infinity)
-        .background { folderShade(top: true, bottom: true) }
+        .background {
+            folderShade(top: true, bottom: true,
+                        radius: NookDesign.Tab.folderRadius + (endsOnGround ? NookDesign.Spacing.xs : 0))
+        }
         // The whole folder lights up for a drop on its title, rather than a box inside it.
         .overlay {
             if dragSession.isDragging, dragSession.activeZone == .target(.pinned(spaceID: spaceID)) {
-                NookDesign.Radius.shape(NookDesign.Tab.radius + NookDesign.Spacing.xxs)
+                NookDesign.Radius.shape(NookDesign.Tab.folderRadius)
                     .strokeBorder(palette?.mark ?? tabs.space(spaceID)?.accentColor ?? .accentColor, lineWidth: NookDesign.Tab.dropIndicatorHeight)
-                    .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.sm : nil)
+                    .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.md : nil)
                     .allowsHitTesting(false)
             }
         }
@@ -135,13 +141,14 @@ struct SpaceView: View {
         if dragSession.isDragging {
             pinSlot
         } else if isCompact {
-            IconCell(title: "New Tab", action: { commandPalette.open() }) {
+            IconCell(title: "New Tab", keys: browserManager.shortcutText(ShortcutAction.newTab.rawValue),
+                     action: { commandPalette.open() }) {
                 NookSymbol("plus", size: NookDesign.Size.favicon)
             }
-            .contextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
+            .vegaContextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
         } else {
             newTabButton
-                .contextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
+                .vegaContextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
         }
     }
 
@@ -186,12 +193,11 @@ struct SpaceView: View {
     }
 
     /// The darker ground a folder and what is in it sit on: the space's, and any open folder's.
-    private func folderShade(top: Bool, bottom: Bool) -> some View {
-        let radius = NookDesign.Tab.radius + NookDesign.Spacing.xxs
-        return UnevenRoundedRectangle(topLeadingRadius: top ? radius : 0, bottomLeadingRadius: bottom ? radius : 0,
+    private func folderShade(top: Bool, bottom: Bool, radius: CGFloat = NookDesign.Tab.folderRadius) -> some View {
+        UnevenRoundedRectangle(topLeadingRadius: top ? radius : 0, bottomLeadingRadius: bottom ? radius : 0,
                                       bottomTrailingRadius: bottom ? radius : 0, topTrailingRadius: top ? radius : 0, style: .continuous)
             .fill(palette?.ground ?? Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08))
-            .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.sm : nil)
+            .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.md : nil)
     }
 
     private func pinnedCell(collapsed: Bool) -> some View {
@@ -221,7 +227,7 @@ struct SpaceView: View {
             .accessibilityValue(collapsed ? "Closed" : "Open")
         }
         .fixedSize()
-        .contextMenu {
+        .vegaContextMenu {
             Button {
                 tabs.setPinnedCollapsed(false, space: spaceID)
                 tabs.createFolderForRename(in: parent, after: inside.last?.id)
@@ -229,7 +235,7 @@ struct SpaceView: View {
                 Label("New Folder", nookIcon: "folder.badge.plus")
             }
             if windowState.privateTree == nil, let space = tabs.space(spaceID) {
-                Divider()
+                VegaMenuDivider()
                 SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
                     .environmentObject(browserManager)
                     .environment(windowState)
@@ -269,19 +275,19 @@ struct SpaceView: View {
         }
         // Ringed while a drag would drop into it.
         .overlay { if isDropTarget { dropRing } }
-        .contextMenu {
+        .vegaContextMenu {
             FolderContextMenu(itemID: item.id, onRename: { SidebarRenameState.shared.itemID = item.id })
                 .environment(windowState)
                 .environment(tabs)
         }
         // The icon has no room for a name field, so the full row opens beside it.
-        .popover(isPresented: Binding(get: { SidebarRenameState.shared.itemID == item.id },
+        .vegaPopover(isPresented: Binding(get: { SidebarRenameState.shared.itemID == item.id },
                                       set: { if !$0, SidebarRenameState.shared.itemID == item.id { SidebarRenameState.shared.itemID = nil } }),
                  arrowEdge: .trailing) {
             TabFolderView(item: item, spaceID: spaceID)
                 .frame(width: 220)
                 .padding(NookDesign.Spacing.md)
-                .spacePopover(tabs.space(spaceID)?.accentColor)
+                .spacePopover()
                 .environment(windowState)
                 .environment(tabs)
         }
@@ -299,7 +305,7 @@ struct SpaceView: View {
                         Text("\(inside.filter { !$0.isFolder }.count)")
                             .font(NookDesign.Font.micro)
                             .padding(.horizontal, NookDesign.Spacing.xxs)
-                            .background(.black.opacity(0.7), in: Capsule())
+                            .background(.black.opacity(0.7), in: NookDesign.Radius.shape(NookDesign.Radius.xs))
                             .foregroundStyle(.white)
                             .offset(x: NookDesign.Spacing.sm, y: NookDesign.Spacing.sm)
                     }
@@ -331,7 +337,9 @@ struct SpaceView: View {
             // The system scroller is switched off at the AppKit level too: with "Show scroll bars: Always" it stayed.
             .background(SystemScrollerHider())
         }
-        .scrollIndicators(.hidden)
+        // `.never`: with scroll bars always shown, which a mouse alone brings, `.hidden` keeps a 17 pt scroller column
+        // and the rows end short of the address field.
+        .scrollIndicators(.never)
         .onScrollGeometryChange(for: SlimScrollMetrics.self) { geometry in
             SlimScrollMetrics(offset: geometry.contentOffset.y + geometry.contentInsets.top, content: geometry.contentSize.height, viewport: geometry.containerSize.height)
         } action: { old, new in
@@ -411,15 +419,14 @@ struct SpaceView: View {
             VStack(spacing: 0) {
                 let content = Group {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        // Only a folder with rows showing: a lone row left by a folded section,
-                        // or an empty folder, would sit in a stray box.
-                        let open = (row.item.isFolder || row.hasChildren) && tabs.isOpen(folder: row.item.id)
-                        let deeper = index + 1 < rows.count && rows[index + 1].depth > row.depth
-                        let shaded = (row.depth > 0 && index > 0) || (open && deeper)
+                        let shaded = NookDragSessionManager.isOnFolderGround(rows, index)
+                        let pad = NookDragSessionManager.folderPadding(rows, index)
                         rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
                             .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
                             // A row's own fill stays inside its folder's ground.
                             .padding(.horizontal, shaded && !isCompact ? NookDesign.Spacing.xs : 0)
+                            .padding(.top, pad.top)
+                            .padding(.bottom, pad.bottom)
                             .background {
                                 if shaded {
                                     folderShade(top: row.depth == 0,
@@ -470,14 +477,14 @@ struct SpaceView: View {
                         .padding(.leading, dropLineIndent)
                         // Icon sidebar: as wide as a cell and centred on it, at any depth.
                         .padding(.horizontal, isCompact ? (SidebarWidth.rail - NookDesign.Size.chromeControl) / 2 : 0)
-                        .offset(y: CGFloat(gap) * NookDesign.Tab.stride)
+                        .offset(y: NookDragSessionManager.rowTop(rows, gap))
                         .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: gap)
                         .allowsHitTesting(false)
                 }
             }
             .contentShape(Rectangle())
             // Rows have their own menus; this one covers the gaps and the tail of the section.
-            .contextMenu {
+            .vegaContextMenu {
                 Button {
                     // After the list's last top row, so a new pinned folder stays in this list.
                     tabs.createFolderForRename(in: section, after: allRows.last { $0.depth == 0 }?.item.id)
@@ -489,10 +496,10 @@ struct SpaceView: View {
     }
 
     private func emptySectionSlot(isActive: Bool) -> some View {
-        NookDesign.Radius.shape(NookDesign.Radius.md)
+        NookDesign.Radius.shape(NookDesign.Tab.radius)
             .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
             .foregroundStyle(isActive ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
-            .background(NookDesign.Radius.shape(NookDesign.Radius.md).fill(isActive ? NookDesign.Surface.fillPressed : Color.clear))
+            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(isActive ? NookDesign.Surface.fillPressed : Color.clear))
             .frame(width: isCompact ? NookDesign.Size.chromeControl : nil, height: NookDesign.Tab.height)
             .padding(.vertical, NookDesign.Tab.verticalInset)
             .animation(NookDesign.Motion.quick, value: isActive)
@@ -572,7 +579,7 @@ struct SpaceView: View {
         Button {
             commandPalette.open()
         } label: {
-            HStack(spacing: NookDesign.Spacing.md) {
+            HStack(spacing: NookDesign.Tab.iconInset) {
                 NookSymbol("plus", size: 20)
                     .font(.system(size: NookDesign.Size.favicon, weight: .medium))
                 Text("New Tab")
@@ -585,12 +592,13 @@ struct SpaceView: View {
                 }
             }
             .foregroundStyle(isNewTabHovering ? .secondary : .tertiary)
-            .padding(.horizontal, NookDesign.Spacing.rowPadding)
+            .padding(.leading, NookDesign.Tab.iconInset)
+            .padding(.trailing, NookDesign.Tab.textInset)
             .frame(height: NookDesign.Tab.height)
             .frame(maxWidth: .infinity)
             .background(isNewTabHovering ? palette?.hover ?? NookDesign.Surface.hover : Color.clear)
-            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .padding(.vertical, NookDesign.Tab.verticalInset)
         }
         .buttonStyle(NookTabButtonStyle())

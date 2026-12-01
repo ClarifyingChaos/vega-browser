@@ -58,6 +58,7 @@ public struct TabFolderView: View {
                 Image(systemName: isOpen ? "folder.fill" : "folder")
                     .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
                     .foregroundStyle(palette?.mark ?? tabs.space(spaceID)?.accentColor ?? .secondary)
+                    .padding(.trailing, NookDesign.Tab.iconInset - NookDesign.Spacing.md)
 
                 if isRenaming {
                     TextField("", text: $draftName)
@@ -89,7 +90,7 @@ public struct TabFolderView: View {
                 }
 
                 if isHovering && !isRenaming {
-                    Menu {
+                    VegaMenu {
                         folderMenu
                     } label: {
                         Image(systemName: "ellipsis.circle.fill")
@@ -97,7 +98,8 @@ public struct TabFolderView: View {
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton, radius: NookDesign.Radius.sm))
                 }
             }
-            .padding(.horizontal, NookDesign.Spacing.rowPadding)
+            .padding(.leading, NookDesign.Tab.iconInset)
+            .padding(.trailing, isHovering ? NookDesign.Tab.buttonInset : NookDesign.Tab.textInset)
             .frame(height: NookDesign.Tab.height)
             .frame(maxWidth: .infinity)
             .nookTabSurface(selected: isDropTarget,
@@ -111,7 +113,7 @@ public struct TabFolderView: View {
                 isHovering = hovering
             }
         }
-        .contextMenu {
+        .vegaContextMenu {
             folderMenu
                 .environment(windowState)
                 .environment(tabs)

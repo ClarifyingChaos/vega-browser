@@ -65,14 +65,13 @@ public struct SpaceIconPicker: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            Text("Space icon").font(.headline)
-            Picker("Category", selection: $category) {
+            Text("Space icon").font(NookDesign.Font.label)
+            VegaSegments("Category", selection: $category) {
                 Text("Icons").tag(Category.icons)
                 Text("Emojis").tag(Category.emojis)
             }
-            .pickerStyle(.segmented)
             TextField(category == .icons ? "Search icons…" : "Search or paste an emoji…", text: query)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.vega)
                 .focused($searchFocused)
             Group {
                 if results.isEmpty {
@@ -107,7 +106,7 @@ public struct SpaceIconPicker: View {
                 Button { choose(value) } label: {
                     SpaceIcon(value)
                         .frame(width: Self.cell.width, height: Self.cell.height)
-                        .background(isSelected(value) ? Color.accentColor.opacity(0.2) : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+                        .background(isSelected(value) ? NookDesign.Surface.accent.opacity(0.2) : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

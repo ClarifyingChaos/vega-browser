@@ -35,7 +35,7 @@ struct SafariImportFlow: View {
     var body: some View {
         VStack(spacing: 24) {
             Text("Import from Safari")
-                .font(.system(size: 22, weight: .semibold))
+                .font(NookDesign.Font.ui(22, .semibold))
                 .foregroundStyle(.white)
 
             contentView
@@ -119,18 +119,18 @@ struct SafariImportFlow: View {
                             .foregroundStyle(.white.opacity(0.6))
 
                         Text("Drop export here")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(NookDesign.Font.ui(13, .medium))
                             .foregroundStyle(.white.opacity(0.8))
 
                         Text("or")
-                            .font(.system(size: 11))
+                            .font(NookDesign.Font.ui(11))
                             .foregroundStyle(.white.opacity(0.5))
 
                         Button {
                             openFolderPicker()
                         } label: {
                             Text("Choose Folder")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(NookDesign.Font.ui(13, .semibold))
                                 .foregroundStyle(.black)
                                 .padding(.vertical, 8)
                                 .padding(.horizontal, 16)
@@ -148,7 +148,7 @@ struct SafariImportFlow: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(NookDesign.Font.ui(11, .medium))
                         .foregroundStyle(.red.opacity(0.9))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -165,7 +165,7 @@ struct SafariImportFlow: View {
             onBack()
         } label: {
             Text("Back")
-                .font(.system(size: 14, weight: .semibold))
+                .font(NookDesign.Font.ui(14, .semibold))
                 .foregroundStyle(.white.opacity(0.8))
                 .padding(12)
         }
@@ -204,7 +204,7 @@ struct SafariImportFlow: View {
                 } label: {
                     HStack(spacing: 8) {
                         Text("Import")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(NookDesign.Font.ui(14, .semibold))
                             .foregroundStyle(.black)
                         Image(systemName: "return")
                             .font(.system(size: 12, weight: .semibold))
@@ -226,7 +226,7 @@ struct SafariImportFlow: View {
                     }
                 } label: {
                     Text("Back")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(NookDesign.Font.ui(14, .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                         .padding(12)
                 }
@@ -244,7 +244,7 @@ struct SafariImportFlow: View {
                 .frame(width: 32, height: 32)
 
             Text("This may take a moment...")
-                .font(.system(size: 14, weight: .medium))
+                .font(NookDesign.Font.ui(14, .medium))
                 .foregroundStyle(.white.opacity(0.7))
         }
     }
@@ -274,7 +274,7 @@ struct SafariImportFlow: View {
         } label: {
             HStack(spacing: 8) {
                 Text("Continue")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(NookDesign.Font.ui(14, .semibold))
                     .foregroundStyle(.black)
                 Image(systemName: "return")
                     .font(.system(size: 12, weight: .semibold))
@@ -294,14 +294,14 @@ struct SafariImportFlow: View {
     private func instructionRow(number: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text(number)
-                .font(.system(size: 12, weight: .bold))
+                .font(NookDesign.Font.ui(12, .bold))
                 .foregroundStyle(.black)
                 .frame(width: 24, height: 24)
                 .background(.white)
-                .clipShape(Circle())
+                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
 
             Text(.init(text))
-                .font(.system(size: 14, weight: .medium))
+                .font(NookDesign.Font.ui(14, .medium))
                 .foregroundStyle(.white.opacity(0.9))
         }
     }
@@ -315,13 +315,13 @@ struct SafariImportFlow: View {
                 .frame(width: 20)
 
             Text(label)
-                .font(.system(size: 14, weight: .medium))
+                .font(NookDesign.Font.ui(14, .medium))
                 .foregroundStyle(.white)
 
             Spacer()
 
             Toggle("", isOn: isOn)
-                .toggleStyle(.switch)
+                .toggleStyle(.vega)
                 .labelsHidden()
                 .controlSize(.small)
         }
@@ -336,7 +336,7 @@ struct SafariImportFlow: View {
                 .frame(width: 20)
 
             Text(label)
-                .font(.system(size: 14, weight: .medium))
+                .font(NookDesign.Font.ui(14, .medium))
                 .foregroundStyle(.white)
         }
     }

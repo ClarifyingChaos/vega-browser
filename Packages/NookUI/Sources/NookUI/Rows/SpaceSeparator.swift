@@ -47,7 +47,7 @@ public struct SpaceSeparator: View {
                         / NookDesign.Motion.wavePeriod * 2 * .pi
                 )
                 .stroke(
-                    isWaving ? Color.accentColor : NookDesign.Surface.hairline,
+                    isWaving ? NookDesign.Surface.accent : NookDesign.Surface.hairline,
                     style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, lineCap: .round)
                 )
             }
@@ -77,7 +77,7 @@ public struct SpaceSeparator: View {
                         .padding(.horizontal, NookDesign.Spacing.xs)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .help("Organize tabs with AI")
+                    .vegaHelp("Organize tabs with AI")
                     .transition(.blur.animation(NookDesign.Motion.quick))
                     .onHoverTracking { state in
                         isOrganizeHovered = state
@@ -98,7 +98,7 @@ public struct SpaceSeparator: View {
                     .padding(.horizontal, NookDesign.Spacing.xs)
                 }
                 .buttonStyle(PlainButtonStyle())
-                .help("Close every tab but the current one")
+                .vegaHelp("Close every tab but the current one")
                 .transition(.blur.animation(NookDesign.Motion.quick))
                 .onHoverTracking { state in
                     isClearHovered = state

@@ -55,10 +55,10 @@ private struct SetupStep<Content: View>: View {
     var body: some View {
         VStack(spacing: 18) {
             Text(title)
-                .font(.system(size: 22, weight: .semibold))
+                .font(NookDesign.Font.ui(22, .semibold))
                 .accessibilityAddTraits(.isHeader)
             Text(detail)
-                .font(.system(size: 13))
+                .font(NookDesign.Font.ui(13))
                 .foregroundStyle(.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: NookDesign.Size.sheetSmallWidth)
@@ -112,16 +112,17 @@ struct SpaceStage: View {
             SetupCard {
                 SetupRow(title: "Name") {
                     TextField("Space name", text: $choices.name)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.vega)
                         .frame(width: 200)
                 }
                 SetupRow(title: "Colour") {
                     HStack(spacing: NookDesign.Spacing.md) {
                         ForEach(Self.colours, id: \.self) { hex in
                             Button { choices.accentHex = hex } label: {
-                                Circle().fill(Color(hex: hex))
+                                NookDesign.Radius.shape(NookDesign.Radius.sm).fill(Color(hex: hex))
                                     .frame(width: 20, height: 20)
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: choices.accentHex.uppercased() == hex ? 2 : 0))
+                                    .overlay(NookDesign.Radius.shape(NookDesign.Radius.sm)
+                                        .strokeBorder(.white, lineWidth: choices.accentHex.uppercased() == hex ? 2 : 0))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Colour \(hex)")
@@ -129,32 +130,32 @@ struct SpaceStage: View {
                     }
                 }
                 SetupRow(title: "Icon") {
-                    Picker("Icon", selection: $choices.icon) {
+                    VegaPicker("Icon", selection: $choices.icon) {
                         ForEach(Self.icons, id: \.self) { Text($0.isEmpty ? "● Dot" : $0).tag($0) }
                         // An icon the space already has stays chosen.
                         if !Self.icons.contains(choices.icon) { Text(SpaceIcon.isEmoji(choices.icon) ? choices.icon : "● Dot").tag(choices.icon) }
                     }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .vegaSegmented().labelsHidden().fixedSize()
                 }
                 SetupRow(title: "Appearance") {
-                    Picker("Appearance", selection: $choices.appearance) {
+                    VegaPicker("Appearance", selection: $choices.appearance) {
                         ForEach(AppearanceMode.allCases) { Text($0.displayName).tag($0) }
                     }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .vegaSegmented().labelsHidden().fixedSize()
                 }
                 SetupRow(title: "Sidebar") {
-                    Picker("Sidebar", selection: $choices.iconsOnly) {
+                    VegaPicker("Sidebar", selection: $choices.iconsOnly) {
                         Text("Icons and titles").tag(false)
                         Text("Icons only").tag(true)
                     }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .vegaSegmented().labelsHidden().fixedSize()
                 }
                 SetupRow(title: "Chrome") {
-                    Picker("Chrome", selection: $choices.glass) {
+                    VegaPicker("Chrome", selection: $choices.glass) {
                         Text("Standard").tag(false)
                         Text("Liquid Glass").tag(true)
                     }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .vegaSegmented().labelsHidden().fixedSize()
                 }
             }
         }
@@ -195,7 +196,7 @@ struct PrivacyStage: View {
                 toggle("Remove tracking from links",
                        linksOnlyIncognito ? "On in incognito windows only" : "Strips tracking codes from addresses", $choices.cleanLinks)
                 SetupRow(title: "Search with") {
-                    Picker("Search with", selection: $choices.engine) {
+                    VegaPicker("Search with", selection: $choices.engine) {
                         ForEach(SearchProvider.allCases) { Text($0.displayName).tag($0.rawValue) }
                         // A search engine of your own stays chosen.
                         if SearchProvider(rawValue: choices.engine) == nil { Text("Your own").tag(choices.engine) }
@@ -208,7 +209,7 @@ struct PrivacyStage: View {
 
     private func toggle(_ title: String, _ detail: String, _ value: Binding<Bool>) -> some View {
         SetupRow(title: title, detail: detail) {
-            Toggle(title, isOn: value).toggleStyle(.switch).labelsHidden()
+            Toggle(title, isOn: value).toggleStyle(.vega).labelsHidden()
         }
     }
 }

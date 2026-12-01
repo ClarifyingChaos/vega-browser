@@ -9,6 +9,7 @@
 
 import Darwin
 import SwiftUI
+import NookUI
 import NookDesign
 import NookWeb
 import NookSettings
@@ -66,7 +67,7 @@ struct TaskManagerView: View {
                         // Only where it can be used: a tab in view or already asleep has nothing to sleep.
                         if !row.asleep && !row.onScreen {
                             Button("Sleep") { sleep(row.id) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.vega)
                                 .controlSize(.small)
                         }
                     }
@@ -76,7 +77,7 @@ struct TaskManagerView: View {
             // The list is short: blank striped rows under it only look like missing data.
             .alternatingRowBackgrounds(.disabled)
             HStack {
-                Picker("Put tabs to sleep", selection: Binding(
+                VegaPicker("Put tabs to sleep", selection: Binding(
                     get: { browserManager.nookSettings?.tabManagementMode ?? .standard },
                     set: { browserManager.nookSettings?.tabManagementMode = $0 })) {
                     ForEach(TabManagementMode.allCases) { Text($0.displayName).tag($0) }
@@ -125,7 +126,8 @@ struct TaskManagerView: View {
     }
 
     private func sleepBackground() {
-        for row in rows where !row.asleep && !row.onScreen && !row.audible && !browserManager.tabs.keepsAwake(row.id) { browserManager.tabs.session(for: row.id)?.unload() }
+        for row in rows where !row.asleep && !row.onScreen && !row.audible && !browserManager.tabs.keepsAwake(row.id)
+            && browserManager.tabs.session(for: row.id)?.holdsUnsentWork != true { browserManager.tabs.session(for: row.id)?.unload() }
         refresh()
     }
 

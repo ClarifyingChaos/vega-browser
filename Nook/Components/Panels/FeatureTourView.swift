@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 import NookWeb
 
@@ -58,7 +59,7 @@ struct FeatureTourView: View {
             Spacer(minLength: 0)
             Image(systemName: stop.symbol)
                 .font(.system(size: 54, weight: .regular))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(NookDesign.Surface.accent)
                 .frame(height: 70)
                 .accessibilityHidden(true)
             Text(stop.title).font(NookDesign.Font.display).multilineTextAlignment(.center)
@@ -73,7 +74,7 @@ struct FeatureTourView: View {
             }
             Spacer(minLength: 0)
             HStack {
-                Button("Skip Tour") { finish() }.buttonStyle(.borderless)
+                Button("Skip Tour") { finish() }.buttonStyle(.vega)
                 Spacer()
                 HStack(spacing: NookDesign.Spacing.sm) {
                     ForEach(stops.indices, id: \.self) { i in
@@ -87,6 +88,7 @@ struct FeatureTourView: View {
                 Button(page == stops.count - 1 ? "Done" : "Next") {
                     if page == stops.count - 1 { finish() } else { page += 1 }
                 }
+                .buttonStyle(.vegaProminent)
                 .keyboardShortcut(.defaultAction)
             }
         }

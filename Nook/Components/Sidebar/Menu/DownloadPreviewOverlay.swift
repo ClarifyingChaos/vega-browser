@@ -37,19 +37,18 @@ struct DownloadPreviewOverlay: View {
                     .contentShape(Rectangle())
                     .onTapGesture(perform: close)
 
-                // Arc's lightbox: the file on a pale gray field under a gray bar, in any appearance.
+                // A lightbox: the file on the space's page colour under its bar.
                 VStack(spacing: 0) {
                     header
-                        .background(Color(white: 0.55).opacity(0.92))
+                        .background(NookDesign.Surface.side)
                         .environment(\.colorScheme, .dark)
                     // Quick Look parses the file out of process; PDFKit would do it in Nook.
                     QuickLookView(url: download.completedFile)
                     .padding(.vertical, NookDesign.Spacing.lg)
                 }
-                .background(RadialGradient(colors: [Color(white: 0.97), Color(white: 0.84)],
-                                           center: .center, startRadius: 0, endRadius: 900))
+                .background(NookDesign.Surface.page)
                 .frame(width: min(maxWidth, proxy.size.width * 0.8), height: proxy.size.height * 0.78)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xl))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
                 .nookElevation(.floating)
                 // Opacity and a short rise only: blur or scale on this card flattens the AppKit
                 // viewer inside it into a picture, which then takes no scrolling or clicks.
@@ -90,7 +89,7 @@ struct DownloadPreviewOverlay: View {
                 .lineLimit(1)
             Spacer(minLength: NookDesign.Spacing.lg)
 
-            Menu {
+            VegaMenu {
                 Button("Show in Finder", nookIcon: "folder") {
                     if let file = download.completedFile { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                 }
@@ -100,7 +99,7 @@ struct DownloadPreviewOverlay: View {
                         NSPasteboard.general.writeObjects([file as NSURL])
                     }
                 }
-                Divider()
+                VegaMenuDivider()
                 Button("Move to Trash", nookIcon: "trash") {
                     close()
                     downloads.moveToTrash(download)
@@ -108,8 +107,6 @@ struct DownloadPreviewOverlay: View {
             } label: {
                 Image(systemName: "ellipsis")
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
             .fixedSize()
 
             Button {
@@ -121,8 +118,8 @@ struct DownloadPreviewOverlay: View {
                     .font(NookDesign.Font.label)
                     .padding(.horizontal, NookDesign.Spacing.md)
                     .frame(height: NookDesign.Size.iconButton)
-                    .background(Color.white.opacity(0.18), in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                    .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .background(Color.white.opacity(0.18), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
             .buttonStyle(.plain)
         }

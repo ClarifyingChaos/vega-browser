@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookWeb
 
 struct OtherMacsTabsMenu: View {
@@ -16,14 +17,14 @@ struct OtherMacsTabsMenu: View {
 
     var body: some View {
         let sync = SyncCoordinator.forProfile(browserManager.tabs.profileID(of: windowState))
-        Menu {
+        VegaMenu {
             if !sync.isEnabled || !sync.sharesOpenTabs {
                 Button("Turn On Sharing in Settings…") { browserManager.openSettings(tab: .general) }
             } else if sync.otherMacsTabs.isEmpty {
                 Text("No other Mac is sharing tabs yet")
             } else {
                 ForEach(sync.otherMacsTabs) { mac in
-                    Menu(mac.deviceName) {
+                    VegaMenu(mac.deviceName) {
                         ForEach(mac.tabs) { tab in
                             Button(tab.title.isEmpty ? tab.url : tab.title) {
                                 if let url = URL(string: tab.url) { _ = browserManager.tabs.open(url: url, in: windowState, placement: .newTab) }

@@ -8,6 +8,7 @@
 //  animation duration may appear in the UI layer outside this file.
 //
 
+import CoreText
 import SwiftUI
 #if canImport(AppKit)
 import AppKit
@@ -169,8 +170,31 @@ public enum NookDesign {
         public static var height: CGFloat { SidebarSize.current.rowHeight }
         public static let verticalInset: CGFloat = 2
         public static var stride: CGFloat { height + verticalInset * 2 }
-        public static let radius: CGFloat = 12
-        public static var font: SwiftUI.Font { .system(size: SidebarSize.current.titleSize, weight: .regular) } // tab title; FORK: Arc's regular weight (was medium)
+        // FORK: one set of rules for corners and space. A shape around a row shares its centre (radius plus the
+        // gap); an icon sits as far from the side as from the top; words keep the space above their capitals, plus
+        // what a rounded end takes.
+        public static let radius: CGFloat = 10
+        public static let folderRadius: CGFloat = radius + Spacing.xs
+        /// A pop-up, dialog or floating panel: a control's corner plus the 8 pt around it.
+        public static let panelRadius: CGFloat = radius + Spacing.md
+        /// Added above and below a folder's rows, to the card's own inset, so the folder's gap is even all round.
+        public static let folderPad: CGFloat = Spacing.xs - verticalInset
+        /// A favicon from the side, and the title after it.
+        public static var iconInset: CGFloat { (height - Size.favicon) / 2 }
+        /// A close or unload button from the side.
+        public static var buttonInset: CGFloat { (height - Size.rowButton) / 2 }
+        /// A title from the end it runs to.
+        public static var textInset: CGFloat { textInset(height: height, fontSize: SidebarSize.current.titleSize) }
+        public static func textInset(height: CGFloat, fontSize: CGFloat) -> CGFloat {
+            #if canImport(AppKit)
+            let capitals = NookDesign.Font.appKit(fontSize).capHeight
+            #else
+            let capitals = (UIFont(name: NookDesign.Font.family, size: fontSize) ?? .systemFont(ofSize: fontSize)).capHeight
+            #endif
+            // The average depth a rounded end cuts from the box: r(1 − π/4), scaled by how much of the end is round.
+            return (height - capitals) / 2 + radius * (1 - .pi / 4) * radius / (height / 2)
+        }
+        public static var font: SwiftUI.Font { NookDesign.Font.ui(SidebarSize.current.titleSize) } // tab title; FORK: Arc's regular weight (was medium)
         public static let pressScale: CGFloat = 0.985
         public static let dragScale: CGFloat = 1.025
         public static let dragOpacity: Double = 0.96
@@ -185,19 +209,42 @@ public enum NookDesign {
     // MARK: - Type
 
     public enum Font {
-        public static let hero = SwiftUI.Font.system(size: 48, weight: .semibold)        // empty-state glyphs only
-        public static let display = SwiftUI.Font.system(size: 28, weight: .semibold)     // empty-state titles
-        public static let titleLarge = SwiftUI.Font.system(size: 20, weight: .semibold)  // panel titles
-        public static let heading = SwiftUI.Font.system(size: 17, weight: .semibold)     // settings pane title, dialog title
+        /// Vega's typeface, Manrope (SIL OFL, in Resources), registered the first time any text asks for it.
+        public static let family: String = {
+            #if SWIFT_PACKAGE // scripts/run-checks.py builds this file alone, with no bundle
+            if let url = Bundle.module.url(forResource: "Manrope", withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+            #endif
+            return "Manrope"
+        }()
+
+        /// Words in Vega's typeface. Symbols and monospaced text keep the system's.
+        public static func ui(_ size: CGFloat, _ weight: SwiftUI.Font.Weight = .regular) -> SwiftUI.Font {
+            .custom(family, fixedSize: size).weight(weight)
+        }
+
+        #if os(macOS)
+        /// The same for AppKit views.
+        public static func appKit(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
+            let descriptor = NSFontDescriptor(fontAttributes: [.family: family, .traits: [NSFontDescriptor.TraitKey.weight: weight]])
+            return NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size, weight: weight)
+        }
+        #endif
+
+        public static let hero = ui(48, .semibold)        // empty-state glyphs only
+        public static let display = ui(28, .semibold)     // empty-state titles
+        public static let titleLarge = ui(20, .semibold)  // panel titles
+        public static let heading = ui(17, .semibold)     // settings pane title, dialog title
         public static let errorTitle = SwiftUI.Font.system(size: 22, weight: .bold, design: .rounded) // load error page title
-        public static let title = SwiftUI.Font.system(size: 15, weight: .semibold)       // palette input, toast title
-        public static let label = SwiftUI.Font.system(size: 13, weight: .semibold)       // space name, folder name
-        public static let body = SwiftUI.Font.system(size: 13, weight: .medium)          // tab title, menu item, settings row
-        public static let bodyRegular = SwiftUI.Font.system(size: 13, weight: .regular)  // paragraphs, descriptions
-        public static let secondary = SwiftUI.Font.system(size: 12, weight: .medium)     // URL bar, popup button
-        public static let caption = SwiftUI.Font.system(size: 11, weight: .medium)       // counts, shortcuts, subtitles
-        public static let captionStrong = SwiftUI.Font.system(size: 11, weight: .semibold) // section headers
-        public static let micro = SwiftUI.Font.system(size: 10, weight: .semibold)       // badges only; 10 pt is the macOS minimum (HIG, Typography)
+        public static let title = ui(15, .semibold)       // palette input, toast title
+        public static let label = ui(13, .semibold)       // space name, folder name
+        public static let body = ui(13, .medium)          // tab title, menu item, settings row
+        public static let bodyRegular = ui(13, .regular)  // paragraphs, descriptions
+        public static let secondary = ui(12, .medium)     // URL bar, popup button
+        public static let caption = ui(11, .medium)       // counts, shortcuts, subtitles
+        public static let captionStrong = ui(11, .semibold) // section headers
+        public static let micro = ui(10, .semibold)       // badges only; 10 pt is the macOS minimum (HIG, Typography)
         public static let mono = SwiftUI.Font.system(size: 12, weight: .regular, design: .monospaced) // developer bar address
     }
 
@@ -251,9 +298,39 @@ public enum NookDesign {
         public static let fill = contrastAware(0.045, light: 0.095, increased: 0.12)          // idle tile
         public static let hover = contrastAware(0.09, light: 0.14, increased: 0.18)          // row or button under the pointer
         public static let fillPressed = contrastAware(0.08, light: 0.16, increased: 0.2)
+        // Vega's own windows and controls, all shades of the space in front (`VegaTheme`).
+        /// The page of a window such as Settings, its sidebar and the row chosen there.
+        public static var page: Color { shade { dark, space in
+            dark ? .spacePanel(space, dark: true).mix(with: .black, by: 0.18) : space.mix(with: Color(white: 0.97), by: 0.9)
+        } }
+        public static var side: Color { shade { dark, space in
+            dark ? .spacePanel(space, dark: true).mix(with: .black, by: 0.36) : space.mix(with: Color(white: 0.97), by: 0.8)
+        } }
+        public static var chosen: Color { shade { dark, space in space.deepened(to: dark ? 0.16 : 0.1) } }
+        /// A box or a floating card on that page.
+        public static var raised: Color { shade { dark, space in
+            dark ? .spacePanel(space, dark: true) : space.mix(with: .white, by: 0.94)
+        } }
+        /// A box of rows on the page.
+        public static var card: Color { shade { dark, _ in Color.white.opacity(dark ? 0.06 : 0.78) } }
+        /// Switches, main buttons, ticks and selection. The system's accent colour never replaces it.
+        public static var accent: Color { shade { dark, space in space.deepened(to: dark ? 0.26 : 0.16) } }
+
+        /// Resolved per appearance. The space is read now, so a view that draws with one redraws when it changes.
+        private static func shade(_ colour: @escaping @Sendable (Bool, Color) -> Color) -> Color {
+            let space = VegaTheme.shared.accent
+            #if os(macOS)
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                NSColor(colour(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, space))
+            })
+            #else
+            return colour(true, space)
+            #endif
+        }
         public static let tintOpacity: Double = 0.18                       // accent-tinted control: chosen chip, own chat message
         public static let mediaScrim = Color.black.opacity(0.35)           // controls over video
         public static let hairline = contrastAware(0.08, light: 0.16, increased: 0.5)
+        public static let track = contrastAware(0.2, light: 0.22, increased: 0.4)   // an off switch, an unfilled bar
         /// Dim behind a modal panel such as the command palette (HIG: dim to focus).
         public static let modalDim: Double = 0.18
         public static let unloadedOpacity: Double = 1   // FORK: Arc does not dim sleeping tabs (was 0.55)
@@ -301,15 +378,17 @@ public enum NookDesign {
             colors: agentColors, startPoint: .topLeading, endPoint: .bottomTrailing)
         public static let agentChromeOpacity: Double = 0.45   // over the sidebar's own background
         public static let agentIconInactiveOpacity: Double = 0.4  // switcher icon while another space is open
-        /// Onboarding's fixed backdrop: the app icon's forest green as a soft mesh, lightest at the
-        /// top left. The stages draw white text on it, so it stays dark in either appearance.
+        /// Setup's own colour, a deep blue whatever the space.
+        public static let onboardingAccent = Color(hex: "#2F5FC4")
+        /// Onboarding's fixed backdrop: that blue as a soft mesh, lightest at the top left. The stages draw
+        /// white text on it, so it stays dark in either appearance.
         public static let onboardingBackdrop = MeshGradient(
             width: 3, height: 3,
             points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.6, 0.45], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
             colors: [
-                Color(hex: "#6B8F72"), Color(hex: "#2C5242"), Color(hex: "#1D3A2F"),
-                Color(hex: "#2F5A47"), Color(hex: "#23463A"), Color(hex: "#16302A"),
-                Color(hex: "#13261E"), Color(hex: "#0F1F19"), Color(hex: "#0A1612"),
+                Color(hex: "#3D5C9E"), Color(hex: "#1F3A72"), Color(hex: "#152A57"),
+                Color(hex: "#213F7A"), Color(hex: "#182F62"), Color(hex: "#101F44"),
+                Color(hex: "#0D1A38"), Color(hex: "#0A142C"), Color(hex: "#060D1F"),
             ])
         public static let grainOpacity: Double = 0.08         // film grain over a fixed backdrop
         public static let themeGrainOpacity: Double = 0.4     // a space theme's noise at the knob's maximum
@@ -319,13 +398,9 @@ public enum NookDesign {
         public static let agentFrameWidth: CGFloat = 3        // frame around the Agent space's page
 
         #if os(macOS)
-        public static let windowBackground = Color(nsColor: .windowBackgroundColor)
-        public static let raised = Color(nsColor: .controlBackgroundColor) // floating cards, active tile
-        /// Link preview cards: near black in dark appearance and white in light, as Arc's are, so
-        /// the photo and text pop instead of sitting on a gray card.
-        public static let previewCard = Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.06, alpha: 1) : .white
-        })
+        public static var windowBackground: Color { page }
+        /// Link preview cards, in the space's colour like every floating card.
+        public static var previewCard: Color { raised }
         /// The chosen row, as Arc draws it: white laid over the space's color, soft in dark
         /// appearance and near solid in light, so the tint still shows through.
         public static let selection = Color(nsColor: NSColor(name: nil) { appearance in
@@ -334,10 +409,9 @@ public enum NookDesign {
                 : NSColor.white.withAlphaComponent(0.72)
         })
         #else
-        public static let windowBackground = Color(uiColor: .systemBackground)
-        public static let raised = Color(uiColor: .secondarySystemBackground) // floating cards, active tile
+        public static var windowBackground: Color { page }
         public static let selection = Color.primary.opacity(0.1)
-        public static let previewCard = Color(uiColor: .systemBackground)
+        public static var previewCard: Color { raised }
         #endif
 
         /// Sidebar/window chrome fill: the space accent fading to the system window background.
@@ -409,5 +483,14 @@ private struct NookElevationModifier: ViewModifier {
 public extension View {
     func nookElevation(_ level: NookDesign.Elevation) -> some View {
         modifier(NookElevationModifier(level: level))
+    }
+}
+
+public extension View {
+    /// Vega's look for what sets none of its own: its font for text and its progress. For the root of each view
+    /// tree: a new window, panel or hosting view starts one.
+    func vegaText() -> some View {
+        environment(\.font, NookDesign.Font.bodyRegular).progressViewStyle(.vega).disclosureGroupStyle(.vega)
+            .modifier(VegaRoot())
     }
 }

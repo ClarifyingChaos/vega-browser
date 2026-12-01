@@ -16,7 +16,7 @@ struct TabLayoutStage: View {
     var body: some View {
         VStack(spacing: 24){
             Text("Tab Layout")
-                .font(.system(size: 22, weight: .semibold))
+                .font(NookDesign.Font.ui(22, .semibold))
                 .foregroundStyle(.white)
             HStack(spacing: 24) {
                 layoutOption(image: "top-of-window", label: "Top of window", layout: .topOfWindow)
@@ -45,7 +45,7 @@ struct TabLayoutStage: View {
             .buttonStyle(.plain)
 
             Text(label)
-                .font(.system(size: 14, weight: .semibold))
+                .font(NookDesign.Font.ui(14, .semibold))
                 .foregroundStyle(.white)
         }
     }

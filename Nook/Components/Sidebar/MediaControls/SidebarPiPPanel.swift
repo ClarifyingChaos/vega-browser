@@ -688,7 +688,7 @@ struct SidebarPiPView: View {
         if let controller, controller.isDocked, let webView = controller.webView {
             SidebarPiPWebViewHost(controller: controller, webView: webView, videoRect: controller.videoRect)
                 .aspectRatio(controller.aspect, contentMode: .fit)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .nookElevation(.raised)
                 .overlay {
                     if isHovering, controller.isReady { controls(controller) }
@@ -711,7 +711,7 @@ struct SidebarPiPView: View {
     }
 
     private func dropZone(_ controller: SidebarPiPController) -> some View {
-        NookDesign.Radius.shape(NookDesign.Radius.md)
+        NookDesign.Radius.shape(NookDesign.Tab.radius)
             .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
             .overlay { Label("Dock video", systemImage: "pip.enter").font(NookDesign.Font.caption) }
             .foregroundStyle(controller.isOverDock ? .primary : .tertiary)
@@ -901,7 +901,7 @@ private struct PiPControls: View {
         .foregroundStyle(.white)
         .frame(height: NookDesign.Size.rowButton * scale)
         .padding(.horizontal, NookDesign.Spacing.sm * scale)
-        .nookMediaControl(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookMediaControl(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         .background(GeometryReader {
             Color.clear.preference(key: PiPButtonFrames.self, value: [$0.frame(in: .global)])
         })
@@ -927,12 +927,12 @@ private struct PiPControls: View {
                 }
             }
                 .frame(width: diameter, height: diameter)
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .nookMediaControl(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-        .help(label)
+        .nookMediaControl(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .vegaHelp(label)
         .accessibilityLabel(label)
         .background(GeometryReader {
             Color.clear.preference(key: PiPButtonFrames.self, value: [$0.frame(in: .global)])
@@ -1020,7 +1020,7 @@ private final class FloatRootView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
-        layer?.cornerRadius = NookDesign.Radius.md
+        layer?.cornerRadius = NookDesign.Tab.radius
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
 

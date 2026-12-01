@@ -125,7 +125,7 @@ struct PrivacySettingsView: View {
                             } label: {
                                 NookSymbol("trash", size: 14)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
                             .accessibilityLabel("Stop keeping \(site) signed in")
                         }
                     }
@@ -189,7 +189,7 @@ struct PrivacySettingsView: View {
     }
 
     private func scopeMenu(_ title: String, selection: Binding<ProtectionScope>) -> some View {
-        Picker(title, selection: selection) {
+        VegaPicker(title, selection: selection) {
             ForEach(ProtectionScope.allCases) { scope in
                 Text(scope.displayName).tag(scope)
             }
@@ -215,14 +215,14 @@ struct PrivacySettingsView: View {
             Button("Clear High-Risk Cookies") {
                 clearHighRiskCookies()
             }
-            Divider()
+            VegaMenuDivider()
             Button("Clear All Cookies") {
                 clearAllCookies()
             }
             Button("Privacy Cleanup") {
                 performCookiePrivacyCleanup()
             }
-            Divider()
+            VegaMenuDivider()
             Button("Clear All Website Data", role: .destructive) {
                 clearAllWebsiteData()
             }
@@ -248,11 +248,11 @@ struct PrivacySettingsView: View {
             Button("Clear Memory Cache") {
                 clearMemoryCache()
             }
-            Divider()
+            VegaMenuDivider()
             Button("Privacy Cleanup") {
                 performCachePrivacyCleanup()
             }
-            Divider()
+            VegaMenuDivider()
             Button("Clear All Cache", role: .destructive) {
                 clearAllCache()
             }
@@ -265,7 +265,7 @@ struct PrivacySettingsView: View {
         _ title: String,
         summary: String,
         manage: SettingsSubPane,
-        @ViewBuilder clearItems: () -> ClearItems
+        @ViewBuilder clearItems: @escaping () -> ClearItems
     ) -> some View {
         HStack(alignment: .center, spacing: NookDesign.Spacing.lg) {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
@@ -275,8 +275,7 @@ struct PrivacySettingsView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Menu("Clear", content: clearItems)
-                .menuStyle(.button)
+            VegaMenu("Clear", content: clearItems)
                 .fixedSize()
                 .disabled(isClearing)
             NookSymbol("chevron.right", size: 16)

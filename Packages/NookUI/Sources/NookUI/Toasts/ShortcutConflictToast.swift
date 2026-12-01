@@ -40,9 +40,9 @@ public struct ShortcutConflictToast: View {
                     .frame(width: 18, height: 18)
                     .padding(5)
                     .background(NookDesign.Surface.fill)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .overlay {
-                        NookDesign.Radius.shape(NookDesign.Radius.md)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .stroke(NookDesign.Surface.hairline, lineWidth: 1)
                     }
                 

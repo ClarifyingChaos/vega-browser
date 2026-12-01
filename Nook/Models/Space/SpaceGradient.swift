@@ -11,6 +11,7 @@ import Foundation
 import AppKit
 #endif
 import SwiftUI
+import NookDesign
 import NookUI
 
 struct SpaceGradient: Codable, Hashable {
@@ -82,7 +83,7 @@ struct SpaceGradient: Codable, Hashable {
 
     private static func accentHex() -> String {
         #if canImport(AppKit)
-        let accent = NSColor.controlAccentColor
+        let accent = NSColor(NookDesign.Surface.accent)
         guard let rgb = accent.usingColorSpace(.sRGB) else { return "#007AFF" }
         var r: CGFloat = 0
         var g: CGFloat = 0

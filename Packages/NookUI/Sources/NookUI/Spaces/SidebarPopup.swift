@@ -16,10 +16,12 @@ import NookDesign
 public extension View {
     /// Opens `content` beside the sidebar from this view. `staysOpen` for one the pointer closes: a click elsewhere
     /// leaves it. `takesKeys` false for one that opens by itself, so what is being typed stays with the page.
+    /// With no `arrow` it is a dropdown: under its button, or over it when there is no room below.
     func sidebarPopup<Content: View>(isPresented: Binding<Bool>, tint: Color, staysOpen: Bool = false,
-                                     takesKeys: Bool = true, @ViewBuilder content: @escaping () -> Content) -> some View {
+                                     takesKeys: Bool = true, arrow: Bool = true,
+                                     @ViewBuilder content: @escaping () -> Content) -> some View {
         modifier(SidebarPopupModifier(isPresented: isPresented, tint: tint, staysOpen: staysOpen,
-                                      takesKeys: takesKeys && !staysOpen, popup: content))
+                                      takesKeys: takesKeys && !staysOpen, arrow: arrow, popup: content))
     }
 
     /// Marks the sidebar, so a pop-up opened from inside it starts at its edge.
@@ -31,6 +33,7 @@ private struct SidebarPopupModifier<Popup: View>: ViewModifier {
     let tint: Color
     let staysOpen: Bool
     let takesKeys: Bool
+    let arrow: Bool
     @ViewBuilder let popup: () -> Popup
     /// Handed whole to the pop-up's window, which would otherwise start with none of it.
     @Environment(\.self) private var environment
@@ -41,7 +44,7 @@ private struct SidebarPopupModifier<Popup: View>: ViewModifier {
         content
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { button = $0 }
             .background(SidebarPopupAnchor(
-            isPresented: $isPresented, button: button, tint: tint, staysOpen: staysOpen, takesKeys: takesKeys,
+            isPresented: $isPresented, button: button, tint: tint, staysOpen: staysOpen, takesKeys: takesKeys, arrow: arrow,
             content: isPresented ? AnyView(popup()
                 .darkPanelContent()
                 .environment(\.self, environment)
@@ -49,7 +52,22 @@ private struct SidebarPopupModifier<Popup: View>: ViewModifier {
                 .environment(\.nookSidebarPalette, nil)
                 .environment(\.nookAboveHoverCover, true)
                 .environment(\.nookHoverAlways, staysOpen)
-                .foregroundStyle(.white, .white.opacity(0.66), .white.opacity(0.46))) : nil))
+                .nookForeground(.white, .white.opacity(0.66), .white.opacity(0.46))) : nil))
+    }
+}
+
+extension NSEvent {
+    /// Takes the release that follows a press already taken. A SwiftUI button fires on the release alone, and
+    /// would open again what that press just closed.
+    @MainActor static func swallowRelease() {
+        var monitor: Any?
+        monitor = addLocalMonitorForEvents(matching: [.leftMouseUp, .leftMouseDown, .leftMouseDragged]) { event in
+            if event.type == .leftMouseDragged { return nil }
+            monitor.map(removeMonitor)
+            monitor = nil
+            // A new press means the release went elsewhere: let it through.
+            return event.type == .leftMouseUp ? nil : event
+        }
     }
 }
 
@@ -60,7 +78,7 @@ struct SidebarPopupShape: Shape {
     var at: CGFloat
     static let depth: CGFloat = 11
     private static let half: CGFloat = 13
-    private static let radius: CGFloat = 16
+    private static let radius = NookDesign.Tab.panelRadius
 
     func path(in rect: CGRect) -> Path {
         // Drawn for an arrow on the left, then turned to the side asked for.
@@ -106,6 +124,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
     let tint: Color
     let staysOpen: Bool
     let takesKeys: Bool
+    let arrow: Bool
     let content: AnyView?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -116,6 +135,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
         let binding = $isPresented
         coordinator.close = { binding.wrappedValue = false }
         coordinator.button = button
+        coordinator.arrowed = arrow
         // After this pass: a window is not opened or resized in the middle of a layout.
         DispatchQueue.main.async { [weak view] in
             guard let content, let view, view.window != nil else { return coordinator.dismiss() }
@@ -134,6 +154,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
     final class Coordinator {
         var close: () -> Void = {}
         var button = CGRect.zero
+        var arrowed = true
         private var panel: Panel?
         private var host: NSHostingView<AnyView>?
         private weak var anchor: NSView?
@@ -146,6 +167,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
         func show(_ content: AnyView, from anchor: NSView, tint: Color, staysOpen: Bool, takesKeys: Bool) {
             self.anchor = anchor
             self.tint = tint
+            let content = AnyView(content.vegaText())
             self.content = content
             if let host {
                 host.rootView = framed()
@@ -191,6 +213,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
 
         /// Where the arrow is, and which side of the pop-up it is on.
         private var placement = (arrow: Edge.leading, at: CGFloat(0), origin: CGPoint.zero)
+        private var pointed = true
 
         private func place() {
             guard let window = anchor?.window, let content = window.contentView, let panel else { return }
@@ -202,7 +225,17 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             let sidebar = Self.markers(in: window.contentView)
                 .map { window.convertToScreen($0.convert($0.bounds, to: nil)) }
                 .first { $0.contains(middle) }
-            if let sidebar {
+            // One that would hang out of the window under its button opens as a dropdown does, over it instead.
+            let hangs = sidebar == nil && button.minY - size.height - depth < bounds.minY
+                && button.maxY + 4 + size.height <= bounds.maxY
+            pointed = arrowed && !hangs
+            if !pointed {
+                let x = max(bounds.minX, min(bounds.maxX - size.width, button.maxX - size.width))
+                let below = button.minY - 4 - size.height
+                let y = below >= bounds.minY ? below : max(bounds.minY, min(button.maxY + 4, bounds.maxY - size.height))
+                placement = (.top, 0, CGPoint(x: x, y: y))
+                panel.setFrame(CGRect(origin: placement.origin, size: size), display: true)
+            } else if let sidebar {
                 let onRight = sidebar.midX > window.frame.midX
                 let total = CGSize(width: size.width + depth, height: size.height)
                 // Level with the button, held inside the window.
@@ -224,11 +257,11 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
         }
 
         private func framed() -> AnyView {
-            let shape = SidebarPopupShape(arrow: placement.arrow, at: placement.at)
-            let inset = EdgeInsets(top: placement.arrow == .top ? SidebarPopupShape.depth : 0,
-                                   leading: placement.arrow == .leading ? SidebarPopupShape.depth : 0,
-                                   bottom: 0,
-                                   trailing: placement.arrow == .trailing ? SidebarPopupShape.depth : 0)
+            let shape = pointed ? AnyShape(SidebarPopupShape(arrow: placement.arrow, at: placement.at))
+                : AnyShape(NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+            let depth = pointed ? SidebarPopupShape.depth : 0
+            let inset = EdgeInsets(top: placement.arrow == .top ? depth : 0, leading: placement.arrow == .leading ? depth : 0,
+                                   bottom: 0, trailing: placement.arrow == .trailing ? depth : 0)
             return AnyView(content
                 .fixedSize()
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] new in self?.resize(to: new) }
@@ -287,6 +320,8 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             if let content = anchor?.window?.contentView, event.window === anchor?.window,
                button.contains(CGPoint(x: event.locationInWindow.x, y: content.bounds.height - event.locationInWindow.y)) {
                 close()
+                // The release too: a SwiftUI button fires on it alone and would open the pop-up again.
+                NSEvent.swallowRelease()
                 return nil
             }
             close()

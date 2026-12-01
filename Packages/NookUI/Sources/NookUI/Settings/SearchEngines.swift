@@ -33,8 +33,8 @@ struct SearchEngineList: View {
                 } label: {
                     NookSymbol("trash", size: 17)
                 }
-                .buttonStyle(.borderless)
-                .help("Remove \(engine.name)")
+                .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+                .vegaHelp("Remove \(engine.name)")
                 .accessibilityLabel("Remove \(engine.name)")
             }
         }
@@ -60,14 +60,14 @@ struct SearchEngineList: View {
                                 .foregroundStyle(warns ? Color.orange : Color.green)
                                 .padding(.horizontal, NookDesign.Spacing.sm)
                                 .padding(.vertical, NookDesign.Spacing.xxs)
-                                .background(Capsule().fill((warns ? Color.orange : Color.green).opacity(NookDesign.Surface.tintOpacity)))
+                                .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill((warns ? Color.orange : Color.green).opacity(NookDesign.Surface.tintOpacity)))
                         }
                     }
                     Text(detail).font(NookDesign.Font.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(chosen ? NookDesign.Surface.accent : Color.secondary)
                     .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
@@ -107,9 +107,9 @@ struct CustomSearchEngineEditor: View {
                         Text(engine.name)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, NookDesign.Spacing.sm)
-                            .background(Capsule().fill(chosen ? AnyShapeStyle(Color.accentColor.opacity(NookDesign.Surface.tintOpacity)) : AnyShapeStyle(.quaternary)))
-                            .overlay(Capsule().strokeBorder(chosen ? Color.accentColor : .clear))
-                            .contentShape(Capsule())
+                            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(chosen ? AnyShapeStyle(NookDesign.Surface.accent.opacity(NookDesign.Surface.tintOpacity)) : AnyShapeStyle(.quaternary)))
+                            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(chosen ? NookDesign.Surface.accent : .clear))
+                            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -142,13 +142,13 @@ struct CustomSearchEngineEditor: View {
 
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.vega)
                 Button("Add") {
                     guard case .success(let value) = template else { return }
                     onSave(CustomSearchEngine(name: trimmedName, urlTemplate: value))
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.vegaProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || (try? template.get()) == nil)
             }
@@ -162,7 +162,7 @@ struct CustomSearchEngineEditor: View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
             Text(title).font(NookDesign.Font.caption).foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(title, text: text, prompt: Text(verbatim: prompt))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.vega)
                 .labelsHidden()
         }
     }

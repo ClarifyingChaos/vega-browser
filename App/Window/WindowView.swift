@@ -35,10 +35,15 @@ struct WindowView: View {
     @State private var floatingChatTop: CGFloat = 0
     @Environment(\.colorScheme) var colorScheme
 
+    /// How far the docked chat reaches in from the right: what floats over the page's top corner stays left of it.
+    private var chatOnRight: CGFloat {
+        windowState.isSidebarAIChatVisible && !nookSettings.aiChatFloating ? windowState.aiSidebarWidth : 0
+    }
+
     var body: some View {
         ZStack {
             WindowBackground()
-                .contextMenu {
+                .vegaContextMenu {
                     Button("Space Settings...") {
                         SettingsNavigation.shared.currentSettingsTab = .spaces
                         openSettings()
@@ -74,6 +79,7 @@ struct WindowView: View {
 
             // Find bar - always rendered (24/7), visibility controlled via opacity
             FindBarView(findManager: browserManager.findManager)
+                .padding(.trailing, chatOnRight)
                 .zIndex(10000)
 
         }
@@ -202,7 +208,10 @@ struct WindowView: View {
                 .onTapGesture {
                     browserManager.shouldShowZoomPopup = false
                 }
-                .padding(10)
+                .padding([.horizontal, .bottom], 10)
+                // Below the find bar while it is open: both sit at the top right.
+                .padding(.top, browserManager.findManager.isFindBarVisible ? 68 : 10)
+                .padding(.trailing, chatOnRight)
             }
         }
         // Lifecycle management
@@ -243,6 +252,8 @@ struct WindowView: View {
         // Keep the shared accent available to controls outside this window.
         .onChange(of: spaceAccentHex) { _, hex in applyAccent(hex) }
         .onChange(of: windowRegistry.activeWindowId) { _, _ in applyAccent(spaceAccentHex) }
+        .onChange(of: windowAccent, initial: true) { _, _ in shareAccent() }
+        .onChange(of: windowRegistry.activeWindowId) { _, _ in shareAccent() }
         // Handle organize tabs notification from keyboard shortcut manager
         .onReceive(NotificationCenter.default.publisher(for: .organizeTabsRequested)) { _ in
             guard windowRegistry.activeWindow?.id == windowState.id,
@@ -257,6 +268,8 @@ struct WindowView: View {
         .environmentObject(hoverSidebarManager)
         .preferredColorScheme(resolvedColorScheme)
         .environment(\.nookUsesDefaultSpaceTheme, spaceTheme == nil)
+        .environment(\.vegaSpaceAccent, windowAccent)
+        .environment(\.vegaGround, sidebarGround)
     }
 
     /// Accent of the space this window shows; nil for private windows, which keep their own look.
@@ -284,6 +297,31 @@ struct WindowView: View {
     private func applyAccent(_ hex: String?) {
         guard let hex, windowRegistry.activeWindowId == windowState.id else { return }
         browserManager.gradientColorManager.setImmediate(SpaceGradient.accent(hex: hex))
+    }
+
+    /// The window in front lends its colour to the rest of Vega.
+    private func shareAccent() {
+        guard windowRegistry.activeWindowId == windowState.id else { return }
+        VegaTheme.shared.accent = windowAccent
+    }
+
+    private var chromeSpace: SpaceRecord? {
+        guard !windowState.isIncognito, !showsAgentSpace else { return nil }
+        return windowState.spaceID.flatMap { tabs.space($0) }
+    }
+
+    /// The colour the sidebar is painted from. A private window has its own neutral one.
+    private var windowAccent: Color {
+        chromeSpace?.chromeColour ?? (windowState.isIncognito ? NookDesign.Surface.incognitoAccent : VegaTheme.shared.accent)
+    }
+
+    /// The sidebar's colour, which what floats over the window takes too. Liquid Glass has none.
+    private var sidebarGround: Color? {
+        let mode = spaceTheme?.mode
+        let dark = mode == .dark || (mode != .light && colorScheme == .dark)
+        guard !nookSettings.chromeGlass else { return nil }
+        return chromeSpace?.sidebarGround(
+            dark: dark, strength: dark ? nookSettings.sidebarStrengthDark : nookSettings.sidebarStrengthLight)
     }
 
     private var resolvedColorScheme: ColorScheme? {
@@ -381,14 +419,15 @@ struct WindowView: View {
     /// The chat as a card over the page's bottom-right corner. Drag its top edge to move it.
     @ViewBuilder
     private func FloatingAIChat() -> some View {
-        let shape = NookDesign.Radius.shape(NookDesign.Radius.xl)
+        let shape = NookDesign.Radius.shape(NookDesign.Tab.panelRadius)
         VStack(spacing: 0) {
             DevPanelColumn()
         }
         // As tall as 560 pt, less when the window is shorter.
         .frame(width: min(max(windowState.aiSidebarWidth, 320), 440))
         .frame(maxHeight: 560)
-        .background(.regularMaterial, in: shape)
+        .vegaOnPanel()
+        .background(.vegaPanel, in: shape)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
         .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
@@ -531,6 +570,8 @@ struct WindowView: View {
                     .environmentObject(browserManager)
                     .environment(windowState)
             }
+            .vegaOnPanel()
+            .background(.vegaPanel, ignoresSafeAreaEdges: .vertical)
             .transition(.move(edge: .trailing).combined(with: .opacity))
             .environmentObject(browserManager)
             .environment(windowState)
@@ -604,6 +645,11 @@ final class TrafficLightsView: NSView {
                 MainActor.assumeIsolated { self?.place() }
             },
             center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.place() }
+            },
+            // AppKit can move a button again right after its frame notice (macOS 27 does this to the green one), so
+            // each window update checks all three once more.
+            center.addObserver(forName: NSWindow.didUpdateNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.place() }
             },
             center.addObserver(forName: NSWindow.willExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in

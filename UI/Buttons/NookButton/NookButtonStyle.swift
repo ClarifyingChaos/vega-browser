@@ -24,7 +24,7 @@ struct NookButtonStyle: ButtonStyle {
 
     // MARK: - Constants
 
-    private let cornerRadius: CGFloat = NookDesign.Radius.lg
+    private let cornerRadius: CGFloat = NookDesign.Tab.radius
     private let verticalPadding: CGFloat = 12
     private let horizontalPadding: CGFloat = 12
 
@@ -66,7 +66,7 @@ struct NookButtonStyle: ButtonStyle {
 
             // Main button label with background
             configuration.label
-                .font(.body.weight(.semibold))
+                .font(NookDesign.Font.bodyRegular.weight(.semibold))
                 .foregroundStyle(contrastingShade)
                 .padding(.vertical, verticalPadding)
                 .padding(.horizontal, horizontalPadding)
@@ -201,14 +201,14 @@ private struct ButtonPreviewSection: View {
     var body: some View {
         VStack(spacing: 20) {
             Text(colorName)
-                .font(.headline)
+                .font(NookDesign.Font.label)
                 .foregroundStyle(.secondary)
 
             buttonStack
         }
         .padding()
         .background(.background.opacity(0.5))
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .environmentObject(makeColorManager())
     }
 

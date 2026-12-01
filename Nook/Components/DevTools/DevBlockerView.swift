@@ -77,6 +77,7 @@ struct DevBlockerView: View {
                 get: { !blocker.isDomainAllowed(host) },
                 set: { blocker.allowDomain(host, allowed: !$0) }
             ))
+            .toggleStyle(.vega)
             .font(NookDesign.Font.secondary)
             if let session, !blocker.shouldApplyBlocking(to: session), !blocker.isDomainAllowed(host) {
                 Text("Not blocking on this page: sign-in or temporarily turned off.")
@@ -122,7 +123,7 @@ private struct DevBlockRow: View {
                     .truncationMode(.middle)
             }
         }
-        .contextMenu {
+        .vegaContextMenu {
             Button("Copy") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(entry.url, forType: .string)

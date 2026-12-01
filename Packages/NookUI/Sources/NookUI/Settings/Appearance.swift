@@ -58,7 +58,7 @@ public struct SettingsAppearanceTab: View {
             #endif
 
             Section("Look") {
-                Picker("Theme", selection: $settings.appearanceMode) {
+                VegaPicker("Theme", selection: $settings.appearanceMode) {
                     ForEach(AppearanceMode.allCases) { Text($0.displayName).tag($0) }
                 }
                 .vegaRow("Theme")
@@ -73,7 +73,7 @@ public struct SettingsAppearanceTab: View {
                     slider("Colour strength", dark ? $settings.sidebarStrengthDark : $settings.sidebarStrengthLight,
                            in: dark ? 0...1 : 0.4...1)
                 }
-                Picker("Material", selection: $settings.chromeGlass) {
+                VegaPicker("Material", selection: $settings.chromeGlass) {
                     Text("Standard").tag(false)
                     Text("Liquid Glass").tag(true)
                 }
@@ -90,16 +90,16 @@ public struct SettingsAppearanceTab: View {
             }
 
             Section("Sidebar") {
-                Picker("Layout", selection: $settings.sidebarIconsOnly) {
+                VegaPicker("Layout", selection: $settings.sidebarIconsOnly) {
                     Text("Icons and titles").tag(false)
                     Text("Icons only").tag(true)
                 }
                 .vegaRow("Layout")
-                Picker("Side", selection: $settings.sidebarPosition) {
+                VegaPicker("Side", selection: $settings.sidebarPosition) {
                     ForEach(SidebarPosition.allCases) { Text($0.displayName).tag($0) }
                 }
                 .vegaRow("Side")
-                Picker("Window buttons", selection: $settings.windowButtonStyle) {
+                VegaPicker("Window buttons", selection: $settings.windowButtonStyle) {
                     ForEach(WindowButtonStyle.allCases) { Text($0.displayName).tag($0) }
                 }
                 .vegaRow("Window buttons")
@@ -114,7 +114,7 @@ public struct SettingsAppearanceTab: View {
 
             Section("Assistant") {
                 Toggle("Show the assistant", isOn: $settings.showAIAssistant)
-                Picker("Chat opens as", selection: $settings.aiChatFloating) {
+                VegaPicker("Chat opens as", selection: $settings.aiChatFloating) {
                     Text("Sidebar").tag(false)
                     Text("Floating card").tag(true)
                 }
@@ -123,15 +123,13 @@ public struct SettingsAppearanceTab: View {
             }
             #endif
         }
-        .pickerStyle(.segmented)
+        .vegaSegmented()
         .formStyle(.vega)
         .animation(NookDesign.Motion.standard, value: settings.chromeGlass)
     }
 
     private func slider(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double> = 0...1) -> some View {
-        Slider(value: value, in: range) { Text(title) }
-            .labelsHidden()
-            .accessibilityLabel(title)
+        VegaSlider(title, value: value, in: range)
             .frame(width: 240)
             .vegaRow(title)
     }
@@ -148,10 +146,10 @@ public struct SettingsAppearanceTab: View {
             })
         }
         return Section("Spaces") {
-            Picker("Space", selection: Binding(get: { space.id }, set: { chosen = $0 })) {
+            VegaPicker("Space", selection: Binding(get: { space.id }, set: { chosen = $0 })) {
                 ForEach(spaces) { Text($0.name).tag($0.id) }
             }
-            .pickerStyle(.menu)
+            .vegaSegmented(false)
             .vegaRow("Space")
             SpaceAccentPicker(selectedHex: Binding(get: { space.accentHex }, set: {
                 tabs.updateSpace(space.id, name: nil, icon: nil, accentHex: $0)
@@ -159,7 +157,7 @@ public struct SettingsAppearanceTab: View {
             .vegaRow("Colour")
             slider("Intensity", change(\.intensity))
             slider("Grain", change(\.grain))
-            Picker("Light or dark for this space", selection: change(\.mode)) {
+            VegaPicker("Light or dark for this space", selection: change(\.mode)) {
                 Text("Auto").tag(SpaceTheme.Mode.auto)
                 Text("Light").tag(SpaceTheme.Mode.light)
                 Text("Dark").tag(SpaceTheme.Mode.dark)
@@ -167,7 +165,7 @@ public struct SettingsAppearanceTab: View {
             .vegaRow("Light or dark for this space")
             LabeledContent("More colours") {
                 Button("Edit theme…") { editingTheme = true }
-                    .popover(isPresented: $editingTheme, arrowEdge: .trailing) {
+                    .vegaPopover(isPresented: $editingTheme, arrowEdge: .trailing) {
                         SpaceThemeEditor(space: space).id(space.id)
                     }
             }

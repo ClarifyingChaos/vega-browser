@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 import NookWeb
 
@@ -79,7 +80,7 @@ struct PrivacyReportView: View {
                 Button("Reset Report…", role: .destructive) { confirmingReset = true }
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.vega)
         .environment(\.defaultMinListRowHeight, 44) // room around each row
         // More air: wider margins around the cards, more between sections, more inside each row.
         .contentMargins(.horizontal, 32, for: .scrollContent)

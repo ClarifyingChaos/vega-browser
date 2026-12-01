@@ -53,7 +53,7 @@ struct ExtensionSetPicker: View {
         if let actions, let defaultSet = actions.defaultExtensionSetID {
             let current = ExtensionSetOptions.current(
                 for: profile, profiles: tabs.profiles, sets: settings.extensionSets, defaultSet: defaultSet)
-            Picker("Extensions", selection: Binding<UUID?>(
+            VegaPicker("Extensions", selection: Binding<UUID?>(
                 get: { current },
                 set: { if $0 != current { actions.setExtensionSet(ofProfile: profile, to: $0) } }
             )) {

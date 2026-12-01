@@ -94,7 +94,7 @@ struct MediaControlsView: View {
                                 .labelStyle(.iconOnly)
                                 .buttonStyle(NookIconButtonStyle(size: 20))
                                 .foregroundStyle(Color.white)
-                                .help("Stop and close")
+                                .vegaHelp("Stop and close")
                         }
                     }
                     HStack(spacing: 0) {
@@ -126,7 +126,7 @@ struct MediaControlsView: View {
                             .labelStyle(.iconOnly)
                             .buttonStyle(NookIconButtonStyle(size: 24))
                             .foregroundStyle(Color.white)
-                            .help("Previous")
+                            .vegaHelp("Previous")
                             .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
 
@@ -150,7 +150,7 @@ struct MediaControlsView: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
                         .foregroundStyle(Color.white)
-                        .help(isPlaying ? "Pause" : "Play")
+                        .vegaHelp(isPlaying ? "Pause" : "Play")
 
                         Spacer(minLength: 0)
 
@@ -167,7 +167,7 @@ struct MediaControlsView: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
                         .foregroundStyle(Color.white)
-                        .help("Next")
+                        .vegaHelp("Next")
 
                         Spacer(minLength: 0)
 
@@ -177,40 +177,32 @@ struct MediaControlsView: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
                         .foregroundStyle(Color.white)
-                        .help("Return to Tab")
+                        .vegaHelp("Return to Tab")
 
                         Spacer(minLength: 0)
 
                         // FORK: playback speed, 0.5x to 2x (from Zen).
-                        Menu {
+                        VegaMenu {
                             ForEach([0.5, 0.75, 1, 1.25, 1.5, 2], id: \.self) { rate in
-                                Button {
+                                Toggle(Self.speedLabel(rate), isOn: Binding(get: { abs(rate - playbackRate) < 0.01 }, set: { _ in
                                     Task {
                                         guard let manager = mediaControlsManager,
                                               let applied = await manager.setPlaybackRate(rate, tab: tab) else { return }
                                         playbackRate = applied
                                     }
-                                } label: {
-                                    if abs(rate - playbackRate) < 0.01 {
-                                        Label(Self.speedLabel(rate), nookIcon: "checkmark")
-                                    } else {
-                                        Text(Self.speedLabel(rate))
-                                    }
-                                }
+                                }))
                             }
                         } label: {
                             Text(Self.speedLabel(playbackRate))
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(NookDesign.Font.ui(11, .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(Color.white)
                                 .frame(minWidth: 30, minHeight: 20)
-                                .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 5))
+                                .background(Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                         }
-                        .menuStyle(.button)
                         .buttonStyle(.plain)
-                        .menuIndicator(.hidden)
                         .fixedSize()
-                        .help("Playback speed")
+                        .vegaHelp("Playback speed")
                         .accessibilityLabel("Playback speed \(Self.speedLabel(playbackRate))")
 
                         Spacer(minLength: 0)
@@ -231,7 +223,7 @@ struct MediaControlsView: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
                         .foregroundStyle(Color.white)
-                        .help(isMuted ? "Unmute" : "Mute")
+                        .vegaHelp(isMuted ? "Unmute" : "Mute")
 
                         // Bring the video itself back into the sidebar above this bar.
                         if tab.hasVideoContent || tab.hasPlayingVideo {
@@ -243,7 +235,7 @@ struct MediaControlsView: View {
                             .labelStyle(.iconOnly)
                             .buttonStyle(NookIconButtonStyle(size: 24))
                             .foregroundStyle(Color.white)
-                            .help("Show video in the sidebar")
+                            .vegaHelp("Show video in the sidebar")
                         }
                     }
                 }
@@ -251,7 +243,7 @@ struct MediaControlsView: View {
                 .padding(.horizontal, 10)
                 // In a panel of its own the space around it is the same on every side.
                 .padding(.vertical, isBare ? 10 : 4)
-                .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md), bare: isBare)
+                .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity)
                 .onHoverTracking { hovering in

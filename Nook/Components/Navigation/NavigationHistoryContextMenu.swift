@@ -57,7 +57,6 @@ struct NavigationHistoryContextMenu: View {
             } else {
                 Button(action: {}) {
                     Text("No \(historyType == .back ? "back" : "forward") history")
-                        .foregroundColor(.secondary)
                 }
                 .disabled(true)
             }

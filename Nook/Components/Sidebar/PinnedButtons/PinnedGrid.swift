@@ -82,12 +82,12 @@ struct PinnedGrid: View {
                     .padding(.vertical, NookDesign.Spacing.xl)
                     .padding(.horizontal, NookDesign.Spacing.lg)
                     .background {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
                             .foregroundStyle(isDragging ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
                     }
                     .background {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .fill(isDragging ? NookDesign.Surface.fillPressed : Color.clear)
                     }
                     .animation(NookDesign.Motion.quick, value: isDragging)
@@ -133,7 +133,7 @@ struct PinnedGrid: View {
     }
 
     private var essentialsPlaceholder: some View {
-        NookDesign.Radius.shape(NookDesign.Radius.lg)
+        NookDesign.Radius.shape(NookDesign.Tab.radius)
             .fill(NookDesign.Surface.fillPressed)
             .frame(minWidth: NookDesign.Size.favoriteTile, minHeight: NookDesign.Size.favoriteTile)
     }
@@ -235,7 +235,7 @@ private struct PinnedTile: View {
             .anchorPreference(key: TabHoverAnchorKey.self, value: .bounds) {
                 browserManager.hoveredPinnedTabId == item.id && item.url?.host != "github.com" ? [item.id: $0] : [:]
             }
-            .contextMenu {
+            .vegaContextMenu {
                 TabContextMenu(itemID: item.id, context: .favorite)
                     .environment(windowState)
                     .environment(tabs)

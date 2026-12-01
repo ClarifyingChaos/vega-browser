@@ -129,13 +129,13 @@ extension ExtensionManager {
         return space.flatMap { browserManager.tabs.profile(forSpace: $0) }.map { ($0, window) }
     }
 
-    /// A sign-in page for `identity.launchWebAuthFlow`, in a mini window with the cookies of the space in front.
+    /// A sign-in page for `identity.launchWebAuthFlow`, in a preview with the cookies of the space in front.
     private func presentAuthFlow(_ url: URL, redirected: @escaping (URL) -> Bool, closed: @escaping () -> Void) -> (() -> Void)? {
         guard let browserManager = browserManagerRef, let (profile, window) = authFlowSpace() else { return nil }
         let page = browserManager.tabs.openDetached(url: url, profile: profile, in: window)
         page.navigationInterceptor = redirected
         // Closed by the person, or moved to a tab: either way the flow is over.
-        let shown = browserManager.externalMiniWindowManager.present(page) { [weak page] in
+        let shown = browserManager.peekManager.present(page) { [weak page] in
             page?.navigationInterceptor = nil
             closed()
         }

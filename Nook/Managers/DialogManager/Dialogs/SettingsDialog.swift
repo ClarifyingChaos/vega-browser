@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 
 struct SettingsDialog: DialogPresentable {
@@ -48,19 +49,19 @@ struct SettingsDialog: DialogPresentable {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Theme")
                     .font(NookDesign.Font.body)
-                Picker("Theme", selection: $theme) {
+                VegaPicker("Theme", selection: $theme) {
                     Text("Light").tag("light")
                     Text("Dark").tag("dark")
                     Text("Auto").tag("auto")
                 }
-                .pickerStyle(.segmented)
+                .vegaSegmented()
             }
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Font Size")
                     .font(NookDesign.Font.body)
                 HStack {
-                    Slider(value: $fontSize, in: 12...20, step: 1)
+                    VegaSlider("Font size", value: $fontSize, in: 12...20, step: 1)
                     Text("\(Int(fontSize))")
                         .font(NookDesign.Font.secondary)
                         .foregroundColor(.secondary)

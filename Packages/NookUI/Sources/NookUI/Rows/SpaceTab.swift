@@ -97,7 +97,7 @@ public struct SpaceTab: View {
                 tabs.select(item.id, in: windowState)
             }
         }) {
-            HStack(spacing: NookDesign.Spacing.md) {
+            HStack(spacing: NookDesign.Tab.iconInset) {
                 if hasChildren, !compact { trailChevron }
                 ItemFavicon(item: item, session: session)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
@@ -109,7 +109,7 @@ public struct SpaceTab: View {
                                 .font(NookDesign.Font.micro)
                                 .foregroundStyle(.primary)
                                 .padding(NookDesign.Spacing.xxs / 2)
-                                .background(.background, in: Circle())
+                                .background(.vegaPanel, in: Circle())
                                 .offset(x: NookDesign.Spacing.xs, y: NookDesign.Spacing.xs)
                         }
                     }
@@ -123,7 +123,7 @@ public struct SpaceTab: View {
                                      toggled: session.isAudioMuted)
                     }
                     .buttonStyle(.plain)
-                    .help(session.isAudioMuted ? "Unmute" : "Mute")
+                    .vegaHelp(session.isAudioMuted ? "Unmute" : "Mute")
                 }
 
                 if compact {
@@ -169,7 +169,7 @@ public struct SpaceTab: View {
                                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
                             }
                             .buttonStyle(.plain)
-                            .help("Reset to Pinned URL")
+                            .vegaHelp("Reset to Pinned URL")
                             .onHoverTracking { isResetHovering = $0 }
                         }
                         // Synced loaded tabs: "-" unloads the page; unloaded synced tabs: "x" removes the item;
@@ -186,14 +186,15 @@ public struct SpaceTab: View {
                                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
                         }
                         .buttonStyle(PlainButtonStyle())
-                        .help(useUnload ? "Unload" : "Close")
+                        .vegaHelp(useUnload ? "Unload" : "Close")
                         .onHoverTracking { hovering in
                             isCloseHovering = hovering
                         }
                     }
                 }
             }
-            .padding(.horizontal, compact ? 0 : NookDesign.Spacing.rowPadding)
+            .padding(.leading, compact ? 0 : NookDesign.Tab.iconInset)
+            .padding(.trailing, compact ? 0 : isHovering ? NookDesign.Tab.buttonInset : NookDesign.Tab.textInset)
             .frame(height: NookDesign.Tab.height)
             .frame(width: compact ? NookDesign.Size.chromeControl : nil)
             .frame(minWidth: 0, maxWidth: compact ? nil : .infinity)
@@ -244,11 +245,11 @@ public struct SpaceTab: View {
         // Hovering raises a preview card beside the row (drawn by the window), not a tooltip repeating the name.
         .anchorPreference(key: TabHoverAnchorKey.self, value: .bounds) { isHovering && !isRenaming ? [item.id: $0] : [:] }
         .accessibilityLabel(title)
-        .popover(isPresented: Binding(get: { compact && isRenaming }, set: { if !$0 { commitRename() } }), arrowEdge: .trailing) {
+        .vegaPopover(isPresented: Binding(get: { compact && isRenaming }, set: { if !$0 { commitRename() } }), arrowEdge: .trailing) {
             nameField(title)
                 .frame(width: 220)
                 .padding(NookDesign.Spacing.md)
-                .spacePopover(tabs.spaceID(of: item.id).flatMap { tabs.space($0) }?.accentColor)
+                .spacePopover()
         }
         .padding(.vertical, NookDesign.Tab.verticalInset)
         .onHoverTracking { hovering in
@@ -270,7 +271,7 @@ public struct SpaceTab: View {
         .onChange(of: isRenaming) { _, renaming in
             if renaming { draftName = title }
         }
-        .contextMenu {
+        .vegaContextMenu {
             TabContextMenu(itemID: item.id, context: menuContext)
                 .environment(windowState)
                 .environment(tabs)
@@ -292,12 +293,12 @@ public struct SpaceTab: View {
             icon()
                 .foregroundStyle(.primary)
                 .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
-                .background(.background, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+                .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                 .overlay(NookDesign.Radius.shape(NookDesign.Radius.sm).strokeBorder(NookDesign.Surface.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(title)
+        .vegaHelp(title)
         .accessibilityLabel(title)
     }
 
@@ -378,17 +379,3 @@ public struct SpaceTab: View {
         }
     }
 }
-
-#if os(macOS)
-/// The full page title as a standard macOS tooltip over the row.
-private struct RowToolTip: NSViewRepresentable {
-    let text: String?
-    func makeNSView(context: Context) -> NSView { NSView() }
-    func updateNSView(_ view: NSView, context: Context) { view.toolTip = text }
-}
-#else
-private struct RowToolTip: View {
-    let text: String?
-    var body: some View { Color.clear }
-}
-#endif

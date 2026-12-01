@@ -164,9 +164,9 @@ struct SidebarAIChat: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Color.primary.opacity(0.08), in: Capsule())
+                                .background(Color.primary.opacity(0.08), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                                 .fixedSize()
-                                .help(status.detail)
+                                .vegaHelp(status.detail)
                             }
                         }
                     }
@@ -182,7 +182,7 @@ struct SidebarAIChat: View {
                     }
                     .disabled(aiService.messages.isEmpty)
                     .accessibilityLabel("Clear Chat")
-                    .help("Clear this chat")
+                    .vegaHelp("Clear this chat")
                     // FORK: float the chat over the page, or dock it back as the right sidebar.
                     Button {
                         withAnimation(NookDesign.Motion.standard) { nookSettings.aiChatFloating.toggle() }
@@ -190,14 +190,14 @@ struct SidebarAIChat: View {
                         NookSymbol(nookSettings.aiChatFloating ? "sidebar.right" : "macwindow.on.rectangle", size: 16)
                     }
                     .accessibilityLabel(nookSettings.aiChatFloating ? "Dock Chat" : "Float Chat")
-                    .help(nookSettings.aiChatFloating ? "Dock as a sidebar" : "Float over the page")
+                    .vegaHelp(nookSettings.aiChatFloating ? "Dock as a sidebar" : "Float over the page")
                     Button {
                         showSettings()
                     } label: {
                         AnimatedIcon("settings", fallback: "gearshape")
                     }
                     .accessibilityLabel("Settings")
-                    .help("AI settings")
+                    .vegaHelp("AI settings")
                     Button {
                         withAnimation(NookDesign.Motion.standard) {
                             windowState.isSidebarAIChatVisible = false
@@ -206,7 +206,7 @@ struct SidebarAIChat: View {
                         AnimatedIcon("error", fallback: "xmark")
                     }
                     .accessibilityLabel("Close")
-                    .help("Close")
+                    .vegaHelp("Close")
                 }
                 .nookIconButtons()
             }
@@ -217,8 +217,8 @@ struct SidebarAIChat: View {
             // The floating card has no line under its header; the docked sidebar keeps it.
             if !nookSettings.aiChatFloating { Divider().opacity(0.5) }
         }
-        // Blurred glass behind the header, extended up to the window's top edge, so replies scrolling under it stay legible.
-        .background(.regularMaterial, ignoresSafeAreaEdges: .top)
+        // Vega's surface behind the header, extended up to the window's top edge, so replies scrolling under it stay legible.
+        .background(.vegaPanel, ignoresSafeAreaEdges: .top)
     }
 
     /// Where the page text goes, short enough for one line; the tooltip says it in full. Only the on-device model
@@ -248,7 +248,7 @@ struct SidebarAIChat: View {
                     Text("Browsing for you").font(NookDesign.Font.caption)
                     Spacer(minLength: 0)
                     Button { aiService.pendingTask = .chat } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
-                        .buttonStyle(.plain).help("Back to a normal chat")
+                        .buttonStyle(.plain).vegaHelp("Back to a normal chat")
                 }
                 .foregroundStyle(.secondary)
             }
@@ -281,17 +281,17 @@ struct SidebarAIChat: View {
                         }
                     }
                     .frame(width: 28, height: 28)
-                    .background(aiService.isLoading || canSend ? Color.accentColor : Color.primary.opacity(0.16), in: Circle())
+                    .background(aiService.isLoading || canSend ? NookDesign.Surface.accent : Color.primary.opacity(0.16), in: NookDesign.Radius.shape(NookDesign.Radius.md))
                 }
                 .buttonStyle(.plain)
                 .disabled(!aiService.isLoading && !canSend)
-                .help(aiService.isLoading ? "Stop" : "Send")
+                .vegaHelp(aiService.isLoading ? "Stop" : "Send")
             }
         }
         .padding(14)
-        // Blurred glass under the composer, so replies scrolling behind it do not show through the text.
-        .background(.regularMaterial, in: NookDesign.Radius.shape(NookDesign.Radius.xl))
-        .chatSurface(radius: NookDesign.Radius.xl)
+        // Solid under the composer, so replies scrolling behind it do not show through the text.
+        .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+        .chatSurface(radius: NookDesign.Tab.panelRadius)
         .overlay(alignment: .topLeading) {
             if showModelMenu {
                 // A zero-size frame pinned at the composer's top-left corner; the card hangs from its bottom-left,
@@ -330,17 +330,17 @@ struct SidebarAIChat: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 28)
-            .background(Color.primary.opacity(0.09), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
-            .contentShape(Capsule())
+            .background(Color.primary.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $showAddModelPopover, arrowEdge: .top) {
+        .vegaPopover(isPresented: $showAddModelPopover, arrowEdge: .top) {
             VStack(spacing: 8) {
                 Text("Add Model by ID")
                     .font(NookDesign.Font.secondary)
                 TextField("Model ID (e.g. gpt-4o)", text: $newModelId)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.vega)
                     .font(NookDesign.Font.secondary)
                     .frame(width: 240)
                 // What the provider says it has, narrowed by what is typed; click one to fill the box.
@@ -421,7 +421,7 @@ struct SidebarAIChat: View {
                 let models = needle.isEmpty || all.count <= 12 ? all : all.filter { $0.displayName.lowercased().contains(needle) }
                 if all.count > 12 {
                     TextField("Search \(all.count) models", text: $modelFilter)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.vega)
                         .font(NookDesign.Font.secondary)
                         .padding(.horizontal, 6)
                 }
@@ -458,8 +458,8 @@ struct SidebarAIChat: View {
         .padding(6)
         .frame(width: 250, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.96), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-        .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
+        .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
     }
 
@@ -474,10 +474,10 @@ struct SidebarAIChat: View {
             }
         }) {
             AnimatedIcon("globe", fallback: "globe", size: 18,
-                         ink: configService.generationConfig.webSearchEnabled ? Color.accentColor : .secondary)
+                         ink: configService.generationConfig.webSearchEnabled ? NookDesign.Surface.accent : .secondary)
         }
         .buttonStyle(NookIconButtonStyle())
-        .help(configService.generationConfig.webSearchEnabled ? "Web Search On" : "Web Search Off")
+        .vegaHelp(configService.generationConfig.webSearchEnabled ? "Web Search On" : "Web Search Off")
     }
 
     // MARK: - Empty/Loading States
@@ -522,10 +522,10 @@ struct SidebarAIChat: View {
                 if webSearchEnabled && supportsWebSearch {
                     Text("Web search is on")
                         .font(NookDesign.Font.caption)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(NookDesign.Surface.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(Color.accentColor.opacity(0.12), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+                        .background(NookDesign.Surface.accent.opacity(0.12), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                 }
             }
 
@@ -565,8 +565,8 @@ struct SidebarAIChat: View {
             .padding(.horizontal, 14)
             .frame(height: 40)
             .frame(maxWidth: .infinity)
-            .chatSurface(radius: NookDesign.Radius.lg)
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            .chatSurface(radius: NookDesign.Tab.radius)
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
         .disabled(!aiService.hasApiKey || aiService.isLoading)
@@ -737,7 +737,7 @@ struct MessageBubble: View {
                             .padding(.bottom, 10)
                         }
                     }
-                    .chatSurface(radius: NookDesign.Radius.lg)
+                    .chatSurface(radius: NookDesign.Tab.radius)
                     // The copy button sits under the bubble, in space kept for it, so it never covers the text.
                     copyButton
                 } else {
@@ -747,7 +747,7 @@ struct MessageBubble: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .nookControlSurface(tint: accent, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                        .nookControlSurface(tint: accent, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
             }
 
@@ -845,7 +845,7 @@ struct MessageBubble: View {
         let weight: Font.Weight = level == 1 ? .bold : level == 2 ? .semibold : .medium
 
         return Text(parseInlineMarkdown(text))
-            .font(.system(size: fontSize, weight: weight))
+            .font(NookDesign.Font.ui(fontSize, weight))
             .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 2)
@@ -904,7 +904,7 @@ struct MessageBubble: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(NookDesign.Surface.fillPressed)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
     }
 

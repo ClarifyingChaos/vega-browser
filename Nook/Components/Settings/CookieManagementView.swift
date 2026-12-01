@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookUI
 import NookDesign
 
 struct CookieManagementView: View {
@@ -38,7 +39,7 @@ struct CookieManagementView: View {
                     summarySection
                     filterSection
                 }
-                .formStyle(.grouped)
+                .formStyle(.vega)
                 .scrollDisabled(true)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -54,7 +55,7 @@ struct CookieManagementView: View {
                 await cookieManager.loadCookies()
             }
         }
-        .sheet(isPresented: $showingCookieDetails) {
+        .vegaSheet(isPresented: $showingCookieDetails) {
             if let cookie = selectedCookie {
                 CookieDetailsView(cookie: cookie, cookieManager: cookieManager)
             }
@@ -148,30 +149,30 @@ struct CookieManagementView: View {
         Section("Filter") {
             TextField("Search", text: $searchText, prompt: Text("Search cookies..."))
 
-            Picker("View", selection: $viewMode) {
+            VegaPicker("View", selection: $viewMode) {
                 ForEach(ViewMode.allCases, id: \.self) { mode in
                     Text(mode.rawValue).tag(mode)
                 }
             }
-            .pickerStyle(.segmented)
+            .vegaSegmented()
 
-            Picker("Show", selection: $selectedFilter) {
+            VegaPicker("Show", selection: $selectedFilter) {
                 ForEach(CookieFilter.allCases, id: \.self) { filter in
                     Text(filter.rawValue).tag(filter)
                 }
             }
 
-            Picker("Sort by", selection: $selectedSort) {
+            VegaPicker("Sort by", selection: $selectedSort) {
                 ForEach(CookieSortOption.allCases, id: \.self) { option in
                     Text(option.displayName).tag(option)
                 }
             }
 
-            Picker("Order", selection: $sortAscending) {
+            VegaPicker("Order", selection: $sortAscending) {
                 Text("Ascending").tag(true)
                 Text("Descending").tag(false)
             }
-            .pickerStyle(.segmented)
+            .vegaSegmented()
         }
     }
 
@@ -186,16 +187,16 @@ struct CookieManagementView: View {
                     await cookieManager.loadCookies()
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
 
-            Menu("Clear Cookies") {
+            VegaMenu("Clear Cookies") {
                 Button("Clear Expired") {
                     Task {
                         await cookieManager.deleteExpiredCookies()
                     }
                 }
 
-                Divider()
+                VegaMenuDivider()
 
                 Button("Clear All", role: .destructive) {
                     Task {
@@ -203,7 +204,7 @@ struct CookieManagementView: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.vega)
             .fixedSize()
         }
     }
@@ -264,7 +265,7 @@ struct DomainRowView: View {
     var body: some View {
         HStack {
             Image(systemName: "globe")
-                .foregroundStyle(.blue)
+                .foregroundStyle(NookDesign.Surface.accent)
             
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(group.displayDomain)
@@ -280,13 +281,13 @@ struct DomainRowView: View {
             if group.hasExpiredCookies {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                    .help("Has expired cookies")
+                    .vegaHelp("Has expired cookies")
             }
             
             Button("Delete All") {
                 onDelete()
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.vega)
             .controlSize(.small)
             .foregroundStyle(.red)
         }
@@ -305,7 +306,7 @@ struct CookieRowView: View {
             if showsDomain {
                 Image(systemName: cookie.isSecure ? "checkmark.circle.fill" : "xmark.circle")
                     .foregroundStyle(cookie.isSecure ? .green : .red)
-                    .help(cookie.isSecure ? "Secure" : "Not secure")
+                    .vegaHelp(cookie.isSecure ? "Secure" : "Not secure")
             }
 
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
@@ -339,13 +340,13 @@ struct CookieRowView: View {
                 Button("Details") {
                     onTap()
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.vega)
                 .controlSize(.small)
                 
                 Button("Delete") {
                     onDelete()
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.vega)
                 .controlSize(.small)
                 .foregroundStyle(.red)
             }

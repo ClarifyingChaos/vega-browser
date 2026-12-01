@@ -38,7 +38,7 @@ struct SiteSearchEntryEditor: View {
 
             HStack {
                 Button("Cancel") { dismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.vega)
                 Button("Save") {
                     let saved = SiteSearchEntry(
                         id: entry?.id ?? UUID(),
@@ -50,7 +50,7 @@ struct SiteSearchEntryEditor: View {
                     onSave(saved)
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.vegaProminent)
                 .disabled(name.isEmpty || domain.isEmpty || searchURLTemplate.isEmpty)
             }
             .frame(maxWidth: .infinity)

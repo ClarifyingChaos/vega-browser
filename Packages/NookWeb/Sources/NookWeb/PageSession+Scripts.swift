@@ -196,6 +196,9 @@ extension PageSession {
 
     /// The status bar shows these URLs as trusted chrome, so a page must not be able to post them.
     public static let linkHoverWorld = WKContentWorld.world(name: "NookLinkHover")
+    static let unsentTextWorld = WKContentWorld.world(name: "VegaUnsentText")
+    static let unsentTextHandlerName = "vegaUnsentText"
+
     public static let linkHoverHandlerNames = ["linkHover", "commandHover", "iconChange"]
 
     /// The page's address changed without a load (pushState, the Navigation API, a fragment, Back
@@ -326,6 +329,14 @@ extension PageSession: WKScriptMessageHandler {
         // The dev capture handler only appends log lines, so every frame may post to it.
         if message.name == DevCaptureScript.handlerName { receiveDevCapture(message); return }
         if message.name == DevPickerScript.handlerName { receiveDevPick(message); return }
+
+        // An editor often sits in a subframe. Only Vega's own world can post here.
+        if message.name == Self.unsentTextHandlerName {
+            guard message.world == Self.unsentTextWorld, let body = message.body as? [String: Any],
+                  let frame = body["frame"] as? String, let dirty = body["dirty"] as? Bool else { return }
+            if dirty { framesWithUnsentText.insert(frame) } else { framesWithUnsentText.remove(frame) }
+            return
+        }
 
         // These handlers live in the page world, so any frame can post to them. Every script
         // that feeds them runs in the main frame only; media state is the exception, since a

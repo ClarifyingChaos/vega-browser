@@ -32,8 +32,10 @@ final class EaselManager {
         // The easel draws its own top bar under the traffic lights.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.contentViewController = NSHostingController(rootView: view)
+        window.contentViewController = NSHostingController(rootView: view.vegaText())
         window.title = easel.name
+        // The hosting controller sizes the window to the view's minimum; open at the intended size instead.
+        window.setContentSize(NSSize(width: 980, height: 680))
         window.isReleasedWhenClosed = false
         window.center()
         window.setFrameAutosaveName("Easel-\(id.uuidString)")

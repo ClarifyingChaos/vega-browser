@@ -105,14 +105,14 @@ extension BrowserManager {
     /// a page's own full screen, then Peek, then the find bar. The window itself stays as it is.
     func escapePressed(in nsWindow: NSWindow) {
         guard let state = windowRegistry?.windows.values.first(where: { $0.window === nsWindow }) else { return }
-        let peek = peekManager.windowId == state.id ? peekManager.page : nil
+        let peek = peekManager.page(in: state.id)
         let shown = [peek, tabs.selectedSession(in: state)]
             + [splitManager.leftTabId(for: state.id), splitManager.rightTabId(for: state.id)].map { $0.flatMap(tabs.session(for:)) }
         if let view = shown.compactMap({ $0?.webView }).first(where: { $0.fullscreenState != .notInFullscreen }) {
             // In Nook's own world, where a page cannot replace exitFullscreen with a no-op.
             view.evaluateJavaScript("document.exitFullscreen()", in: nil, in: .defaultClient) { _ in }
         } else if peek != nil {
-            peekManager.dismissPeek()
+            peekManager.dismissPeek(in: state.id)
         } else if findManager.isFindBarVisible {
             findManager.hideFindBar()
         } else {
@@ -141,21 +141,18 @@ extension BrowserManager {
     }
 
     // MARK: - URL Utilities
-    /// Copies the URL of the page in front: a key mini window's page, Peek while it shows, else the
-    /// active window's selected page (which follows the last split pane clicked).
+    /// Copies the URL of the page in front: the preview while it shows, else the active window's selected
+    /// page (which follows the last split pane clicked).
     func copyCurrentURL() {
         let state = windowRegistry?.activeWindow
-        let mini = (NSApp.keyWindow as? MiniBrowserWindow)?.page
-        let peek = state.flatMap { peekManager.windowId == $0.id ? peekManager.page : nil }
-        guard let page = mini ?? peek ?? tabs.activeWindowSession else { return }
+        let peek = state.flatMap { peekManager.page(in: $0.id) }
+        guard let page = peek ?? tabs.activeWindowSession else { return }
 
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(page.url.absoluteString, forType: .string)
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .drawCompleted)
 
-        if mini != nil {
-            NotificationCenter.default.post(name: .miniWindowCopiedURL, object: page)
-        } else if let state {
+        if let state {
             state.isShowingCopyURLToast = true
             Task { [weak state] in
                 try? await Task.sleep(for: .seconds(2))

@@ -3,7 +3,7 @@
 //  DetachedPageView.swift
 //  Nook
 //
-//  A detached page's live web view, for Peek and the mini window, and the load bar over it.
+//  A detached page's live web view, for the preview, and the load bar over it.
 //
 
 import AppKit
@@ -45,8 +45,10 @@ private final class DetachedPageContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        // A page moved to a tab before the card reached the window stays in the tab.
-        guard window != nil, let page = pendingPage, page.superview == nil else { return }
+        // A page moved to a tab before the card reached the window stays in the tab. One coming back from under
+        // a newer preview may still sit in its old container.
+        guard window != nil, let page = pendingPage,
+              page.superview == nil || page.superview is DetachedPageContainer else { return }
         pendingPage = nil
         page.frame = bounds
         addSubview(page)
