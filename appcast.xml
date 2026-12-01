@@ -4,12 +4,12 @@
     <title>Vega</title>
     <link>https://github.com/ClarifyingChaos/vega-browser</link>
     <item>
-      <title>Vega 1.9.4</title>
-      <pubDate>Tue, 01 Dec 2026 06:23:33 +0000</pubDate>
-      <sparkle:version>162</sparkle:version>
-      <sparkle:shortVersionString>1.9.4</sparkle:shortVersionString>
+      <title>Vega 1.9.5</title>
+      <pubDate>Tue, 01 Dec 2026 07:23:06 +0000</pubDate>
+      <sparkle:version>163</sparkle:version>
+      <sparkle:shortVersionString>1.9.5</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.4/Vega-1.9.4.dmg" type="application/octet-stream" sparkle:edSignature="2gg1i67rFkxXjxNIuCyOqQPNXdNYcpC4UUf8YuFsTLbFSy4+1m3gz2d5meGitAvHvvBfwFEzNZDtYP3atSG4CQ==" length="26088125" />
+      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.5/Vega-1.9.5.dmg" type="application/octet-stream" sparkle:edSignature="fN/XblQzzsV4Ro9i/pLH5zxDypiij3vIXLCyflddbPNOjV2xDY9E1HnAWEk1tkU95Vy3rccI5rRVmrNBnlkoAw==" length="26070763" />
     </item>
   </channel>
 </rss>
