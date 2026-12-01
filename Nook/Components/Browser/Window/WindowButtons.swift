@@ -50,6 +50,8 @@ struct WindowButtons: View {
                     dot(kind)
                 }
                 .buttonStyle(.plain)
+                // macOS has nothing to minimise a full screen window to.
+                .disabled(kind.id == "Minimise" && windowState.window?.styleMask.contains(.fullScreen) == true)
                 .accessibilityLabel(kind.id)
             }
         }
@@ -66,6 +68,7 @@ struct WindowButtons: View {
         // Glass is clear until the pointer is on the group; an inactive window is grey, as the system's.
         let clear = style == .glass && !isHovering
         let idle = activeState == .inactive && !isHovering
+            || kind.id == "Minimise" && windowState.window?.styleMask.contains(.fullScreen) == true
         Circle()
             .fill(clear ? Color.white.opacity(0.18) : (idle ? Color.gray.opacity(0.45) : kind.colour))
             .overlay(Circle().strokeBorder(
@@ -128,9 +131,16 @@ extension View {
                     .padding(onRight ? .trailing : .leading,
                              stacked ? (SidebarWidth.rail - WindowButtons.diameter) / 2 : 20 - WindowButtons.diameter / 2)
                     .padding(.top, (NookDesign.Spacing.sidebarTop - WindowButtons.diameter) / 2)
+                    .modifier(BelowMenuBar())
             }
         }
     }
+}
+
+private struct BelowMenuBar: ViewModifier {
+    @Environment(\.menuBarCover) private var cover
+
+    func body(content: Content) -> some View { content.padding(.top, cover) }
 }
 
 extension BrowserWindowState {

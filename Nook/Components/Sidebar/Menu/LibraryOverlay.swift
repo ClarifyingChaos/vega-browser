@@ -84,6 +84,7 @@ extension LibraryMotion {
 /// The browser and the library behind it. The only view that reads the library's position, so a
 /// swipe, which moves it on every trackpad event, re-renders this and nothing above it.
 struct LibraryPushContainer<Content: View>: View {
+    @Environment(\.windowButtonsAway) private var buttonsAway
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var nookSettings
     /// Whether the window buttons show at rest (the sidebar, or its hover overlay, is out).
@@ -115,7 +116,9 @@ struct LibraryPushContainer<Content: View>: View {
                 // sidebar, glass, on hover, or mirrored on the right, where AppKit would not keep the green one.
                 let stacked = windowState.showsIconSidebar(nookSettings) && progress == 0
                     && (windowState.isSidebarVisible || lightsShift != .zero)
-                let own = stacked || onRight || nookSettings.windowButtonStyle != .standard
+                // Full screen too: the system's would come down on a bar of their own, over the sidebar's row.
+                let fullScreen = windowState.window?.styleMask.contains(.fullScreen) == true
+                let own = stacked || onRight || fullScreen || nookSettings.windowButtonStyle != .standard
                 TrafficLights(visible: !own && (lightsVisible || progress > 0), shift: lightsShift, alpha: abs(1 - 2 * progress))
                     .frame(width: 0, height: 0)
                 LibraryPanel(width: width, shown: shown)
@@ -135,8 +138,7 @@ struct LibraryPushContainer<Content: View>: View {
                     }
                 }
                 // The floating sidebar lies over this view, so it carries its own (SidebarHoverOverlayView).
-                if own, lightsShift == .zero, lightsVisible || progress > 0,
-                   windowState.window?.styleMask.contains(.fullScreen) != true {
+                if own, !buttonsAway, lightsShift == .zero, lightsVisible || progress > 0 {
                     Color.clear
                         .allowsHitTesting(false)
                         .windowButtons(nookSettings.windowButtonStyle, stacked: stacked, onRight: onRight)

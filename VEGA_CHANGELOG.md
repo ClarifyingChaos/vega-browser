@@ -2,6 +2,16 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.5 (2026-12-01)
+
+### Fixes
+
+- **Full screen:** the window buttons show again, in the icon-only sidebar too. Move the pointer to the top edge and Vega's own buttons appear under the menu bar; move away and the sidebar takes their space. The macOS title bar no longer drops over the sidebar.
+
+### Privacy and security
+
+- In full screen Vega watches the pointer's position to know when it reaches the top edge. It is not stored or sent anywhere, no new permission is asked for, and watching stops when you leave full screen.
+
 ## Vega 1.9.4 (2026-12-01)
 
 ### New

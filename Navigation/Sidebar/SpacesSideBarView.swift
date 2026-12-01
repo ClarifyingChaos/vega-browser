@@ -18,6 +18,8 @@ import NookWeb
 import NookUI
 
 struct SpacesSideBarView: View {
+    @Environment(\.windowButtonsAway) private var buttonsAway
+    @Environment(\.menuBarCover) private var menuBarCover
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
@@ -187,13 +189,14 @@ struct SpacesSideBarView: View {
             .environment(windowState)
         }
         // Room for the title row, which shares its line with the window buttons on whichever side the sidebar is.
-        .padding(.top, NookDesign.Spacing.sidebarTop)
+        .padding(.top, NookDesign.Spacing.sidebarTop + menuBarCover)
         .overlay(alignment: .topLeading) {
             titleRow
                 .frame(height: NookDesign.Spacing.sidebarTop)
+                .padding(.top, menuBarCover)
                 // FORK: Arc's reload button ends 6 pt from the edge.
-                .padding(.leading, nookSettings.sidebarPosition == .left ? NookDesign.SidebarChrome.trafficLightsInset : 6)
-                .padding(.trailing, nookSettings.sidebarPosition == .left ? 6 : NookDesign.SidebarChrome.trafficLightsInset)
+                .padding(.leading, nookSettings.sidebarPosition == .left ? buttonsRoom : 6)
+                .padding(.trailing, nookSettings.sidebarPosition == .left ? 6 : buttonsRoom)
         }
         .padding(.bottom, 5) // FORK: Arc's bottom bar ends 9 pt from the window edge (40 pt bar, 32 pt buttons)
         .background(
@@ -207,6 +210,11 @@ struct SpacesSideBarView: View {
                     }
             }
         )
+    }
+
+    /// What the title row leaves for the window buttons; with them away, as far in as the address bar below.
+    private var buttonsRoom: CGFloat {
+        buttonsAway ? NookDesign.Spacing.sidebarInset : NookDesign.SidebarChrome.trafficLightsInset
     }
 
     private func updateSidebarScreenFrame(_ geo: GeometryProxy) {

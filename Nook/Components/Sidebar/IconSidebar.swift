@@ -27,6 +27,8 @@ struct IconSidebar: View {
     @Environment(TabsController.self) private var tabs
     @Environment(\.nookSettings) private var settings
     @Environment(\.nookSidebarPalette) private var palette
+    @Environment(\.windowButtonsAway) private var buttonsAway
+    @Environment(\.menuBarCover) private var menuBarCover
 
     /// Room for the three window buttons stacked at the top (14 pt each, 11 pt apart, from 16 pt down).
     private static let buttonsHeight: CGFloat = 82
@@ -87,7 +89,8 @@ struct IconSidebar: View {
         }
         .onChange(of: playingElsewhere, initial: true) { _, id in if let id { mediaID = id } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.top, Self.buttonsHeight)
+        // With the buttons away the first cell starts level with the page beside it.
+        .padding(.top, buttonsAway ? NookDesign.Spacing.md : Self.buttonsHeight + menuBarCover)
         .padding(.bottom, NookDesign.Spacing.sm)
         // The floating sidebar stays while one of its lists is open.
         .onChange(of: flyout) { _, now in hoverManager.setSiteSettingsOpen(now != nil, in: windowState.id) }

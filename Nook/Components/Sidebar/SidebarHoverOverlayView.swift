@@ -15,6 +15,8 @@ import NookUI
 import NookSettings
 
 struct SidebarHoverOverlayView: View {
+    @Environment(\.windowButtonsAway) private var buttonsAway
+    @Environment(\.menuBarCover) private var menuBarCover
     @EnvironmentObject var browserManager: BrowserManager
     @EnvironmentObject var hoverManager: HoverSidebarManager
     @Environment(BrowserWindowState.self) private var windowState
@@ -61,12 +63,16 @@ struct SidebarHoverOverlayView: View {
                         .windowButtons(nookSettings.windowButtonStyle, stacked: windowState.showsIconSidebar(nookSettings),
                                        onRight: nookSettings.sidebarPosition == .right,
                                        shown: (windowState.showsIconSidebar(nookSettings) || nookSettings.sidebarPosition == .right
+                                               || windowState.window?.styleMask.contains(.fullScreen) == true
                                                || nookSettings.windowButtonStyle != .standard)
-                                           && windowState.window?.styleMask.contains(.fullScreen) != true)
+                                           && !buttonsAway)
+                        // A full screen window's menu bar pushes the whole panel down, not what is inside it.
+                        .environment(\.menuBarCover, 0)
                         .nookElevation(.floating)
                         .alwaysArrowCursor()
                         .padding(nookSettings.sidebarPosition == .left ? .leading : .trailing, horizontalInset)
-                        .padding(.vertical, verticalInset)
+                        .padding(.top, verticalInset + menuBarCover)
+                        .padding(.bottom, verticalInset)
                         .transition(
                             .move(edge: nookSettings.sidebarPosition == .left ? .leading : .trailing)
                                 .combined(with: .opacity)

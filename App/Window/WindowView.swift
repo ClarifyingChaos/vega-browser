@@ -266,6 +266,7 @@ struct WindowView: View {
         .environmentObject(browserManager.gradientColorManager)
         .environmentObject(browserManager.splitManager)
         .environmentObject(hoverSidebarManager)
+        .modifier(FullScreenButtons(windowState: windowState))
         .preferredColorScheme(resolvedColorScheme)
         .environment(\.nookUsesDefaultSpaceTheme, spaceTheme == nil)
         .environment(\.vegaSpaceAccent, windowAccent)

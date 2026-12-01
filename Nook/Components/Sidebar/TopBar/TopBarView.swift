@@ -27,9 +27,11 @@ struct TopBarView: View {
     @Environment(\.nookSettings) var nookSettings
     @State private var isHovering: Bool = false
     @State private var previousTabId: UUID? = nil
+    @Environment(\.windowButtonsAway) private var buttonsAway
+    @Environment(\.menuBarCover) private var menuBarCover
 
     private func lightsInset(on side: SidebarPosition) -> CGFloat {
-        !windowState.isSidebarVisible && (browserManager.nookSettings?.sidebarPosition ?? .left) == side
+        !buttonsAway && !windowState.isSidebarVisible && (browserManager.nookSettings?.sidebarPosition ?? .left) == side
             ? NookDesign.SidebarChrome.trafficLightsInset - TopBarMetrics.horizontalPadding : TopBarMetrics.horizontalPadding
     }
 
@@ -72,6 +74,8 @@ struct TopBarView: View {
             .padding(.vertical, TopBarMetrics.verticalPadding)
             .frame(maxWidth: .infinity)
             .frame(height: TopBarMetrics.height)
+            // With the sidebar hidden the buttons sit in this bar, so it clears the menu bar with them.
+            .padding(.top, !windowState.isSidebarVisible ? menuBarCover : 0)
             .background(topBarBackgroundColor)
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
