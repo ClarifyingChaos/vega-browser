@@ -31,7 +31,7 @@ final class PiPManager: NSObject {
     func requestPiP(for session: PageSession, webView: WKWebView? = nil) {
         guard let webView = webView ?? session.assignedWebView else { return }
         automaticItems.remove(session.itemID)
-        webView.evaluateJavaScript(Self.presentationScript(nil))
+        run(Self.presentationScript(nil), for: session, in: webView)
     }
 
     /// `hasPiPActive` follows WebKit's own events (`pipStateChange`), not this request, since
@@ -39,14 +39,23 @@ final class PiPManager: NSObject {
     func setPiP(_ on: Bool, for session: PageSession, webView: WKWebView? = nil) {
         guard let webView = webView ?? session.assignedWebView else { return }
         if !on { automaticItems.remove(session.itemID) }
-        webView.evaluateJavaScript(Self.presentationScript(on))
+        run(Self.presentationScript(on), for: session, in: webView)
     }
 
     /// Entered for the user, so `leaveAutomatic` can undo it when they come back. `screened`
     /// applies the rules that keep feed autoplay and reels out.
     func enterAutomatically(_ session: PageSession, webView: WKWebView, screened: Bool) {
         automaticItems.insert(session.itemID)
-        webView.evaluateJavaScript(Self.presentationScript(true, screened: screened))
+        run(Self.presentationScript(true, screened: screened), for: session, in: webView)
+    }
+
+    /// In the frame holding the video, where the page itself has none playing.
+    private func run(_ script: String, for session: PageSession, in webView: WKWebView) {
+        if !session.hasPlayingVideo, let frame = session.videoFrame?.info, let view = frame.webView {
+            view.evaluateJavaScript(script, in: frame, in: .page, completionHandler: nil)
+        } else {
+            webView.evaluateJavaScript(script)
+        }
     }
 
     func leaveAutomatic(_ session: PageSession) {

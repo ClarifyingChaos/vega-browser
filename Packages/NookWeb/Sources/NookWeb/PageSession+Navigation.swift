@@ -77,6 +77,7 @@ extension PageSession: WKNavigationDelegate {
         isReaderActive = false
         holdsChosenFiles = false
         framesWithUnsentText = []
+        forgetFrameVideo()
 
         if let newURL = webView.url {
             self.url = newURL

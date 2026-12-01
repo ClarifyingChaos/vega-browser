@@ -198,6 +198,8 @@ extension PageSession {
     public static let linkHoverWorld = WKContentWorld.world(name: "NookLinkHover")
     static let unsentTextWorld = WKContentWorld.world(name: "VegaUnsentText")
     static let unsentTextHandlerName = "vegaUnsentText"
+    static let frameVideoWorld = WKContentWorld.world(name: "VegaFrameVideo")
+    static let frameVideoHandlerName = "vegaFrameVideo"
 
     public static let linkHoverHandlerNames = ["linkHover", "commandHover", "iconChange"]
 
@@ -335,6 +337,13 @@ extension PageSession: WKScriptMessageHandler {
             guard message.world == Self.unsentTextWorld, let body = message.body as? [String: Any],
                   let frame = body["frame"] as? String, let dirty = body["dirty"] as? Bool else { return }
             if dirty { framesWithUnsentText.insert(frame) } else { framesWithUnsentText.remove(frame) }
+            return
+        }
+
+        if message.name == Self.frameVideoHandlerName {
+            guard message.world == Self.frameVideoWorld, !message.frameInfo.isMainFrame, let body = message.body as? [String: Any],
+                  let frame = body["frame"] as? String, let playing = body["playing"] as? Bool else { return }
+            frameVideoChanged(frame, in: message.frameInfo, playing: playing, pip: body["pip"] as? Bool)
             return
         }
 

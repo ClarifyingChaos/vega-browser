@@ -301,7 +301,6 @@ struct MediaControlsView: View {
             !browserManager.tabs.isOnScreen(tab.itemID),
             let webView = browserManager.getWebView(for: tab.itemID, in: windowState.id) ?? tab.assignedWebView
         else { return }
-        guard windowState.showsVideoDock(browserManager.nookSettings) else { return PiPManager.shared.setPiP(true, for: tab, webView: webView) }
         if tab.hasPiPActive { PiPManager.shared.setPiP(false, for: tab, webView: webView) }
         controller.enter(session: tab, webView: webView, automatic: false) {
             PiPManager.shared.setPiP(true, for: tab, webView: webView)

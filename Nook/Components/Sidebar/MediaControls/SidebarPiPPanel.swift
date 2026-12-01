@@ -28,13 +28,13 @@ final class SidebarPiPController: PictureInPictureHolder {
     static let world = WKContentWorld.world(name: "NookPiP")
 
     private(set) var isFloating = false
-    /// False while the window's sidebar has no room for the video.
-    @ObservationIgnored var canDock: () -> Bool = { true }
     /// While the float panel is being dragged the sidebar shows its drop zone.
     private(set) var isDragging = false
     private(set) var isOverDock = false
     @ObservationIgnored private var floatWindow: NSPanel?
     @ObservationIgnored weak var dockZoneView: NSView?
+    /// Whether the panel shrinks into that zone: the full sidebar's box is the video's size, the icon sidebar is not.
+    @ObservationIgnored var snapsIntoDock = true
     /// The float panel's width and place, kept across launches. Height follows the video.
     private static var lastFloatWidth: CGFloat {
         get { UserDefaults.standard.object(forKey: "sidebarPiP.floatWidth") as? CGFloat ?? 420 }
@@ -66,6 +66,12 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// Where the video is painted, in view points relative to the web view. The host crops and
     /// scales to exactly this rect.
     private(set) var videoRect: CGRect = .zero
+
+    /// The frame holding the video, where an embedded player does; nil for one in the page itself.
+    @ObservationIgnored private var frame: WKFrameInfo?
+    /// For a framed video: its rect within the frame, and the frame's within the page.
+    @ObservationIgnored private var inner = CGRect.zero
+    @ObservationIgnored private var outer = CGRect.zero
 
     /// The page the sidebar media surface is about, kept after minimising so the bar describes
     /// the same video the panel was showing. The bar cannot re-derive this on its own: it finds
@@ -107,6 +113,7 @@ final class SidebarPiPController: PictureInPictureHolder {
             self.webView = webView
             itemID = session.itemID
         }
+        frame = session.hasPlayingVideo || session.videoFrame?.info.webView !== webView ? nil : session.videoFrame?.info
         if webView.window?.firstResponder === webView { webView.window?.makeFirstResponder(nil) }
         isolate(webView, automatic: automatic, onFailure: onFailure)
         followNavigation(of: session, generation: generation)
@@ -116,43 +123,80 @@ final class SidebarPiPController: PictureInPictureHolder {
         let generation = generation
         // Before the script, so a reply dropped by a quick return still leaves a restore behind.
         (webView as? FocusableWKWebView)?.isPictureInPictureIsolated = true
+        (webView as? FocusableWKWebView)?.isolatedFrame = frame
+        isolateElement(in: webView, frame: frame, size: nil, automatic: automatic, onFailure: onFailure) { [weak self] rect, info in
+            guard let self else { return }
+            guard let frame = self.frame else { return self.present(rect, in: webView, generation: generation) }
+            self.inner = rect
+            // Then the frame itself, in the page, told apart by its size.
+            let size = [info["vw"] as? Double ?? 0, info["vh"] as? Double ?? 0]
+            self.isolateElement(in: webView, frame: nil, size: size, automatic: false, onFailure: onFailure) { [weak self] rect, _ in
+                guard let self, self.frame === frame else { return }
+                self.outer = rect
+                self.present(self.framed, in: webView, generation: generation)
+            }
+        }
+    }
+
+    /// Reduces `frame` (the page where nil) to its video, or to the frame of that `size` that holds it.
+    private func isolateElement(in webView: WKWebView, frame: WKFrameInfo?, size: [Double]?, automatic: Bool,
+                                onFailure: @escaping () -> Void, then: @escaping (CGRect, [String: Any]) -> Void) {
+        let generation = generation
         webView.callAsyncJavaScript(
-            Self.pageScript + "return __nookPiP.isolate(zoom, automatic);",
-            arguments: ["zoom": Double(webView.pageZoom), "automatic": automatic],
-            in: nil, in: Self.world
+            Self.pageScript + "return __nookPiP.isolate(zoom, automatic, size);",
+            arguments: ["zoom": Double(webView.pageZoom), "automatic": automatic, "size": size as Any? ?? NSNull()],
+            in: frame, in: Self.world
         ) { [weak self] result in
             guard let self, self.generation == generation, self.webView === webView else { return }
             let info = (try? result.get()) as? [String: Any]
-            guard let rect = Self.rect(from: info) else {
+            guard let info, let rect = Self.rect(from: info) else {
                 Self.logger.notice("no video to isolate: \(String(describing: info), privacy: .public)")
                 self.exit()
                 if info?["skip"] as? Bool != true { onFailure() }
                 return
             }
-            self.setCrop(rect)
-            guard !self.isReady else { return self.follow(webView) }
-            Self.afterNextPresentation(of: webView) { [weak self] in
-                guard let self, self.generation == generation else { return }
-                withAnimation(NookDesign.Motion.spring) { self.isReady = true }
-                self.follow(webView)
-                // Starts afloat unless the person last put the video in the sidebar.
-                if Self.prefersFloat, !self.isFloating { self.popOut() }
-            }
+            then(rect, info)
         }
     }
 
-    /// Keeps the crop on the video as the page changes: the next video, an ad, a resize.
-    private func follow(_ webView: WKWebView) {
+    /// A framed video's rect in the page: where it sits in the frame, from where the frame sits.
+    private var framed: CGRect { inner.offsetBy(dx: outer.minX, dy: outer.minY) }
+
+    private func present(_ rect: CGRect, in webView: WKWebView, generation: Int) {
+        setCrop(rect)
         followToken += 1
+        guard !isReady else { return followAll(webView) }
+        Self.afterNextPresentation(of: webView) { [weak self] in
+            guard let self, self.generation == generation else { return }
+            withAnimation(NookDesign.Motion.spring) { self.isReady = true }
+            self.followAll(webView)
+            // Starts afloat unless the person last put the video in the sidebar, and always with no sidebar to be in.
+            if self.windowState?.isSidebarVisible != true { self.popOut(remember: false) }
+            else if Self.prefersFloat, !self.isFloating { self.popOut() }
+        }
+    }
+
+    private func followAll(_ webView: WKWebView) {
+        followToken += 1
+        follow(webView, in: nil)
+        if let frame { follow(webView, in: frame) }
+    }
+
+    /// Keeps the crop on the video as the page changes: the next video, an ad, a resize.
+    private func follow(_ webView: WKWebView, in target: WKFrameInfo?) {
         let token = followToken, generation = generation
-        webView.callAsyncJavaScript("return await __nookPiP.next();", arguments: [:], in: nil, in: Self.world) {
+        webView.callAsyncJavaScript("return await __nookPiP.next();", arguments: [:], in: target, in: Self.world) {
             [weak self] result in
             guard let self, self.generation == generation, self.followToken == token, self.webView === webView
             else { return }
             let info = (try? result.get()) as? [String: Any]
             if let rect = Self.rect(from: info) {
-                self.setCrop(rect)
-                self.follow(webView)
+                if self.frame == nil { self.setCrop(rect) }
+                else {
+                    if target == nil { self.outer = rect } else { self.inner = rect }
+                    self.setCrop(self.framed)
+                }
+                self.follow(webView, in: target)
             } else if info?["ended"] as? Bool != true {
                 // The document changed or the video left it: pick again, or end.
                 self.refresh()
@@ -216,9 +260,7 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// The close button: the video stops with the window. (Returning to the tab, a hidden sidebar and the like still
     /// use `exit()`, which lets it carry on.)
     func closeAndPause() {
-        webView?.evaluateJavaScript(
-            "(() => { const v = window.__nookPiP?.video(); if (v && !v.paused) v.pause(); })();",
-            in: nil, in: Self.world)
+        run("if (v && !v.paused) v.pause();")
         exit()
     }
 
@@ -236,6 +278,7 @@ final class SidebarPiPController: PictureInPictureHolder {
         webView = nil
         session = nil
         videoRect = .zero
+        frame = nil
     }
 
     /// Exits when the sidebar is showing `itemID`, and in either case stops the bar describing
@@ -257,9 +300,10 @@ final class SidebarPiPController: PictureInPictureHolder {
     // MARK: - Floating
 
     /// Called mid-drag from the sidebar: the panel appears under the pointer and keeps following.
-    func popOut() {
+    /// `remember` is false where the sidebar's going, not the person, floats it.
+    func popOut(remember: Bool = true) {
         guard let webView, isReady, !isFloating else { return }
-        Self.prefersFloat = true
+        if remember { Self.prefersFloat = true }
         let size = CGSize(width: Self.lastFloatWidth, height: Self.lastFloatWidth / aspect)
         let mouse = NSEvent.mouseLocation
         var free = CGRect(origin: CGPoint(x: mouse.x - size.width / 2, y: mouse.y - size.height / 2), size: size)
@@ -278,6 +322,9 @@ final class SidebarPiPController: PictureInPictureHolder {
             view.window.map { $0.convertToScreen(view.convert(view.bounds, to: nil)) }
         } ?? free
         let dragging = NSEvent.pressedMouseButtons & 1 == 1
+        // The icon sidebar's pop-up, where the video is leaving one. It goes at once: SwiftUI closes it only after the
+        // drag, and until then its emptied box stayed on screen.
+        let popup = webView.window.flatMap { $0 === windowState?.window ? nil : $0 }
         let panel = SidebarPiPFloatPanel(contentRect: docked)
         panel.keepShape(of: aspect)
         let root = FloatRootView(controller: self, frame: CGRect(origin: .zero, size: docked.size))
@@ -294,6 +341,7 @@ final class SidebarPiPController: PictureInPictureHolder {
         webView.autoresizingMask = []
         root.container.addSubview(webView)
         panel.orderFrontRegardless()
+        popup?.orderOut(nil)
         floatWindow = panel
         if dragging {
             DispatchQueue.main.async { self.trackDrag(freeSize: size) }
@@ -309,7 +357,7 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// sidebar has no host, so the video stays afloat.
     /// `remember` is false when the panel sits snapped in the dock box, which is not its place.
     func dock(remember: Bool = true) {
-        guard isFloating, windowState?.isSidebarVisible == true, canDock() else { return }
+        guard isFloating, windowState?.isSidebarVisible == true else { return }
         Self.prefersFloat = false
         closeFloat(remember: remember)
         isFloating = false
@@ -376,7 +424,11 @@ final class SidebarPiPController: PictureInPictureHolder {
             let over = zone.map { $0.contains(mouse) } ?? self.isOverDock
             let free = CGRect(origin: CGPoint(x: mouse.x - grab.x * size.width, y: mouse.y - grab.y * size.height),
                               size: size)
-            if over != self.isOverDock {
+            if !self.snapsIntoDock {
+                self.isOverDock = over
+                // The whole frame: one dragged out of the pop-up starts at the pop-up's size.
+                window.setFrame(free, display: true)
+            } else if over != self.isOverDock {
                 self.isOverDock = over
                 // Shrinks into the box on the way in, grows back under the pointer on the way out.
                 NSAnimationContext.runAnimationGroup { context in
@@ -397,6 +449,9 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// Takes over another window's video, docked or floating, when this window gains focus.
     func adopt(from other: SidebarPiPController) {
         videoRect = other.videoRect
+        frame = other.frame
+        inner = other.inner
+        outer = other.outer
         session = other.session
         barSession = other.barSession
         webView = other.webView
@@ -410,42 +465,45 @@ final class SidebarPiPController: PictureInPictureHolder {
         other.clear()
         generation += 1
         isReady = ready
-        if ready, let webView { follow(webView) }
+        if ready, let webView { followAll(webView) }
         if let session { followNavigation(of: session, generation: generation) }
     }
 
+    var isPlaying: Bool {
+        guard let session else { return false }
+        return session.hasPlayingVideo || session.hasPlayingAudio || session.isPlayingFrameVideo
+    }
+
+    /// Runs `body` with the isolated video as `v`, in whichever frame holds it.
+    private func run(_ body: String, reply: ((Result<Any, Error>) -> Void)? = nil) {
+        webView?.evaluateJavaScript("(() => { const v = window.__nookPiP?.video(); \(body) })();",
+                                    in: frame, in: Self.world, completionHandler: reply)
+    }
+
     func togglePlay() {
-        webView?.evaluateJavaScript(
-            "(() => { const v = window.__nookPiP?.video(); if (v) v.paused ? v.play() : v.pause(); })();",
-            in: nil, in: Self.world)
+        run("if (v) v.paused ? v.play() : v.pause();")
     }
 
     func seek(_ seconds: Int) {
-        webView?.evaluateJavaScript(
-            "(() => { const v = window.__nookPiP?.video(); if (v) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + (\(seconds)))); })();",
-            in: nil, in: Self.world)
+        run("if (v) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + (\(seconds))));")
     }
 
     /// Position and length in seconds; nil for a live stream, which has no length.
     func playback(_ reply: @escaping ((time: Double, duration: Double)?) -> Void) {
-        webView?.evaluateJavaScript(
-            "(() => { const v = window.__nookPiP?.video(); return v && isFinite(v.duration) && v.duration > 0 ? [v.currentTime, v.duration] : null; })();",
-            in: nil, in: Self.world
-        ) { result in
+        run("return v && isFinite(v.duration) && v.duration > 0 ? [v.currentTime, v.duration] : null;") { result in
             let pair = (try? result.get()) as? [Double]
             reply(pair?.count == 2 ? (pair![0], pair![1]) : nil)
         }
     }
 
     func scrub(to seconds: Double) {
-        webView?.evaluateJavaScript(
-            "(() => { const v = window.__nookPiP?.video(); if (v) v.currentTime = \(seconds); })();",
-            in: nil, in: Self.world)
+        run("if (v) v.currentTime = \(seconds);")
     }
 
     /// Undoes `pageScript` in a page whose view has left the crop.
-    static func restorePage(in webView: WKWebView) {
+    static func restorePage(in webView: WKWebView, frame: WKFrameInfo? = nil) {
         webView.evaluateJavaScript("window.__nookPiP?.restore(true);", in: nil, in: world)
+        if let frame { webView.evaluateJavaScript("window.__nookPiP?.restore(true);", in: frame, in: world) }
     }
 
     // MARK: - Page script
@@ -518,11 +576,18 @@ final class SidebarPiPController: PictureInPictureHolder {
             return { x, y, w: Math.min(p.x + p.w, innerWidth) - x, h: Math.min(p.y + p.h, innerHeight) - y };
         }
 
+        // The frame an embedded player sits in, told apart by the size it reported.
+        // shortcut: one level deep; a player in a frame within a frame falls back to the system's window.
+        function pickFrame([w, h]) {
+            return [...document.querySelectorAll('iframe')]
+                .filter(f => Math.abs(f.clientWidth - w) <= 2 && Math.abs(f.clientHeight - h) <= 2 && f.clientWidth > 1)[0] || null;
+        }
+
         function rect() {
             if (!S.video || !S.video.isConnected) return { ok: false };
             const p = clip(painted(S.video)), vv = visualViewport, k = S.zoom * (vv ? vv.scale : 1);
             const ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
-            return { ok: true, x: (p.x - ox) * k, y: (p.y - oy) * k, w: p.w * k, h: p.h * k };
+            return { ok: true, x: (p.x - ox) * k, y: (p.y - oy) * k, w: p.w * k, h: p.h * k, vw: innerWidth, vh: innerHeight };
         }
 
         // Scrolls only when the video is mostly out of view, and remembers where the page was.
@@ -563,9 +628,10 @@ final class SidebarPiPController: PictureInPictureHolder {
             }
         }
 
-        function isolate(zoom, automatic) {
+        function isolate(zoom, automatic, size) {
             restore(false);
-            const v = nookPickVideo();
+            S.size = size;
+            const v = size ? pickFrame(size) : nookPickVideo();
             if (!v) return { ok: false };
             if (automatic && nookRefusesAutomatic(v)) return { ok: false, skip: true };
             S.zoom = zoom;
@@ -600,7 +666,7 @@ final class SidebarPiPController: PictureInPictureHolder {
                     S.queued = false;
                     if (!S.video) return;
                     if (!S.video.isConnected) {
-                        isolate(S.zoom, false);
+                        isolate(S.zoom, false, S.size);
                     } else {
                         for (const el of S.covers) el.removeAttribute('data-nook-pip-cover');
                         S.covers = [];
@@ -716,7 +782,7 @@ struct SidebarPiPView: View {
             .overlay { Label("Dock video", systemImage: "pip.enter").font(NookDesign.Font.caption) }
             .foregroundStyle(controller.isOverDock ? .primary : .tertiary)
             .aspectRatio(controller.aspect, contentMode: .fit)
-            .background(DockZoneReporter(controller: controller))
+            .background(DockZoneReporter(controller: controller, snaps: true))
             .padding(.horizontal, NookDesign.Spacing.sidebarInset)
     }
 
@@ -728,6 +794,73 @@ struct SidebarPiPView: View {
             }
         }
         .transition(.opacity)
+    }
+}
+
+// MARK: - Icon sidebar
+
+/// A docked video as the icon sidebar shows it: beside its cell, with the controls under it, clear of the picture.
+struct SidebarPiPCard: View {
+    let controller: SidebarPiPController
+
+    var body: some View {
+        if controller.isDocked, let webView = controller.webView, let session = controller.session {
+            let playing = controller.isPlaying
+            VStack(spacing: NookDesign.Spacing.md) {
+                SidebarPiPWebViewHost(controller: controller, webView: webView, videoRect: controller.videoRect)
+                    .aspectRatio(controller.aspect, contentMode: .fit)
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .gesture(DragGesture(minimumDistance: NookDesign.Spacing.md)
+                        .onChanged { _ in controller.popOut() })
+                PiPScrubber(controller: controller, scale: 1, isActive: true)
+                HStack(spacing: 0) {
+                    button("Rewind", "gobackward.10") { controller.seek(-10) }
+                    button(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill") { controller.togglePlay() }
+                    button("Forward", "goforward.10") { controller.seek(10) }
+                    button(session.isAudioMuted ? "Unmute" : "Mute",
+                           session.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill") { session.toggleMute() }
+                    Spacer(minLength: 0)
+                    button("Pop Out", "pip.exit") { controller.popOut() }
+                    button("Return to Tab", "arrow.up.forward.app") { controller.returnToTab() }
+                    button("Close", "xmark") { controller.closeAndPause() }
+                }
+            }
+            .padding(.horizontal, NookDesign.Spacing.md)
+            // Media controls stay dark, as over the video.
+            .environment(\.colorScheme, .dark)
+        }
+    }
+
+    private func button(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+        }
+        .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+        .vegaHelp(label)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The whole icon sidebar takes a dragged video; `SidebarPiPSlot` shows where its cell will be.
+struct SidebarPiPRailDrop: View {
+    let controller: SidebarPiPController
+
+    var body: some View {
+        if controller.isFloating, controller.isDragging { DockZoneReporter(controller: controller, snaps: false) }
+    }
+}
+
+/// The cell a dragged video would become.
+struct SidebarPiPSlot: View {
+    let controller: SidebarPiPController
+
+    var body: some View {
+        NookDesign.Radius.shape(NookDesign.Tab.radius)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
+            .overlay { Image(systemName: "pip.enter").font(.system(size: NookDesign.Size.rowGlyph, weight: .medium)) }
+            .foregroundStyle(controller.isOverDock ? .primary : .tertiary)
+            .frame(width: NookDesign.Size.chromeControl, height: NookDesign.Size.iconButton)
+            .accessibilityLabel("Dock video")
     }
 }
 
@@ -821,10 +954,6 @@ private struct PiPControls: View {
 
     private let referenceWidth: CGFloat = 300
 
-    @State private var playback: (time: Double, duration: Double)?
-    /// The time under the pointer during a drag; the video seeks on release.
-    @State private var scrubTime: Double?
-
     var body: some View {
         GeometryReader { proxy in
             let scale = min(1, max(0.6, proxy.size.width / referenceWidth))
@@ -847,19 +976,9 @@ private struct PiPControls: View {
                 .padding(NookDesign.Spacing.sm * scale)
                 .frame(maxHeight: .infinity, alignment: .top)
 
-                if let playback {
-                    scrubber(playback, scale: scale)
-                        .padding(NookDesign.Spacing.sm * scale)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                }
-            }
-        }
-        // ponytail: asked twice a second while the pointer is over the video; switch to the
-        // page's timeupdate events if this ever shows in a profile.
-        .task(id: isActive) {
-            while isActive, !Task.isCancelled {
-                controller?.playback { playback = $0 }
-                try? await Task.sleep(for: .milliseconds(500))
+                PiPScrubber(controller: controller, scale: scale, isActive: isActive)
+                    .padding(NookDesign.Spacing.sm * scale)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
         // Media controls stay dark over any video, whatever the app's appearance.
@@ -867,12 +986,66 @@ private struct PiPControls: View {
         .onPreferenceChange(PiPButtonFrames.self) { onButtonFrames($0) }
     }
 
-    private var isPlaying: Bool {
-        guard let session = controller?.session else { return false }
-        return session.hasPlayingVideo || session.hasPlayingAudio
+    private var isPlaying: Bool { controller?.isPlaying == true }
+
+    private static let animatedIcons = ["pip.exit": "pip-exit", "xmark": "error", "arrow.up.forward.app": "external-link"]
+
+    private func button(_ label: String, _ symbol: String, _ diameter: CGFloat,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Group {
+                // Vega's own animated icons where there is one; the rest stay SF Symbols.
+                if let animation = Self.animatedIcons[symbol] {
+                    AnimatedIcon(animation, fallback: symbol, size: diameter * 0.5, ink: .white)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: diameter * 0.4, weight: .medium))
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+                .frame(width: diameter, height: diameter)
+                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .nookMediaControl(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .vegaHelp(label)
+        .accessibilityLabel(label)
+        .background(GeometryReader {
+            Color.clear.preference(key: PiPButtonFrames.self, value: [$0.frame(in: .global)])
+        })
+    }
+}
+
+/// Position, length and seeking; nothing for a live stream.
+private struct PiPScrubber: View {
+    weak var controller: SidebarPiPController?
+    let scale: CGFloat
+    /// False while it is not seen, so the page is not asked.
+    let isActive: Bool
+
+    @State private var playback: (time: Double, duration: Double)?
+    /// The time under the pointer during a drag; the video seeks on release.
+    @State private var scrubTime: Double?
+
+    var body: some View {
+        // A stack, not a group: an empty group runs no task. Its height is held from the start, since a pop-up is
+        // measured before the first answer.
+        ZStack {
+            if let playback { bar(playback) }
+        }
+        .frame(minHeight: NookDesign.Size.rowButton * scale)
+        // ponytail: asked twice a second while the controls show; switch to the page's timeupdate events if this
+        // ever shows in a profile.
+        .task(id: isActive) {
+            while isActive, !Task.isCancelled {
+                controller?.playback { playback = $0 }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
     }
 
-    private func scrubber(_ playback: (time: Double, duration: Double), scale: CGFloat) -> some View {
+    private func bar(_ playback: (time: Double, duration: Double)) -> some View {
         let time = scrubTime ?? playback.time
         let shape = NookDesign.Radius.shape(NookDesign.Size.pipScrub / 2)
         return HStack(spacing: NookDesign.Spacing.sm * scale) {
@@ -910,34 +1083,6 @@ private struct PiPControls: View {
     private static func clock(_ seconds: Double) -> String {
         Duration.seconds(Int(seconds)).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     }
-
-    private static let animatedIcons = ["pip.exit": "pip-exit", "xmark": "error", "arrow.up.forward.app": "external-link"]
-
-    private func button(_ label: String, _ symbol: String, _ diameter: CGFloat,
-                        action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Group {
-                // Vega's own animated icons where there is one; the rest stay SF Symbols.
-                if let animation = Self.animatedIcons[symbol] {
-                    AnimatedIcon(animation, fallback: symbol, size: diameter * 0.5, ink: .white)
-                } else {
-                    Image(systemName: symbol)
-                        .font(.system(size: diameter * 0.4, weight: .medium))
-                        .contentTransition(.symbolEffect(.replace))
-                }
-            }
-                .frame(width: diameter, height: diameter)
-                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .nookMediaControl(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-        .vegaHelp(label)
-        .accessibilityLabel(label)
-        .background(GeometryReader {
-            Color.clear.preference(key: PiPButtonFrames.self, value: [$0.frame(in: .global)])
-        })
-    }
 }
 
 private struct PiPButtonFrames: PreferenceKey {
@@ -953,9 +1098,13 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 /// Tells the controller where the sidebar's drop zone is on screen.
 private struct DockZoneReporter: NSViewRepresentable {
     let controller: SidebarPiPController
+    let snaps: Bool
 
     func makeNSView(context: Context) -> NSView { NSView() }
-    func updateNSView(_ view: NSView, context: Context) { controller.dockZoneView = view }
+    func updateNSView(_ view: NSView, context: Context) {
+        controller.dockZoneView = view
+        controller.snapsIntoDock = snaps
+    }
 }
 
 // MARK: - Float panel

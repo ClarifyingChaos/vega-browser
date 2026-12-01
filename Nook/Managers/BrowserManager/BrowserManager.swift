@@ -1011,7 +1011,6 @@ class BrowserManager: ObservableObject {
         windowState.savedSidebarWidth = savedSidebarWidth
         windowState.isCommandPaletteVisible = false
         let video = SidebarPiPController(windowState: windowState)
-        video.canDock = { [weak self, weak windowState] in windowState?.showsVideoDock(self?.nookSettings) == true }
         windowState.sidebarPiPController = video
         // NSWindow reference is set by WindowFocusBridge.attach in ContentView
         windowState.urlBarFrame = urlBarFrame

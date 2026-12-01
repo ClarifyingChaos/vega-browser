@@ -2,20 +2,28 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
-## Vega 1.9.6 (2026-12-01)
+## Vega 1.9.7 (2026-12-01)
+
+### New
+
+- **Videos dock in the icon sidebar.** A docked video is a Video icon; click it for the picture, time bar, play and pause, skip, mute, pop out, return to tab and close. Drag a floating video onto the sidebar to dock it.
+- **Embedded players use Vega's player.** A video inside an embedded frame now floats when you switch tabs, as other videos do.
 
 ### Changes
 
+- Switching away from a playing video opens Vega's floating player in the icon sidebar too, and when the sidebar is hidden.
 - **Icon sidebar:** the space keeps its own icon when you point at it, with no chevron, and the Favorites pop-up shows its tiles without a heading.
 - Scrolling no longer closes a menu, and the page behind stays still while one is open, as with macOS menus.
 
 ### Fixes
 
 - **Trackpad right-click:** menus could close as soon as your fingers lifted. They now stay open.
+- Dragging a video out of its pop-up leaves nothing behind.
+- A pop-up whose button disappears can no longer stay on screen.
 
 ### Privacy and security
 
-- Nothing new is read, stored or sent.
+- To find videos in embedded frames, a Vega script runs in each frame, apart from the page's own scripts. It tells Vega only whether a video with sound is playing and whether it is floating. Nothing is stored or sent off your Mac.
 
 ## Vega 1.9.5 (2026-12-01)
 

@@ -109,12 +109,14 @@ public class BrowserConfiguration {
             )
         }
 
-        // FORK: whether a page holds unsent writing (Resources/unsent-text.js), so it is not unloaded. Its own world,
-        // so a page cannot claim it.
-        if let url = Bundle.module.url(forResource: "unsent-text", withExtension: "js", subdirectory: "Resources"),
-           let source = try? String(contentsOf: url, encoding: .utf8) {
+        // FORK: whether a page holds unsent writing (Resources/unsent-text.js), so it is not unloaded, and whether a
+        // video plays in a frame (Resources/frame-video.js), for picture-in-picture. Their own worlds, so a page
+        // cannot claim either.
+        for (name, world) in [("unsent-text", PageSession.unsentTextWorld), ("frame-video", PageSession.frameVideoWorld)] {
+            guard let url = Bundle.module.url(forResource: name, withExtension: "js", subdirectory: "Resources"),
+                  let source = try? String(contentsOf: url, encoding: .utf8) else { continue }
             config.userContentController.addUserScript(
-                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: PageSession.unsentTextWorld))
+                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world))
         }
 
         // FORK: slim page scrollbars, the same thickness as the sidebar's: a 6 pt pill with 3 pt of space around it, on a clear track (the space is a transparent border, so the pill stays round),

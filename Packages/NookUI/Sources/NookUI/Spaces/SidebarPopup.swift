@@ -139,12 +139,16 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
         // After this pass: a window is not opened or resized in the middle of a layout.
         DispatchQueue.main.async { [weak view] in
             guard let content, let view, view.window != nil else { return coordinator.dismiss() }
-            guard !coordinator.button.isEmpty else { return }
+            // Its button went in the same pass: showing now would leave a pop-up nothing closes.
+            guard !coordinator.isGone, !coordinator.button.isEmpty else { return }
             coordinator.show(content, from: view, tint: tint, staysOpen: staysOpen, takesKeys: takesKeys)
         }
     }
 
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.dismiss() }
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+        coordinator.isGone = true
+        coordinator.dismiss()
+    }
 
     private final class SidebarMarkerFreeView: NSView {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -153,6 +157,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
     @MainActor
     final class Coordinator {
         var close: () -> Void = {}
+        var isGone = false
         var button = CGRect.zero
         var arrowed = true
         private var panel: Panel?

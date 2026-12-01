@@ -149,11 +149,6 @@ extension BrowserWindowState {
         settings.sidebarIconsOnly && spaceDraftTheme == nil
     }
 
-    /// Whether a video can dock in the sidebar: it shows, and in full. Otherwise it floats in the system window.
-    func showsVideoDock(_ settings: NookSettingsService?) -> Bool {
-        isSidebarVisible && settings.map(showsIconSidebar) != true
-    }
-
     /// The width the sidebar takes on screen: the icon sidebar's, whatever width is kept for the full one.
     func shownSidebarWidth(_ settings: NookSettingsService) -> CGFloat {
         showsIconSidebar(settings) ? SidebarWidth.rail : sidebarWidth

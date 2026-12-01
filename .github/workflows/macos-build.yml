@@ -33,7 +33,7 @@ jobs:
         run: SKIP_GUI_CHECKS=1 python3 scripts/run-checks.py
 
       - name: Pop-up guard
-        run: node scripts/check-popup-guard.mjs && node scripts/check-unsent-text.mjs
+        run: node scripts/check-popup-guard.mjs && node scripts/check-unsent-text.mjs && node scripts/check-frame-video.mjs
 
   build:
     name: Build on macOS 26

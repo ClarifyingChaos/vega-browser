@@ -203,6 +203,25 @@ public final class PageSession: NSObject, Identifiable {
     public var holdsChosenFiles = false
     /// FORK: the frames of this page holding writing not yet sent (Resources/unsent-text.js).
     @ObservationIgnored var framesWithUnsentText: Set<String> = []
+    /// FORK: the frame whose video last played (Resources/frame-video.js), and whether it still does.
+    @ObservationIgnored public private(set) var videoFrame: (id: String, info: WKFrameInfo)?
+    public private(set) var isPlayingFrameVideo = false
+    /// A video someone is watching: playing with sound, in the page or in one of its frames.
+    public var isPlayingVideoWithSound: Bool { hasPlayingVideo && hasPlayingAudio || isPlayingFrameVideo }
+
+    func frameVideoChanged(_ id: String, in info: WKFrameInfo, playing: Bool, pip: Bool?) {
+        if playing { videoFrame = (id, info) }
+        // Another frame falling silent says nothing about the one playing.
+        guard videoFrame?.id == id else { return }
+        isPlayingFrameVideo = playing
+        if let pip { hasPiPActive = pip }
+    }
+
+    func forgetFrameVideo() {
+        videoFrame = nil
+        isPlayingFrameVideo = false
+    }
+
     /// Chosen files or typed writing that unloading the page would lose.
     public var holdsUnsentWork: Bool { holdsChosenFiles || !framesWithUnsentText.isEmpty }
     public var hasAudioContent: Bool = false {
@@ -528,6 +547,8 @@ public final class PageSession: NSObject, Identifiable {
         controller.add(self, contentWorld: Self.readerWorld, name: Self.readerHandlerName)
         controller.removeScriptMessageHandler(forName: Self.unsentTextHandlerName, contentWorld: Self.unsentTextWorld)
         controller.add(self, contentWorld: Self.unsentTextWorld, name: Self.unsentTextHandlerName)
+        controller.removeScriptMessageHandler(forName: Self.frameVideoHandlerName, contentWorld: Self.frameVideoWorld)
+        controller.add(self, contentWorld: Self.frameVideoWorld, name: Self.frameVideoHandlerName)
         webView.customUserAgent = PlatformUserAgent.custom
         // Let the web content control its own background so extension styles (like Dark
         // Reader) can paint dark backgrounds. The themed background shows only while loading.
@@ -595,6 +616,7 @@ public final class PageSession: NSObject, Identifiable {
         hasVideoContent = false
         holdsChosenFiles = false
         framesWithUnsentText = []
+        forgetFrameVideo()
         // Also covers `tearDown`, which unloads first.
         switcherSnapshot = nil
     }
@@ -631,6 +653,7 @@ public final class PageSession: NSObject, Identifiable {
         controller.removeScriptMessageHandler(forName: Self.translateHandlerName, contentWorld: Self.translateWorld)
         controller.removeScriptMessageHandler(forName: Self.readerHandlerName, contentWorld: Self.readerWorld)
         controller.removeScriptMessageHandler(forName: Self.unsentTextHandlerName, contentWorld: Self.unsentTextWorld)
+        controller.removeScriptMessageHandler(forName: Self.frameVideoHandlerName, contentWorld: Self.frameVideoWorld)
         self.controller?.sessionDelegate?.removeWebStoreHandler(from: controller)
         detachDevCaptureHandler(from: webView)
         controller.removeScriptMessageHandler(

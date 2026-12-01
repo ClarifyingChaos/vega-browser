@@ -152,6 +152,8 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
 
     /// Set when sidebar PiP asks to isolate the page; undone when the view next lands in a tab.
     var isPictureInPictureIsolated = false
+    /// The frame isolated with it, for an embedded player.
+    var isolatedFrame: WKFrameInfo?
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
@@ -162,7 +164,8 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         setIgnoresNonWheelEvents(cropped)
         if !cropped, isPictureInPictureIsolated {
             isPictureInPictureIsolated = false
-            SidebarPiPController.restorePage(in: self)
+            SidebarPiPController.restorePage(in: self, frame: isolatedFrame)
+            isolatedFrame = nil
         }
     }
 

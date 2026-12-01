@@ -37,7 +37,7 @@ struct IconSidebar: View {
     private static let favoriteWidth: CGFloat = 48
 
     /// The list open beside its cell, one at a time.
-    private enum Flyout: Equatable { case favorites, spaces, media, password, news, notes, cast, downloads }
+    private enum Flyout: Equatable { case favorites, spaces, video, media, password, news, notes, cast, downloads }
     @State private var flyout: Flyout?
     @State private var passwords = PasswordPrompter.shared
     @State private var notes = NoteStore.shared
@@ -82,13 +82,10 @@ struct IconSidebar: View {
         .onChange(of: windowState.isSidebarMenuVisible) { _, open in if open { flyout = nil } }
         // A sideways swipe changes space, as the full sidebar's pages do.
         .onHoverTracking { swipe.isOver = $0 }
-        .onAppear {
-            swipe.start { step in turnSpace(step) }
-            // A video docked in the full sidebar has no place here.
-            browserManager.sidebarPiPSidebarHidden(in: windowState)
-        }
+        .onAppear { swipe.start { step in turnSpace(step) } }
         .onChange(of: playingElsewhere, initial: true) { _, id in if let id { mediaID = id } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { if let video = windowState.sidebarPiPController { SidebarPiPRailDrop(controller: video) } }
         // With the buttons away the first cell starts level with the page beside it.
         .padding(.top, buttonsAway ? NookDesign.Spacing.md : Self.buttonsHeight + menuBarCover)
         .padding(.bottom, NookDesign.Spacing.sm)
@@ -233,7 +230,15 @@ struct IconSidebar: View {
     @ViewBuilder
     private var cards: some View {
         let playing = mediaID.flatMap { tabs.session(for: $0) }
-        if let playing, playing.itemID != windowState.selectedItemID, playing.hasPlayingAudio || playing.hasPlayingVideo || playing.hasAudioContent {
+        let video = windowState.sidebarPiPController
+        if let video, video.isDocked {
+            card(.video, title: "Video", symbol: "video") { SidebarPiPCard(controller: video) }
+        } else if let video, video.isFloating, video.isDragging {
+            SidebarPiPSlot(controller: video)
+        }
+        // The docked video's own cell holds its controls.
+        if let playing, playing.itemID != windowState.selectedItemID, !(video?.isDocked == true && video?.itemID == playing.itemID),
+           playing.hasPlayingAudio || playing.hasPlayingVideo || playing.hasAudioContent {
             card(.media, title: "Media", symbol: "speaker.wave.2.fill") { MediaControlsView() }
         }
         if pendingPassword {

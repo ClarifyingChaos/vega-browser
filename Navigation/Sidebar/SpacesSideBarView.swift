@@ -149,10 +149,13 @@ struct SpacesSideBarView: View {
                 .padding(.horizontal, NookDesign.Spacing.sidebarInset)
                 .padding(.bottom, NookDesign.Spacing.sidebarInset)
 
-            // Video left playing in another tab, directly above the media controls
-            SidebarPiPView()
-                .environmentObject(browserManager)
-                .environment(windowState)
+            // Video left playing in another tab, directly above the media controls. The icon sidebar has its own cell:
+            // drawn there as well, this one showed as a slim pill and took the drag's drop zone.
+            if !windowState.showsIconSidebar(nookSettings) {
+                SidebarPiPView()
+                    .environmentObject(browserManager)
+                    .environment(windowState)
+            }
 
             if !windowState.isIncognito, let agent = tabs.agentSpaceID, windowState.spaceID != agent,
                !tabs.displayOrder(inSpace: agent).isEmpty {

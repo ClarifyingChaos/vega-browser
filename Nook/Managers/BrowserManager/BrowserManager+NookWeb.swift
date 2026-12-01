@@ -214,7 +214,7 @@ extension BrowserManager: TabEventObserver {
 
         // FORK: the site's own choice wins over the setting.
         guard (SitePreferences.shared.prefs(for: previous?.url.host).autoPiP ?? nookSettings?.autoPictureInPicture) == true,
-            let previous, previous.hasPlayingVideo, previous.hasPlayingAudio,
+            let previous, previous.isPlayingVideoWithSound,
             !previous.isPrivate, !previous.hasPiPActive,
             // Another window or the other split pane may still be showing it.
             !tabs.isVisibleInAnyWindow(previous.itemID),
@@ -222,15 +222,15 @@ extension BrowserManager: TabEventObserver {
             // A video already in picture-in-picture keeps it, and so does one playing in its tab.
             !windows.contains(where: { $0.sidebarPiPController?.isShowing == true }),
             !tabs.sessions.contains(where: {
-                $0 !== previous && $0 !== session && ($0.hasPiPActive || ($0.hasPlayingVideo && $0.hasPlayingAudio))
+                $0 !== previous && $0 !== session && ($0.hasPiPActive || $0.isPlayingVideoWithSound)
             })
         else { return }
 
         guard let webView = getWebView(for: previous.itemID, in: windowState.id) ?? previous.assignedWebView
         else { return }
 
-        // No sidebar means nothing to anchor to, so fall back to the system PiP window.
-        guard windowState.showsVideoDock(nookSettings), let controller = windowState.sidebarPiPController else {
+        // Vega's player, which floats where there is no sidebar to dock in; the system's window only where it cannot.
+        guard let controller = windowState.sidebarPiPController else {
             PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true)
             return
         }
@@ -246,13 +246,10 @@ extension BrowserManager: TabEventObserver {
         }
     }
 
-    /// A hidden sidebar has nowhere to dock, so a docked video carries on in the system window.
+    /// A hidden sidebar has nowhere to dock, so a docked video floats.
     func sidebarPiPSidebarHidden(in windowState: BrowserWindowState) {
-        guard let controller = windowState.sidebarPiPController, controller.isDocked,
-            let session = controller.session, let webView = controller.webView
-        else { return }
-        controller.exit()
-        PiPManager.shared.enterAutomatically(session, webView: webView, screened: false)
+        guard let controller = windowState.sidebarPiPController, controller.isDocked else { return }
+        controller.popOut(remember: false)
     }
 
     /// The video follows the focused window, docked or floating, so its drop zone is always here.
@@ -261,7 +258,7 @@ extension BrowserManager: TabEventObserver {
             let source = windowRegistry?.windows.values.compactMap(\.sidebarPiPController)
                 .first(where: { $0 !== target && $0.isShowing }),
             source.session?.isPrivate == false, source.isReady,
-            source.isFloating || windowState.showsVideoDock(nookSettings)
+            source.isFloating || windowState.isSidebarVisible
         else { return }
         target.adopt(from: source)
     }
