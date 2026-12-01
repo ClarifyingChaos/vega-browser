@@ -14,7 +14,8 @@ permissions:
 jobs:
   check:
     name: Convert the live lists
-    runs-on: macos-26
+    # Linux: nothing here is Apple-only, and GitHub often had no macOS machine to give.
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout code
