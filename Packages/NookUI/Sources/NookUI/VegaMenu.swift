@@ -527,10 +527,14 @@ final class MenuLevel {
                 guard let self else { return event }
                 if event.type == .keyDown { return self.deepest.key(event) ? nil : event }
                 if self.holds(event.window) { return event }
+                // As with a macOS menu, nothing behind it scrolls and scrolling leaves it open: a trackpad sends
+                // scroll events from fingers only resting or lifting, which closed the menu their click had opened.
+                // Those, with no distance, still reach the view that is tracking the fingers.
+                if event.type == .scrollWheel { return event.scrollingDeltaX == 0 && event.scrollingDeltaY == 0 ? event : nil }
                 self.close()
                 // As with a macOS menu, the click that closes one does nothing else.
                 if event.type == .leftMouseDown { NSEvent.swallowRelease() }
-                return event.type == .scrollWheel ? event : nil
+                return nil
             }
         }) { monitors.append(monitor) }
         if let monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in

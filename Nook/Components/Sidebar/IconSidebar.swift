@@ -131,7 +131,7 @@ struct IconSidebar: View {
                 // As wide as its tiles, so the space around them is the same on both sides.
                 let columns = items.isEmpty ? 4 : min(4, max(items.count, 2))
                 let width = CGFloat(columns) * Self.favoriteWidth + CGFloat(columns - 1) * NookDesign.Spacing.favoriteGap
-                flyoutList(title: "Favorites", width: width + NookDesign.Spacing.md * 2) {
+                flyoutList(width: width + NookDesign.Spacing.md * 2) {
                     // Dragged and dropped as the full sidebar's tiles are: reorder here, or out into the list.
                     NookDropZoneHostView(zoneID: .favorites(spaceID: spaceID),
                                          layout: .grid(count: items.count, columns: columns), manager: drag,
@@ -445,13 +445,15 @@ struct IconSidebar: View {
         .frame(height: NookDesign.Tab.height)
     }
 
-    /// A titled list that scrolls only when it is taller than its limit.
-    private func flyoutList<Rows: View>(title: String, width: CGFloat = IconSidebar.flyoutWidth, @ViewBuilder rows: () -> Rows) -> some View {
+    /// A list, titled where its rows need it, that scrolls only when it is taller than its limit.
+    private func flyoutList<Rows: View>(title: String? = nil, width: CGFloat = IconSidebar.flyoutWidth, @ViewBuilder rows: () -> Rows) -> some View {
         let content = VStack(alignment: .leading, spacing: NookDesign.Spacing.rowGap) {
-            Text(title).font(NookDesign.Font.captionStrong).foregroundStyle(.secondary)
-                .lineLimit(1)
-                .padding(.horizontal, NookDesign.Tab.iconInset)
-                .padding(.bottom, NookDesign.Spacing.xs)
+            if let title {
+                Text(title).font(NookDesign.Font.captionStrong).foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, NookDesign.Tab.iconInset)
+                    .padding(.bottom, NookDesign.Spacing.xs)
+            }
             rows()
         }
         .padding(NookDesign.Spacing.md)

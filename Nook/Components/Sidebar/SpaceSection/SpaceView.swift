@@ -33,7 +33,6 @@ struct SpaceView: View {
     @Environment(\.nookSettings) private var nookSettings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isNewTabHovering = false
-    @State private var isTitleHovering = false
     @State private var isUserScrolling = false
     @State private var showsScrollIndicator = false
     @Environment(\.colorScheme) private var colorScheme
@@ -213,16 +212,8 @@ struct SpaceView: View {
                 windowState.multiSelection.clear()
                 withAnimation(NookDesign.Motion.spring) { tabs.setPinnedCollapsed(!collapsed, space: spaceID) }
             }) {
-                // As the title row: a chevron under the pointer when there is something to fold.
-                if isTitleHovering, !inside.isEmpty {
-                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
-                        .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                } else {
-                    spaceMark
-                }
+                spaceMark
             }
-            .onHoverTracking { isTitleHovering = $0 }
             .padding(.vertical, NookDesign.Tab.verticalInset)
             .accessibilityValue(collapsed ? "Closed" : "Open")
         }
