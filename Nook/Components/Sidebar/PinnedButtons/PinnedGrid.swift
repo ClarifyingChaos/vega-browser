@@ -171,39 +171,9 @@ private struct PinnedTile: View {
 
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
-    @Environment(WindowRegistry.self) private var windowRegistry
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.nookSettings) private var settings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
 
     private var tabs: TabsController { browserManager.tabs }
-
-    /// Tile colors from the chrome the sidebar actually shows: the theme stop or the accent's
-    /// gradient top, blended toward the window background as the chrome blends it.
-    private var tileColors: SpaceTheme.TileColors? {
-        guard !windowState.isIncognito, let space = tabs.space(spaceID), !space.isAgent else { return nil }
-        let isActive = windowRegistry.activeWindowId == windowState.id
-        let scheme = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        func blend(_ base: NSColor, toward amount: Double) -> ThemeRGB? {
-            var out: NSColor?
-            scheme?.performAsCurrentDrawingAppearance {
-                out = base.blended(withFraction: amount, of: .windowBackgroundColor)?.usingColorSpace(.sRGB)
-            }
-            guard let c = out else { return nil }
-            return ThemeRGB(r: Double(c.redComponent), g: Double(c.greenComponent), b: Double(c.blueComponent))
-        }
-        if let theme = space.theme {
-            let resolved = theme.resolve(systemDark: colorScheme == .dark, dimmed: !isActive)
-            guard let stop = resolved.stops.first else { return nil }
-            let opacity = reduceTransparency || !settings.themeTranslucency ? 1 : NookDesign.Surface.themeTintOpacity(intensity: theme.intensity)
-            let base = NSColor(srgbRed: stop.r, green: stop.g, blue: stop.b, alpha: 1)
-            guard let chrome = blend(base, toward: 1 - opacity) else { return nil }
-            return SpaceTheme.tileColors(chrome: chrome, dark: resolved.isDark)
-        }
-        guard let chrome = blend(NSColor(space.accentColor), toward: isActive ? 0.55 : 0.8) else { return nil }
-        return SpaceTheme.tileColors(chrome: chrome, dark: colorScheme == .dark)
-    }
 
     var body: some View {
         let session = tabs.session(for: item.id)
@@ -222,9 +192,6 @@ private struct PinnedTile: View {
                 isUnloaded: session?.isUnloaded ?? true,
                 hasLeftPinnedURL: tabs.hasLeftHome(item.id),
                 onResetToPinnedURL: { tabs.resetToHome(item.id) },
-                colors: tileColors,
-                glowHost: tileColors == nil ? nil : item.url.flatMap(FaviconCache.key),
-                isDimmed: windowRegistry.activeWindowId != windowState.id,
                 action: {
                     FavoritePreview.shared.dismiss()
                     tabs.select(item.id, in: windowState)

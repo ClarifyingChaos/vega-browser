@@ -93,7 +93,7 @@ struct URLBarView: View {
         .background {
             RoundedRectangle(cornerRadius: NookDesign.Tab.radius, style: .continuous)
                 .fill(splitItemID != nil ? .clear
-                      : isHovering ? palette?.fieldHover ?? NookDesign.Surface.fieldHover : palette?.field ?? NookDesign.Surface.field)
+                      : isHovering ? palette?.tileHover ?? NookDesign.Surface.fieldHover : palette?.tile ?? NookDesign.Surface.field)
         }
         // FORK: the load tint, in the space's colour (see PageLoadingProgressBar).
         .background(alignment: .leading) {

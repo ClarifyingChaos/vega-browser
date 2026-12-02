@@ -28,9 +28,8 @@ public struct EmptyWebsiteView: View {
                 let accent = windowState.isIncognito ? NookDesign.Surface.incognitoAccent : (space?.accentColor ?? actions?.accentColor ?? .accentColor)
                 let isActive = windowRegistry.activeWindowId == windowState.id
 
-                let theme = windowState.isIncognito ? nil : windowState.spaceDraftTheme ?? space?.theme
-                let vivid = !windowState.isIncognito && space?.isAgent != true
-                SpaceChromeBackground(theme: theme, accent: accent, isActive: isActive, vivid: vivid)
+                let theme = windowState.isIncognito ? nil : windowState.spaceDraftTheme ?? space?.chromeTheme
+                SpaceChromeBackground(theme: theme, accent: accent, isActive: isActive)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .nookElevation(.raised)
                     .animation(NookDesign.Motion.standard, value: isActive)

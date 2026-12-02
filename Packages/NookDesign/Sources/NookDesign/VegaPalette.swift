@@ -23,13 +23,6 @@ public struct VegaPalette: Sendable {
         grey = cam.chroma < 8
     }
 
-    /// The ground a window is painted in. `strength`, 0 to 1, is how much of the space's hue it carries; at 0.65, where it
-    /// starts, it is the surface every panel has.
-    public func ground(_ tone: Double, strength: Double) -> (red: Double, green: Double, blue: Double) {
-        let s = min(max(strength, 0), 1)
-        return Cam16.solve(hue: hue, chroma: grey ? 0 : s <= 0.65 ? 8 * s / 0.65 : 8 + 28 * (s - 0.65) / 0.35, tone: tone)
-    }
-
     /// sRGB, 0 to 1.
     public func tone(_ role: Role, _ tone: Double) -> (red: Double, green: Double, blue: Double) {
         switch role {

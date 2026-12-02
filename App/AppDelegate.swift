@@ -60,12 +60,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
     static let betaKey = "fork.updates.beta"
 
-    lazy var updaterController: SPUStandardUpdaterController = {
-        return SPUStandardUpdaterController(
-            // FORK: on, with Vega's own feed (GitHub Pages) and EdDSA key; releases come from
-            // scripts/release.sh, so an update never brings upstream Nook in.
-            startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
-    }()
+    /// FORK: on, with Vega's own feed (GitHub Pages) and EdDSA key; releases come from scripts/release.sh, so an update never
+    /// brings upstream Nook in. Its dialog is Vega's own (`VegaUpdateDriver`), not Sparkle's.
+    lazy var updaterController: VegaUpdaterController = VegaUpdaterController(delegate: self)
 
     // MARK: - Application Lifecycle
 

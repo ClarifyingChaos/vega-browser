@@ -198,7 +198,6 @@ struct LibraryPanel: View {
                 .padding(.top, NookDesign.Spacing.sidebarTop)
                 // The library sits on the space's colour, so its words take the sidebar's.
                 .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) })
-                .spaceThemeAppearance(theme)
                 // Trails the browser in, so it reads as underneath, fading in as it comes. No blur or
                 // scale: those flatten the AppKit views inside into a picture (see LibraryFade).
                 .offset(x: (onRight ? 1 : -1) * (width - shown) * 0.3)
@@ -206,11 +205,6 @@ struct LibraryPanel: View {
                 .frame(maxWidth: .infinity, alignment: onRight ? .trailing : .leading)
                 .transition(.identity)
         }
-    }
-
-    private var theme: SpaceTheme? {
-        guard !windowState.isIncognito, let spaceID = windowState.spaceID, spaceID != tabs.agentSpaceID else { return nil }
-        return tabs.space(spaceID)?.theme
     }
 }
 

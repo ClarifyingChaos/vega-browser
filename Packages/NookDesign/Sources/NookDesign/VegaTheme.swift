@@ -38,15 +38,6 @@ private final class ToneCache: @unchecked Sendable {
 }
 
 public extension Color {
-    /// This space colour's window ground: see `VegaPalette.ground`.
-    func ground(dark: Bool, strength: Double, depth: Double = 0) -> Color {
-        let c = resolve(in: EnvironmentValues())
-        return ToneCache.shared.colour("\(c.red) \(c.green) \(c.blue) ground \(dark) \(strength) \(depth)") {
-            let t = VegaPalette(red: Double(c.red), green: Double(c.green), blue: Double(c.blue)).ground(dark ? 17 + 10 * depth : min(99, 94 - 8 * depth), strength: strength)
-            return Color(.sRGB, red: t.red, green: t.green, blue: t.blue)
-        }
-    }
-
     /// One tone of this space colour: see `VegaPalette`.
     func tone(_ role: VegaPalette.Role, _ tone: Double) -> Color {
         let c = resolve(in: EnvironmentValues())

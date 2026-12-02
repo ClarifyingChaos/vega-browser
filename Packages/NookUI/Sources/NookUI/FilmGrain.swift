@@ -3,111 +3,61 @@
 //  FilmGrain.swift
 //  NookUI
 //
-//  The four noise textures of a space theme (grain, sand, denim, tweed): each made once with
-//  Core Image as black and white specks of varying alpha, so tiling it over a color adds texture
-//  without graying the color, and drawn one texture pixel to one screen pixel.
+//  Film grain for a portrait capture: made once with Core Image as black and white specks of varying alpha, so tiling it over
+//  a color adds texture without graying the color, and drawn one texture pixel to one screen pixel.
 //
 
 import CoreImage
 import Foundation
 import SwiftUI
-import NookTabsCore
 
 public struct FilmGrain: View {
     let opacity: Double
-    let overlay: SpaceTheme.Overlay
-    let blend: BlendMode
-    let scale: CGFloat?
     @Environment(\.displayScale) private var displayScale
     @State private var tile: CGImage?
 
-    /// `scale` overrides the display's backing scale, so a noise pixel lands on a screen pixel;
-    /// an export rendered at 2x passes 2. A theme's chrome passes `.normal`.
-    public init(opacity: Double, overlay: SpaceTheme.Overlay = .grain, blend: BlendMode = .softLight, scale: CGFloat? = nil) {
-        self.opacity = opacity
-        self.overlay = overlay
-        self.blend = blend
-        self.scale = scale
-    }
+    public init(opacity: Double) { self.opacity = opacity }
 
     public var body: some View {
         // A stack, not a Group: the task has to run while there is no texture to show.
         ZStack {
-            if let tile = tile ?? Self.cache.tile(overlay) {
-                Image(decorative: tile, scale: scale ?? displayScale)
+            if let tile = tile ?? Self.cache.tile {
+                Image(decorative: tile, scale: displayScale)
                     .resizable(resizingMode: .tile)
-                    .blendMode(blend)
+                    .blendMode(.softLight)
                     .opacity(opacity)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: overlay) { tile = await Self.cache.load(overlay) }
+        .task { tile = await Self.cache.load() }
     }
 
-    /// Textures are made off the main thread, once each; nothing draws until one is ready.
+    /// The texture is made off the main thread, once; nothing draws until it is ready.
     private final class Cache: @unchecked Sendable {
         private let lock = NSLock()
-        private var tiles: [SpaceTheme.Overlay: CGImage] = [:]
+        private var made: CGImage?
 
-        func tile(_ overlay: SpaceTheme.Overlay) -> CGImage? {
-            lock.lock(); defer { lock.unlock() }
-            return tiles[overlay]
-        }
+        var tile: CGImage? { lock.withLock { made } }
 
-        func load(_ overlay: SpaceTheme.Overlay) async -> CGImage? {
-            if let cached = tile(overlay) { return cached }
-            let made = await Task.detached(priority: .utility) { FilmGrain.make(overlay) }.value
-            if let made { lock.lock(); tiles[overlay] = made; lock.unlock() }
-            return made
+        func load() async -> CGImage? {
+            if let tile { return tile }
+            let new = await Task.detached(priority: .utility) { FilmGrain.make() }.value
+            if let new { lock.withLock { made = new } }
+            return new
         }
     }
 
     private static let cache = Cache()
 
-    // Texture sizes follow Arc's assets (grain 155, sand 96, denim 300, tweed 128) at 2x.
-    nonisolated private static func make(_ overlay: SpaceTheme.Overlay) -> CGImage? {
-        let size: Int
-        let gray: CIImage
+    nonisolated private static func make() -> CGImage? {
         guard let infinite = CIFilter(name: "CIRandomGenerator")?.outputImage else { return nil }
+        let size = 256
         // One tile of noise repeated forever: a blur of it is periodic, so the cropped center tiles seamlessly.
-        func wrapped(_ size: Int) -> CIImage {
-            infinite.cropped(to: CGRect(x: 0, y: 0, width: size, height: size)).applyingFilter("CIAffineTile")
-        }
-        let random = infinite
-        switch overlay {
-        case .grain:
-            size = 256
-            // A little blur, so a speck is softer than a pixel, as Arc's is.
-            gray = wrapped(size)
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.6])
-                .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.8])
-        case .sand:
-            // Clumped speckle: noise blurred a little, then pushed back to full contrast.
-            size = 192
-            gray = wrapped(size)
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.8])
-                .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 3])
-        case .denim:
-            // A diagonal twill: noise smeared along 45 degrees.
-            size = 300
-            gray = wrapped(size)
-                .applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: 5, kCIInputAngleKey: Double.pi / 4])
-                .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 3.5])
-        case .tweed:
-            // A woven check: two stripe sets crossed, roughened by noise. 4 px stripes divide the tile.
-            size = 128
-            let stripes = CIFilter(name: "CIStripesGenerator", parameters: [
-                "inputWidth": 4, "inputSharpness": 0.8,
-                "inputColor0": CIColor(red: 1, green: 1, blue: 1), "inputColor1": CIColor(red: 0, green: 0, blue: 0),
-            ])?.outputImage ?? random
-            let across = stripes.transformed(by: CGAffineTransform(rotationAngle: .pi / 2))
-            let weave = stripes.applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: across])
-                .applyingFilter("CIColorControls", parameters: [kCIInputContrastKey: 1.4])
-            let rough = random.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.2])
-            gray = weave.applyingFilter("CIMultiplyBlendMode", parameters: [kCIInputBackgroundImageKey: rough])
-                .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: 0.35, kCIInputContrastKey: 1.5])
-        }
+        // A little blur, so a speck is softer than a pixel.
+        let gray = infinite.cropped(to: CGRect(x: 0, y: 0, width: size, height: size)).applyingFilter("CIAffineTile")
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.6])
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.8])
         let rect = CGRect(x: 0, y: 0, width: size, height: size)
         let rowBytes = size * 4
         var pixels = [UInt8](repeating: 0, count: rowBytes * size)

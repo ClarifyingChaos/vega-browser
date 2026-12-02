@@ -239,7 +239,7 @@ extension TabTree {
             target.accentHex = accentHex
             // An accent picked elsewhere (Settings > Spaces) moves the theme's color with it.
             if target.theme != nil, target.accentHex != spaces[id]?.accentHex {
-                target.theme?.points = SpaceTheme(accentHex: accentHex).points
+                target.theme?.points[0] = SpaceTheme(accentHex: accentHex).points[0]
             }
         }
         guard target != spaces[id] else { return Change() }

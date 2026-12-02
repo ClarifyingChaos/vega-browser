@@ -141,6 +141,7 @@ private struct NookDragPreviewContent: View {
             .nookElevation(.dialog)
             .padding(inset)
         }
+        .sidebarPalette(for: nil, draft: manager.draggedTheme)
         .environment(\.colorScheme, manager.draggedColorScheme)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

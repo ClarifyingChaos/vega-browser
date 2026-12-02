@@ -54,16 +54,10 @@ public final class NookSettingsService {
     private let webSearchContextSizeKey = "settings.webSearchContextSize"
     private let favoritePreviewsKey = "settings.favoritePreviews"
     private let archiveAfterKey = "settings.archiveAfter"
-    private let themeTranslucencyKey = "settings.themeTranslucency"
-    private let chromeGlassKey = "settings.chromeGlass"
-    private let glassFrostKey = "settings.glassFrost"
-    private let glassColourKey = "settings.glassColour"
     private let windowButtonStyleKey = "settings.windowButtonStyle"
     private let sidebarIconsOnlyKey = "settings.sidebarIconsOnly"
     private let searchPageTextInHistoryKey = "settings.searchPageTextInHistory"
     private let hideWebContentBorderKey = "settings.hideWebContentBorder"
-    private let sidebarStrengthLightKey = "settings.sidebarStrengthLight"
-    private let sidebarStrengthDarkKey = "settings.sidebarStrengthDark"
     private let siteSearchEntriesKey = "settings.siteSearchEntries"
     private let didFinishOnboardingKey = "settings.didFinishOnboarding"
     private let tabLayoutKey = "settings.tabLayout"
@@ -456,29 +450,6 @@ public final class NookSettingsService {
         }
     }
     
-    /// Themed spaces let the desktop show through (Arc). Off by default: the blur costs
-    /// WindowServer about 6% of a core while anything moves behind the window.
-    public var themeTranslucency: Bool {
-        didSet {
-            userDefaults.set(themeTranslucency, forKey: themeTranslucencyKey)
-        }
-    }
-
-    /// Liquid Glass chrome: the desktop through the window, frosted and tinted with the space's colour.
-    public var chromeGlass: Bool {
-        didSet { userDefaults.set(chromeGlass, forKey: chromeGlassKey) }
-    }
-
-    /// How frosted the glass is, 0 (clear) to 1.
-    public var glassFrost: Double {
-        didSet { userDefaults.set(glassFrost, forKey: glassFrostKey) }
-    }
-
-    /// How much of the space's colour the glass carries, 0 to 1.
-    public var glassColour: Double {
-        didSet { userDefaults.set(glassColour, forKey: glassColourKey) }
-    }
-
     public var windowButtonStyle: WindowButtonStyle {
         didSet { userDefaults.set(windowButtonStyle.rawValue, forKey: windowButtonStyleKey) }
     }
@@ -507,16 +478,6 @@ public final class NookSettingsService {
         didSet {
             userDefaults.set(searchPageTextInHistory, forKey: searchPageTextInHistoryKey)
         }
-    }
-
-    /// How much of the space's colour the light sidebar carries, 0.4 (palest that still reads) to 1.
-    public var sidebarStrengthLight: Double {
-        didSet { userDefaults.set(sidebarStrengthLight, forKey: sidebarStrengthLightKey) }
-    }
-
-    /// The same for the dark sidebar, 0 to 1.
-    public var sidebarStrengthDark: Double {
-        didSet { userDefaults.set(sidebarStrengthDark, forKey: sidebarStrengthDarkKey) }
     }
 
     /// The inset, rounded corners and shadow around the web view.
@@ -711,12 +672,6 @@ public final class NookSettingsService {
             webSearchContextSizeKey: "medium",
             favoritePreviewsKey: true,
             archiveAfterKey: 12,
-            themeTranslucencyKey: false,
-            chromeGlassKey: false,
-            glassFrostKey: 0.5,
-            glassColourKey: 0.6,
-            sidebarStrengthLightKey: 0.65,
-            sidebarStrengthDarkKey: 0.65,
             windowButtonStyleKey: WindowButtonStyle.standard.rawValue,
             sidebarIconsOnlyKey: false,
             searchPageTextInHistoryKey: true,
@@ -862,15 +817,9 @@ public final class NookSettingsService {
         self.webSearchContextSize = userDefaults.string(forKey: webSearchContextSizeKey) ?? "medium"
         self.favoritePreviews = userDefaults.bool(forKey: favoritePreviewsKey)
         self.archiveAfter = userDefaults.integer(forKey: archiveAfterKey)
-        self.themeTranslucency = userDefaults.bool(forKey: themeTranslucencyKey)
-        self.chromeGlass = userDefaults.bool(forKey: chromeGlassKey)
-        self.glassFrost = userDefaults.double(forKey: glassFrostKey)
-        self.glassColour = userDefaults.double(forKey: glassColourKey)
         self.windowButtonStyle = WindowButtonStyle(rawValue: userDefaults.string(forKey: windowButtonStyleKey) ?? "") ?? .standard
         self.sidebarIconsOnly = userDefaults.bool(forKey: sidebarIconsOnlyKey)
         self.searchPageTextInHistory = userDefaults.bool(forKey: searchPageTextInHistoryKey)
-        self.sidebarStrengthLight = userDefaults.double(forKey: sidebarStrengthLightKey)
-        self.sidebarStrengthDark = userDefaults.double(forKey: sidebarStrengthDarkKey)
         self.hideWebContentBorder = userDefaults.bool(forKey: hideWebContentBorderKey)
         self.tabLayout = TabLayout(rawValue: userDefaults.string(forKey: tabLayoutKey) ?? TabLayout.sidebar.rawValue) ?? .sidebar
         self.appearanceMode = AppearanceMode(rawValue: userDefaults.string(forKey: appearanceModeKey) ?? AppearanceMode.system.rawValue) ?? .system

@@ -88,10 +88,6 @@ public enum NookDesign {
         public static let bar: CGFloat = 40             // find, zoom, toast, translate, PDF
         public static let barControl: CGFloat = 32      // what a bar holds
         public static let menuRow: CGFloat = 32        // a menu's rows, site controls' rows, command results
-        public static let favoriteBorder: CGFloat = 2  // the selected favorite's edge
-        public static let favoriteGlowScale: CGFloat = 2   // pixels per point of the blurred favicon behind a tile
-        public static let favoriteGlowBlur: CGFloat = 0.25 // its blur radius as a fraction of the tile
-        public static let themeKnob: CGFloat = 56      // the theme editor's noise knob
         public static let favicon: CGFloat = 16
         public static let essentialsTile: CGFloat = 44
         public static let essentialsFavicon: CGFloat = 20
@@ -382,16 +378,6 @@ public enum NookDesign {
             Color.primary.opacity(normal)
             #endif
         }
-        /// A selected favorite tile's fill, as Arc draws it: white, halved in an inactive window.
-        public static func favoriteSelectedFill(dark: Bool, dimmed: Bool) -> Color {
-            Color.white.opacity((dark ? 0.45 : 0.8) * (dimmed ? 0.5 : 1))
-        }
-        /// Opacity of the blurred favicon behind a favorite tile.
-        public static func favoriteGlowOpacity(dark: Bool, hovered: Bool, dimmed: Bool) -> Double {
-            if dimmed { return 0 }
-            return dark ? (hovered ? 0.3 : 0.2) : (hovered ? 0.1 : 0)
-        }
-        public static let favoriteDimmedBorderOpacity: Double = 0.2
         public static let dropBorderIdle = Color.secondary.opacity(0.3)    // dashed empty-state drop target
         public static let dropBorderActive = Color.primary.opacity(0.4)    // dashed drop target while dragging
         /// Destructive action fill. Kept at the value the dialog buttons shipped with.
@@ -424,11 +410,6 @@ public enum NookDesign {
                 Color(hex: "#0D1A38"), Color(hex: "#0A142C"), Color(hex: "#060D1F"),
             ])
         public static let grainOpacity: Double = 0.08         // film grain over a fixed backdrop
-        /// A space theme's noise at the knob's maximum: as faint as Arc's, about 6% of the ground's own brightness.
-        public static func themeGrainOpacity(dark: Bool) -> Double { dark ? 0.06 : 0.14 }
-        /// A space theme's color over the blurred desktop: mostly see-through at the slider's
-        /// left end, nearly solid at its right.
-        public static func themeTintOpacity(intensity: Double) -> Double { 0.3 + 0.62 * intensity }
         public static let agentFrameWidth: CGFloat = 3        // frame around the Agent space's page
 
         #if os(macOS)

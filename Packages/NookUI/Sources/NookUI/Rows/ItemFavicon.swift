@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import NookDesign
 import NookTabsCore
 import NookWeb
 
@@ -105,6 +106,7 @@ public struct ItemFavicon: View {
 private struct CrispIcon: View {
     let source: PlatformImage
     @Environment(\.displayScale) private var scale
+    @Environment(\.nookSidebarPalette) private var palette
     @State private var edge: CGFloat = 0
 
     var body: some View {
@@ -113,10 +115,43 @@ private struct CrispIcon: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { edge = $0 }
             .overlay {
                 if edge > 0 {
-                    Image(nsImage: source.resampled(pixels: Int((edge * scale).rounded()), scale: scale))
-                        .clipShape(RoundedRectangle(cornerRadius: edge * 0.22, style: .continuous)) // FORK: rounded icons
+                    let plate = palette.flatMap { SpaceChrome.hides(IconPixels.of(source), on: $0.backdrop) ? $0.plate : nil }
+                    // On a plate it is smaller, so its own edge is seen on it.
+                    let side = plate == nil ? edge : edge * 0.76
+                    Image(nsImage: source.resampled(pixels: Int((side * scale).rounded()), scale: scale))
+                        .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)) // FORK: rounded icons
+                        .frame(width: edge, height: edge)
+                        .background(plate ?? .clear, in: RoundedRectangle(cornerRadius: edge * 0.22, style: .continuous))
                 }
             }
+    }
+}
+
+/// An icon as a few pixels' luminance and alpha, worked out once per image.
+@MainActor
+private enum IconPixels {
+    private final class Box { let pixels: [(luminance: Double, alpha: Double)]; init(_ pixels: [(luminance: Double, alpha: Double)]) { self.pixels = pixels } }
+    private static let cache: NSCache<NSImage, Box> = { let cache = NSCache<NSImage, Box>(); cache.countLimit = 300; return cache }()
+
+    static func of(_ image: NSImage) -> [(luminance: Double, alpha: Double)] {
+        if let box = cache.object(forKey: image) { return box.pixels }
+        let side = 24
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        var pixels: [(luminance: Double, alpha: Double)] = []
+        if let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil), let sRGB = CGColorSpace(name: CGColorSpace.sRGB) {
+            bytes.withUnsafeMutableBytes { buffer in
+                CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: sRGB,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+            }
+            pixels = stride(from: 0, to: bytes.count, by: 4).map { i in
+                let alpha = Double(bytes[i + 3]) / 255
+                func channel(_ offset: Int) -> Double { alpha > 0 ? min(1, Double(bytes[i + offset]) / 255 / alpha) : 0 }
+                return (ThemeRGB(r: channel(0), g: channel(1), b: channel(2)).luminance, alpha)
+            }
+        }
+        cache.setObject(Box(pixels), forKey: image)
+        return pixels
     }
 }
 #endif

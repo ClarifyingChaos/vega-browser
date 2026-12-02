@@ -6,6 +6,28 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.14 (2026-12-03)
+
+### Changes
+
+- **Space colors:** pick one or two colors for each space, each on its own, and one of five gradients: Plain, Fade, Diagonal, Glow or Mesh.
+- **Settings > Appearance:** space colors are rows on the page: number of colors, colors, gradient and intensity. Light or dark is set once, by Theme.
+- **Edit Theme Color:** right-click the sidebar. The dialog has Vega's own look, and either color can be dragged anywhere.
+- **Intensity** sets how much of the desktop shows through. With Reduce Transparency on, it sets how strong the color is.
+- **Update dialog:** Vega's own. Install now, be reminded later or skip. What's New has its own page, and the dialog can be dragged.
+- Liquid Glass, grain, Frost, Glass colour, Colour strength and Translucent space themes are gone.
+
+### Fixes
+
+- **Space colors:** every color and gray looks different, and the favorites, address bar, folders, icons and selected tab follow it.
+- **Text and icons** can be read on every color, on any wallpaper. A site icon that blends in gets a light or dark square.
+- **Appearance:** settings no longer turn each other off.
+- **Theme:** going back to System from Light or Dark changes the main window too.
+
+### Privacy and security
+
+- Update checks send nothing about your Mac, and updates are still checked against Vega's own signature before they install.
+
 ## Vega 1.9.13 (2026-12-03)
 
 ### Changes

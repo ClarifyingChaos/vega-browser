@@ -23,7 +23,6 @@ struct SpacesSideBarView: View {
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
-    @Environment(\.nookBaseColorScheme) private var baseColorScheme
     @Environment(WindowRegistry.self) private var windowRegistry
     @Environment(\.nookSettings) var nookSettings
     @Environment(CommandPalette.self) var commandPalette
@@ -41,7 +40,7 @@ struct SpacesSideBarView: View {
         sidebarContent
             .marksSidebarEdge()
             // The parts outside the space pages: title row, address bar, bottom bar and the icon sidebar.
-            .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) })
+            .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme)
             .contentShape(Rectangle())
             // Through a panel's cover: a hidden sidebar is held open by this.
             .onHoverTracking(throughCover: true) { state in
@@ -482,7 +481,7 @@ struct SpacesSideBarView: View {
             .id(space.id)
             Spacer()
         }
-        .modifier(SpaceThemeScope(spaceID: space.id, isIncognito: windowState.isIncognito, base: baseColorScheme))
+        .modifier(SpaceThemeScope(spaceID: space.id, isIncognito: windowState.isIncognito))
         .environment(tabs)
     }
 
@@ -601,37 +600,16 @@ private struct ResizableSpaceFavorites: View {
     }
 }
 
-/// The color scheme the window had before the current space's theme forced one on its chrome.
-private struct BaseColorSchemeKey: EnvironmentKey { static let defaultValue: ColorScheme? = nil }
-
-extension EnvironmentValues {
-    var nookBaseColorScheme: ColorScheme? {
-        get { self[BaseColorSchemeKey.self] }
-        set { self[BaseColorSchemeKey.self] = newValue }
-    }
-}
-
-/// The paging host caches its content; observe theme edits inside each cached page. Each page
-/// takes its own space's forced scheme, so a neighbour mid-swipe is not drawn in the current one's.
+/// The paging host caches its content; observe theme edits inside each cached page.
 private struct SpaceThemeScope: ViewModifier {
     @Environment(TabsController.self) private var tabs
     let spaceID: UUID
     let isIncognito: Bool
-    let base: ColorScheme?
 
     func body(content: Content) -> some View {
         let space = tabs.space(spaceID)
-        let theme = isIncognito || space?.isAgent == true ? nil : space?.theme
         content
-            // Inside the forced scheme below, which decides whether the light colours apply.
             .sidebarPalette(for: isIncognito ? nil : space)
             .environment(\.nookUsesDefaultSpaceTheme, space?.theme == nil)
-            .transformEnvironment(\.colorScheme) { scheme in
-                switch theme?.mode {
-                case .light?: scheme = .light
-                case .dark?: scheme = .dark
-                case .auto?, nil: if let base { scheme = base }
-                }
-            }
     }
 }

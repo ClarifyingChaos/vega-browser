@@ -2,38 +2,40 @@
 
 import SwiftUI
 
-/// The sidebar's colours, drawn from the space's own: white on its colour in light, tints of it in dark.
+/// The sidebar's colours on a space's own: see `SpaceChrome`, which works them out.
 public struct SidebarPalette: Equatable, Sendable {
-    /// The space's colour; everything here is a tone of it.
-    public let accent: Color
-    public let dark: Bool
+    /// A favorite's tile and the address bar.
+    public let tile: Color
+    public let tileHover: Color
+    /// What a folder and the things in it sit on.
+    public let ground: Color
+    public let selection: Color
+    /// Text, and the quieter level under it.
+    public let ink: Color
+    public let second: Color
+    /// Dots, drop outlines and folder icons.
+    public let mark: Color
+    /// The darkest and lightest an icon can find itself on, as luminance.
+    public let backdrop: ClosedRange<Double>
 
-    public init(accent: Color, dark: Bool) {
-        self.accent = accent
-        self.dark = dark
+    public init(tile: Color, tileHover: Color, ground: Color, selection: Color, ink: Color, second: Color, mark: Color, backdrop: ClosedRange<Double>) {
+        self.tile = tile
+        self.tileHover = tileHover
+        self.ground = ground
+        self.selection = selection
+        self.ink = ink
+        self.second = second
+        self.mark = mark
+        self.backdrop = backdrop
     }
 
-    /// The address bar.
-    public var field: Color { accent.tone(.surface, dark ? 31 : 100) }
-    public var fieldHover: Color { accent.tone(.surface, dark ? 36 : 92) }
-    /// A favorite's tile.
-    public var tile: Color { accent.tone(.surface, dark ? 24 : 98) }
-    public var tileHover: Color { accent.tone(.surface, dark ? 31 : 92) }
-    /// What a folder and the things in it sit on.
-    public var ground: Color { accent.tone(.surface, dark ? 11 : 90) }
+    /// Behind an icon that would melt into the sidebar.
+    public var plate: Color { backdrop.upperBound < 0.4 ? .white : Color(white: 0.13) }
     /// A row under the pointer.
-    public var hover: Color { base.opacity(0.08) }
-    public var selection: Color { accent.tone(.selection, dark ? 38 : 84) }
-    public var line: Color { base.opacity(0.10) }
-    private var base: Color { dark ? .white : .black }
-    /// Text, and the quieter two levels under it.
-    public var ink: Color { accent.tone(.ink, dark ? 98 : 8) }
-    public var second: Color { ink.opacity(dark ? 0.66 : 0.72) }
-    public var third: Color { ink.opacity(dark ? 0.5 : 0.6) }
+    public var hover: Color { tile }
+    public var line: Color { ink.opacity(0.14) }
     /// A button that cannot be pressed: faint, but still to be seen on the colour.
     public var disabledOpacity: Double { 0.38 }
-    /// Dots, drop outlines and folder icons, light or dark enough to be seen on the ground.
-    public var mark: Color { accent.tone(.accent, dark ? 75 : 40) }
 }
 
 extension View {
@@ -46,6 +48,6 @@ extension View {
 }
 
 extension EnvironmentValues {
-    /// Nil in private windows, the Agent space, Liquid Glass and anything opened beside the sidebar.
+    /// Nil in private windows, the Agent space and anything opened beside the sidebar.
     @Entry public var nookSidebarPalette: SidebarPalette?
 }

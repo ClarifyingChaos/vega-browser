@@ -17,7 +17,6 @@ public struct SettingsAppearanceTab: View {
     @Environment(TabsController.self) private var tabs
     @Environment(\.colorScheme) private var colorScheme
     @State private var chosen: UUID?
-    @State private var editingTheme = false
 
     public init() {}
 
@@ -45,7 +44,6 @@ public struct SettingsAppearanceTab: View {
 
     private var form: some View {
         @Bindable var settings = nookSettings
-        let dark = shown == .dark
         return Form {
             #if os(macOS)
             Section {
@@ -67,23 +65,6 @@ public struct SettingsAppearanceTab: View {
             // Every other row is about the Mac window: a sidebar side, the floating URL bar, a hover
             // preview. None has a touch meaning.
             #if os(macOS)
-            Section(dark ? "Dark sidebar" : "Light sidebar") {
-                VegaPicker("Material", selection: $settings.chromeGlass) {
-                    Text("Standard").tag(false)
-                    Text("Liquid Glass").tag(true)
-                }
-                .vegaRow("Material")
-                if settings.chromeGlass {
-                    slider("Frost", $settings.glassFrost)
-                    slider("Glass colour", $settings.glassColour)
-                } else {
-                    // Below 0.4 the light ground is too pale for its white text.
-                    slider("Colour strength", dark ? $settings.sidebarStrengthDark : $settings.sidebarStrengthLight,
-                           in: dark ? 0...1 : 0.4...1)
-                    Toggle("Translucent space themes", isOn: $settings.themeTranslucency)
-                }
-            }
-
             if let space {
                 spaceSection(space)
             }
@@ -125,47 +106,43 @@ public struct SettingsAppearanceTab: View {
         .formStyle(.vega)
     }
 
-    private func slider(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double> = 0...1) -> some View {
-        VegaSlider(title, value: value, in: range)
-            .frame(width: 240)
-            .vegaRow(title)
-    }
-
     #if os(macOS)
+    @ViewBuilder
     private func spaceSection(_ space: SpaceRecord) -> some View {
-        let theme = space.theme ?? SpaceTheme(accentHex: space.accentHex)
-        // The first change here gives a plain space a theme, as opening the editor and moving something does.
-        func change<Value>(_ path: WritableKeyPath<SpaceTheme, Value>) -> Binding<Value> {
-            Binding(get: { theme[keyPath: path] }, set: { value in
-                var next = theme
-                next[keyPath: path] = value
-                tabs.setTheme(next, forSpace: space.id)
-            })
-        }
-        return Section("Spaces") {
+        let shownTheme = space.chromeTheme ?? SpaceTheme(points: [.center])
+        // The first change here gives a plain space a theme, as opening the dialog and moving something does.
+        let theme = Binding(get: { shownTheme }, set: { tabs.setTheme($0, forSpace: space.id) })
+        let two = shownTheme.points.count > 1
+        Section {
             VegaPicker("Space", selection: Binding(get: { space.id }, set: { chosen = $0 })) {
                 ForEach(spaces) { Text($0.name).tag($0.id) }
             }
             .vegaSegmented(false)
             .vegaRow("Space")
-            SpaceAccentPicker(selectedHex: Binding(get: { space.accentHex }, set: {
-                tabs.updateSpace(space.id, name: nil, icon: nil, accentHex: $0)
-            }))
-            .vegaRow("Colour")
-            slider("Intensity", change(\.intensity))
-            slider("Grain", change(\.grain))
-            VegaPicker("Light or dark for this space", selection: change(\.mode)) {
-                Text("Auto").tag(SpaceTheme.Mode.auto)
-                Text("Light").tag(SpaceTheme.Mode.light)
-                Text("Dark").tag(SpaceTheme.Mode.dark)
+            VegaPicker("Number of colours", selection: Binding(get: { two ? 2 : 1 }, set: { count in
+                var next = shownTheme
+                if count > 1 { next.addColor() } else { next.points = [next.points[0]] }
+                theme.wrappedValue = next
+            })) {
+                Text("1").tag(1)
+                Text("2").tag(2)
             }
-            .vegaRow("Light or dark for this space")
-            LabeledContent("More colours") {
-                Button("Edit theme…") { editingTheme = true }
-                    .vegaPopover(isPresented: $editingTheme, arrowEdge: .trailing) {
-                        SpaceThemeEditor(space: space).id(space.id)
-                    }
+            .vegaRow("Number of colours")
+            ForEach(shownTheme.points.indices, id: \.self) { index in
+                // Read by index only while it is there: a colour removed takes its row with it.
+                ThemeSwatches(point: Binding(get: { theme.wrappedValue.points[min(index, theme.wrappedValue.points.count - 1)] },
+                                             set: { theme.wrappedValue.points[index] = $0 }))
+                    .vegaRow(two ? (index == 0 ? "First colour" : "Second colour") : "Colour")
             }
+            GradientPicker(theme: theme, isDark: shown == .dark)
+                .vegaRow("Gradient")
+            VegaSlider("Intensity", value: theme.intensity)
+                .frame(width: 240)
+                .vegaRow("Intensity")
+        } header: {
+            Text("Space colour")
+        } footer: {
+            Text("To pick any colour by hand, right-click the sidebar and choose Edit Theme Color.")
         }
     }
     #endif

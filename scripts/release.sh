@@ -120,6 +120,9 @@ URL="https://github.com/$REPO/releases/download/$TAG/$DMG_NAME"
 BUILD_FOR_FEED=$($DRY_RUN && echo $OLD_BUILD || echo $NEW_BUILD)
 # A version like 1.8.0-beta.1 goes to the beta channel only: Settings › Updates › Get beta updates.
 CHANNEL_TAG=""; [[ "$VERSION" == *-beta.* ]] && CHANNEL_TAG=$'\n      <sparkle:channel>beta</sparkle:channel>'
+# This version's changelog section rides in the item, so the update dialog can show What's New without a second request.
+FEED_NOTES=$(awk -v v="## Vega $VERSION" 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' VEGA_CHANGELOG.md | sed 's/]]>/]]]]><![CDATA[>/g')
+FEED_DESC=""; [[ -n "${FEED_NOTES//[$' \t\n']/}" ]] && FEED_DESC=$'\n      <description sparkle:format="markdown"><![CDATA['"$FEED_NOTES"$']]></description>'
 cat > "$OUT/appcast.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -131,7 +134,7 @@ cat > "$OUT/appcast.xml" <<XML
       <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
       <sparkle:version>$BUILD_FOR_FEED</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>$CHANNEL_TAG
+      <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>$CHANNEL_TAG$FEED_DESC
       <enclosure url="$URL" type="application/octet-stream" $SIG_LINE />
     </item>
   </channel>

@@ -56,8 +56,7 @@ struct SidebarHoverOverlayView: View {
                         // panel is anchored here but deliberately extends over the page.
                         // FORK: the floating sidebar sits over the page, so it is a solid panel in the space's colour
                         // with a bright edge: through glass, its names got lost in whatever lay behind.
-                        .modifier(FloatingSidebarSurface(accent: overlayAccent, radius: cornerRadius))
-                        .spaceThemeAppearance(overlayTheme)
+                        .modifier(FloatingSidebarSurface(theme: overlayChrome, accent: overlayAccent, radius: cornerRadius))
                         // The system's buttons ride into the panel (WindowView); Vega's have to be part of it, or
                         // the panel covers them.
                         .windowButtons(nookSettings.windowButtonStyle, stacked: windowState.showsIconSidebar(nookSettings),
@@ -84,9 +83,9 @@ struct SidebarHoverOverlayView: View {
         }
     }
 
-    private var overlayTheme: SpaceTheme? {
-        guard !windowState.isIncognito, let spaceID = windowState.spaceID, spaceID != browserManager.tabs.agentSpaceID else { return nil }
-        return browserManager.tabs.space(spaceID)?.theme
+    private var overlayChrome: SpaceTheme? {
+        guard !windowState.isIncognito, let spaceID = windowState.spaceID else { return nil }
+        return browserManager.tabs.space(spaceID)?.chromeTheme
     }
 
     private var overlayAccent: Color {
@@ -95,6 +94,8 @@ struct SidebarHoverOverlayView: View {
 }
 
 private struct FloatingSidebarSurface: ViewModifier {
+    /// Nil in a private window and the Agent space.
+    let theme: SpaceTheme?
     let accent: Color
     let radius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
@@ -102,7 +103,14 @@ private struct FloatingSidebarSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(radius)
         content
-            .background(shape.fill(Color.spacePanel(accent, dark: colorScheme == .dark)).nookElevation(.dialog))
+            .background {
+                Group {
+                    if theme != nil { SpaceChromeBackground(theme: theme, accent: accent, isActive: true, blursBehind: false) }
+                    else { Color.spacePanel(accent, dark: colorScheme == .dark) }
+                }
+                .clipShape(shape)
+                .nookElevation(.dialog)
+            }
             .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75)
                 .allowsHitTesting(false))
     }

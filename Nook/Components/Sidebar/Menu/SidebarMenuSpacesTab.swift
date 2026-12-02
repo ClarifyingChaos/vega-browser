@@ -134,7 +134,7 @@ private struct SpaceColumn: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             // Each column on its own space's colour.
-            SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: true, blursBehind: false, vivid: true)
+            SpaceChromeBackground(theme: space.chromeTheme, accent: space.accentColor, isActive: true, blursBehind: false)
                 .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         }
         .overlay {
@@ -142,7 +142,6 @@ private struct SpaceColumn: View {
                 .strokeBorder(isCurrent ? Color.primary.opacity(0.35) : Color.clear, lineWidth: 1.5)
         }
         .sidebarPalette(for: space)
-        .spaceThemeAppearance(space.theme)
         .scaleEffect(isHovering ? 1.005 : 1)
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
         .contentShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))

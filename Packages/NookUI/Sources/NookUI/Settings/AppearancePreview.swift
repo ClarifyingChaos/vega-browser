@@ -28,19 +28,8 @@ struct WindowPreview: View {
     private static let railWidth: CGFloat = 52
 
     private var accent: Color { space?.accentColor ?? .accentColor }
-    private var dark: Bool { space?.theme?.isDark(systemDark: systemScheme == .dark) ?? (systemScheme == .dark) }
-    /// Liquid Glass keeps the system's own text colours, as the sidebar does.
-    private var palette: SidebarPalette? {
-        guard !settings.chromeGlass else { return nil }
-        // The sidebar's own, from the space's first colour.
-        let source = space?.theme?.points.first.map { Color(SpaceTheme.puckColor($0, dark: false)) } ?? accent
-        return SidebarPalette(accent: source, dark: dark)
-    }
-    private var desktop: some View {
-        LinearGradient(colors: dark ? [Color(red: 0.16, green: 0.24, blue: 0.42), Color(red: 0.36, green: 0.2, blue: 0.36)]
-                           : [Color(red: 0.7, green: 0.82, blue: 1), Color(red: 1, green: 0.8, blue: 0.84)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
+    private var dark: Bool { systemScheme == .dark }
+    private var palette: SidebarPalette? { space?.chromeTheme.map { SidebarPalette(SpaceChrome($0, dark: dark)) } }
     private var onRight: Bool { settings.sidebarPosition == .right }
     private var icons: Bool { settings.sidebarIconsOnly }
 
@@ -51,14 +40,8 @@ struct WindowPreview: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background {
-            // Over a stand-in desktop: a real blur would sample the Settings window.
-            if settings.chromeGlass {
-                desktop.overlay((dark ? Color.black : .white).opacity(0.05 + 0.55 * settings.glassFrost)).overlay(accent.opacity(min(1, (0.08 + 0.62 * settings.glassColour) * (0.4 + (space?.theme?.intensity ?? 0.6)))))
-            } else {
-                SpaceChromeBackground(theme: space?.theme, accent: accent, isActive: true, blursBehind: false, vivid: true)
-                    .opacity(settings.themeTranslucency ? 0.55 : 1)
-                    .background(desktop)
-            }
+            // Without the blur, which would sample the Settings window.
+            SpaceChromeBackground(theme: space?.chromeTheme, accent: accent, isActive: true, blursBehind: false)
         }
         .environment(\.colorScheme, dark ? .dark : .light)
         .clipShape(NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
@@ -104,13 +87,13 @@ struct WindowPreview: View {
     private func side(_ content: Content) -> some View {
         let column = Group { if icons { rail(content) } else { full(content) } }
         if let palette {
-            column.nookForeground(palette.ink, palette.second, palette.third)
+            column.nookForeground(palette.ink, palette.second, palette.second)
         } else {
             column
         }
     }
 
-    private var field: Color { palette?.field ?? NookDesign.Surface.fill }
+    private var field: Color { palette?.tile ?? NookDesign.Surface.fill }
     private var ground: Color { palette?.ground ?? Color.black.opacity(dark ? 0.22 : 0.08) }
     private var selection: Color { palette?.selection ?? NookDesign.Surface.selection }
     private var mark: Color { palette?.mark ?? accent }

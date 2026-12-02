@@ -2,19 +2,20 @@
 import Foundation
 
 /// A space's chrome theme, edited in the Edit Theme Color panel: one or two points on a color
-/// canvas, an appearance, how strongly the color tints the chrome, and film grain.
+/// canvas, how strongly the color tints the chrome, and the gradient it is drawn as.
 /// Saved on `SpaceRecord.theme`; a space without one keeps its plain accent gradient.
 public struct SpaceTheme: Codable, Hashable, Sendable {
-    public enum Mode: String, Codable, Sendable, CaseIterable { case auto, light, dark }
-
     /// A point on the canvas, 0...1 on each axis with the origin top left. The center is
     /// neutral; the angle around it is the hue and the distance from it the saturation.
     public struct Point: Codable, Hashable, Sendable {
         public var x: Double
         public var y: Double
-        public init(x: Double, y: Double) {
+        /// Its lightness, 0 black to 1 white, set by a preset; nil follows its saturation.
+        public var tone: Double?
+        public init(x: Double, y: Double, tone: Double? = nil) {
             self.x = min(1, max(0, x))
             self.y = min(1, max(0, y))
+            self.tone = tone.map { min(1, max(0, $0)) }
         }
         public static let center = Point(x: 0.5, y: 0.5)
 
@@ -32,97 +33,41 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
 
         public var saturation: Double { min(1, hypot(x - 0.5, y - 0.5) / 0.5) }
 
-        /// The point whose accent is closest to `rgb`: its hue, and its chroma as saturation.
-        public init(rgb: ThemeRGB) {
+        /// The point whose accent is closest to `rgb`: its hue, and its chroma as saturation. A preset keeps its lightness too.
+        public init(rgb: ThemeRGB, keepsTone: Bool = false) {
             let lch = rgb.oklch
             self.init(hue: lch.h, saturation: lch.c / SpaceTheme.accentChroma)
+            if keepsTone { tone = min(1, max(0, lch.l)) }
         }
     }
 
-    /// How the other colors sit around the key color on the wheel, as in Arc.
-    public enum Wheel: String, Codable, Sendable, CaseIterable { case analogous, complementary }
+    /// How the colors are laid out.
+    public enum Style: String, Codable, Sendable, CaseIterable { case plain, fade, diagonal, glow, mesh }
 
-    /// The noise texture laid over the chrome.
-    public enum Overlay: String, Codable, Sendable, CaseIterable { case grain, sand, denim, tweed }
+    public static let maxPoints = 2
 
-    public static let maxPoints = 3
-
-    /// The key color first, then the colors derived from it by `wheel` (kept in step by
-    /// `didSet`, so moving the key moves the rest, as Arc's knobs do).
-    public var points: [Point] { didSet { if points != oldValue { sync() } } }
-    public var mode: Mode
+    /// One or two colors, each picked on its own.
+    public var points: [Point] {
+        didSet { if points.isEmpty || points.count > Self.maxPoints { points = Self.held(points) } }
+    }
     public var intensity: Double
-    public var grain: Double
-    public var wheel: Wheel { didSet { if wheel != oldValue { sync() } } }
-    public var overlay: Overlay
-    /// The key color's lightness, 0 black to 1 white, set by a grey preset (Arc's key color
-    /// carries lightness); nil follows the key's saturation.
-    public var tone: Double?
-    public var colorCount: Int {
-        didSet {
-            colorCount = min(Self.maxPoints, max(1, colorCount))
-            if colorCount != oldValue { sync() }
-        }
-    }
+    public var style: Style
 
-    public init(
-        points: [Point], mode: Mode = .auto, intensity: Double = 0.6, grain: Double = 0,
-        wheel: Wheel = .analogous, overlay: Overlay = .grain, colorCount: Int? = nil, tone: Double? = nil
-    ) {
-        let key = points.first ?? .center
-        self.points = [key]
-        self.mode = mode
+    public init(points: [Point], intensity: Double = 0.6, style: Style? = nil) {
+        self.points = Self.held(points)
         self.intensity = min(1, max(0, intensity))
-        self.grain = min(1, max(0, grain))
-        self.wheel = wheel
-        self.overlay = overlay
-        self.tone = tone.map { min(1, max(0, $0)) }
-        self.colorCount = min(Self.maxPoints, max(1, colorCount ?? points.count))
-        sync()
+        // What a theme saved before there were styles was drawn as.
+        self.style = style ?? (points.count > 1 ? .diagonal : .plain)
     }
 
-    // MARK: - Arc's color rules
+    private static func held(_ points: [Point]) -> [Point] { points.isEmpty ? [.center] : Array(points.prefix(maxPoints)) }
 
-    /// Hues of `count` colors around `key`: N=2 +40 (analogous) or +180; N=3 +-40 or +150/+210;
-    /// beyond that evenly spaced.
-    public static func hues(key: Double, count: Int, wheel: Wheel) -> [Double] {
-        let offsets: [Double]
-        switch (count, wheel) {
-        case (...1, _): offsets = [0]
-        case (2, .analogous): offsets = [0, 40]
-        case (2, .complementary): offsets = [0, 180]
-        case (3, .analogous): offsets = [0, 40, -40]
-        case (3, .complementary): offsets = [0, 150, 210]
-        default: offsets = (0..<count).map { Double($0) * 360 / Double(count) }
-        }
-        return offsets.map { offset in
-            let h = (key + offset).truncatingRemainder(dividingBy: 360)
-            return h < 0 ? h + 360 : h
-        }
-    }
-
-    /// The lightness a forced appearance allows; unconstrained is 0.01...0.97.
-    public static func lightnessRange(forced mode: Mode) -> ClosedRange<Double> {
-        switch mode {
-        case .auto: return 0.01...0.97
-        case .light: return 0.575...0.97
-        case .dark: return 0.01...0.425
-        }
-    }
-
-    public static func clampLightness(_ l: Double, forced mode: Mode) -> Double {
-        let range = lightnessRange(forced: mode)
-        return min(range.upperBound, max(range.lowerBound, l))
-    }
-
-    /// Keeps `points` at the key plus `colorCount - 1` companions. A theme saved with free
-    /// second points (the first editor) keeps its key and takes derived companions.
-    private mutating func sync() {
-        let key = points.first ?? .center
-        let hues = Self.hues(key: key.hue, count: colorCount, wheel: wheel)
-        let derived = hues.dropFirst().map { Point(hue: $0, saturation: key.saturation) }
-        let next = [key] + derived
-        if next != points { points = next }
+    /// A second color, away from the first so it can be seen. One flat color has no room for it.
+    public mutating func addColor() {
+        guard points.count < Self.maxPoints else { return }
+        let first = points[0]
+        points.append(first.saturation < 0.2 ? Point(x: 0.8, y: 0.35) : Point(x: 1 - first.x, y: 1 - first.y))
+        if style == .plain { style = .diagonal }
     }
 
     /// A theme matching an existing accent, so opening the editor changes nothing until the
@@ -139,93 +84,42 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             points: (try? c.decode([Point].self, forKey: .points)) ?? [.center],
-            mode: (try? c.decode(Mode.self, forKey: .mode)) ?? .auto,
             intensity: (try? c.decode(Double.self, forKey: .intensity)) ?? 0.6,
-            grain: (try? c.decode(Double.self, forKey: .grain)) ?? 0,
-            wheel: (try? c.decode(Wheel.self, forKey: .wheel)) ?? .analogous,
-            overlay: (try? c.decode(Overlay.self, forKey: .overlay)) ?? .grain,
-            colorCount: try? c.decode(Int.self, forKey: .colorCount),
-            tone: try? c.decode(Double.self, forKey: .tone))
+            style: try? c.decode(Style.self, forKey: .style))
+        // Lightness used to be the whole theme's.
+        if let old = try? decoder.container(keyedBy: OldKeys.self).decode(Double.self, forKey: .tone) {
+            for i in points.indices where points[i].tone == nil { points[i].tone = min(1, max(0, old)) }
+        }
     }
+
+    private enum OldKeys: String, CodingKey { case tone }
 
     // MARK: - Resolving
 
     /// Chroma of a point at the canvas rim for the accent color (dots, folder icons).
     static let accentChroma = 0.16
 
-    /// What the chrome draws: gradient stops top to bottom, whether it is dark, and the accent.
-    public struct Resolved: Hashable, Sendable {
-        public var stops: [ThemeRGB]
-        public var accent: ThemeRGB
-        public var isDark: Bool
-        public var grain: Double
-        public var overlay: Overlay
-    }
-
-    public func isDark(systemDark: Bool) -> Bool {
-        switch mode {
-        case .auto: return systemDark
-        case .light: return false
-        case .dark: return true
+    /// The colors as picked, held inside what words can be read on in this appearance. A preset's lightness is
+    /// spread over the whole range, so no two presets come out alike.
+    public func colors(dark: Bool) -> [ThemeRGB] {
+        let range = dark ? 0.14...0.425 : 0.6...0.97
+        return points.map { point in
+            let l = point.tone.map { range.lowerBound + (range.upperBound - range.lowerBound) * $0 }
+                ?? (dark ? 0.30 + 0.10 * point.saturation : 0.97 - 0.22 * point.saturation)
+            return OKLCH(l: l, c: 0.17 * point.saturation, h: point.hue).rgb
         }
     }
 
-    /// `dimmed` is an inactive window: the tint fades further toward neutral.
-    public func resolve(systemDark: Bool, dimmed: Bool = false) -> Resolved {
-        let dark = isDark(systemDark: systemDark)
-        // Some tint survives at zero intensity, as in Arc, so the slider never reads as off.
-        let strength = (0.25 + 0.75 * intensity) * (dimmed ? 0.55 : 1)
-        var stops = points.map { Self.chromeColor($0, dark: dark, strength: strength, tone: tone) }
-        if stops.count == 1 {
-            // One color still reads as a gradient: a touch lighter at the top.
-            let lch = stops[0]
-            stops = [lch.adjusted(dl: 0.025), lch.adjusted(dl: -0.02)]
+    /// What the gradient runs through. One color still makes one: a little lighter and a little darker, the hue leaning each way.
+    public func stops(dark: Bool) -> [ThemeRGB] {
+        let colors = colors(dark: dark)
+        if style == .plain { return [colors[0]] }
+        guard colors.count == 1 else { return colors }
+        let key = colors[0].oklch, range = dark ? 0.14...0.425 : 0.6...0.97
+        func lean(_ dl: Double, _ dh: Double) -> ThemeRGB {
+            OKLCH(l: min(range.upperBound, max(range.lowerBound, key.l + dl)), c: key.c, h: (key.h + dh + 360).truncatingRemainder(dividingBy: 360)).rgb
         }
-        return Resolved(
-            stops: stops.map(\.rgb),
-            accent: Self.accentColor(points[0]),
-            isDark: dark,
-            grain: grain,
-            overlay: overlay)
-    }
-
-    /// A favorite tile's colors over the chrome `chrome`. Light follows Arc, measured on a
-    /// #B1DAEA sidebar: tile #A7CEDD, selected #D0E6F1 with a #A6BFC8 edge. Dark is not measured:
-    /// the same steps toward white instead of black.
-    public struct TileColors: Hashable, Sendable {
-        public var fill: ThemeRGB
-        public var hoverFill: ThemeRGB
-        public var selectedFill: ThemeRGB
-        public var selectedBorder: ThemeRGB
-    }
-
-    public static func tileColors(chrome: ThemeRGB, dark: Bool) -> TileColors {
-        func mix(_ a: ThemeRGB, _ b: ThemeRGB, _ t: Double) -> ThemeRGB {
-            ThemeRGB(r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t)
-        }
-        let white = ThemeRGB(r: 1, g: 1, b: 1), black = ThemeRGB(r: 0, g: 0, b: 0)
-        if dark {
-            let selected = mix(chrome, white, 0.18)
-            return TileColors(
-                fill: mix(chrome, white, 0.07), hoverFill: mix(chrome, white, 0.12),
-                selectedFill: selected, selectedBorder: mix(selected, white, 0.14))
-        }
-        let selected = mix(chrome, white, 0.36)
-        return TileColors(
-            fill: mix(chrome, black, 0.054), hoverFill: mix(chrome, selected, 0.5),
-            selectedFill: selected, selectedBorder: mix(selected, black, 0.2))
-    }
-
-    static func chromeColor(_ p: Point, dark: Bool, strength: Double, tone: Double? = nil) -> OKLCH {
-        let s = p.saturation * strength
-        var l = dark ? 0.21 + 0.17 * s : 0.955 - 0.11 * s
-        if let tone {
-            // The tone's departure from the neutral chrome, scaled like a color's saturation.
-            let neutral = dark ? 0.21 : 0.955
-            let target = dark ? 0.12 + 0.30 * tone : 0.80 + 0.17 * tone
-            l = neutral + (target - neutral) * strength
-        }
-        return OKLCH(l: clampLightness(l, forced: dark ? .dark : .light), c: dark ? 0.13 * s : 0.11 * s, h: p.hue)
+        return [lean(0.07, 18), lean(-0.05, -18)]
     }
 
     /// The fill of a puck on the canvas: the color at full strength, black or white at center.
@@ -257,6 +151,9 @@ public struct ThemeRGB: Hashable, Sendable {
     public init(r: Double, g: Double, b: Double) {
         self.r = r; self.g = g; self.b = b
     }
+
+    /// OKLCH lightness, 0 to 1.
+    public var lightness: Double { oklch.l }
 
     /// A Display P3 color (Arc's presets are stored in it), converted to sRGB. Out-of-gamut
     /// channels stay outside 0...1; `Point(rgb:)` only needs the hue and chroma.

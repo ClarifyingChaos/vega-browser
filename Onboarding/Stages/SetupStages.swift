@@ -22,7 +22,6 @@ struct SetupChoices {
     var accentHex = ""
     var appearance = AppearanceMode.system
     var iconsOnly = false
-    var glass = false
     var blockAds = true
     var blockPopups = true
     var cleanLinks = true
@@ -150,13 +149,6 @@ struct SpaceStage: View {
                     }
                     .vegaSegmented().labelsHidden().fixedSize()
                 }
-                SetupRow(title: "Chrome") {
-                    VegaPicker("Chrome", selection: $choices.glass) {
-                        Text("Standard").tag(false)
-                        Text("Liquid Glass").tag(true)
-                    }
-                    .vegaSegmented().labelsHidden().fixedSize()
-                }
             }
         }
     }
@@ -177,7 +169,7 @@ struct SpaceStage: View {
             RoundedRectangle(cornerRadius: 7).fill(.white).padding([.vertical, .trailing], 5)
         }
         .frame(width: 440, height: 90)
-        .background(Color(hex: choices.accentHex.isEmpty ? Self.colours[4] : choices.accentHex).opacity(choices.glass ? 0.65 : 1),
+        .background(Color(hex: choices.accentHex.isEmpty ? Self.colours[4] : choices.accentHex),
                     in: NookDesign.Radius.shape(NookDesign.Radius.lg))
         .animation(NookDesign.Motion.standard, value: choices.iconsOnly)
         .accessibilityHidden(true)

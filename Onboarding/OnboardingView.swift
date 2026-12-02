@@ -165,7 +165,6 @@ struct OnboardingView: View {
         choices.accentHex = space?.accentHex ?? ""
         choices.appearance = nookSettings.appearanceMode
         choices.iconsOnly = nookSettings.sidebarIconsOnly
-        choices.glass = nookSettings.chromeGlass
         choices.engine = nookSettings.searchEngineId
         if onDone != nil {
             choices.blockAds = nookSettings.adBlockerEnabled
@@ -187,7 +186,6 @@ struct OnboardingView: View {
             }
             nookSettings.appearanceMode = choices.appearance
             nookSettings.sidebarIconsOnly = choices.iconsOnly
-            nookSettings.chromeGlass = choices.glass
         case 5:
             if nookSettings.adBlockerEnabled != choices.blockAds { nookSettings.adBlockerEnabled = choices.blockAds }
             nookSettings.blockScriptedPopups = choices.blockPopups

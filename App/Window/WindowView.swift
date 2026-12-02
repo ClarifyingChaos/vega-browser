@@ -22,7 +22,6 @@ struct WindowView: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
     @Environment(WindowRegistry.self) private var windowRegistry
-    @Environment(\.colorScheme) private var systemColorScheme
     @Environment(AIService.self) private var aiService
     @Environment(TabOrganizerManager.self) private var tabOrganizerManager
     @Environment(\.nookSettings) var nookSettings
@@ -269,7 +268,6 @@ struct WindowView: View {
         .environmentObject(browserManager.splitManager)
         .environmentObject(hoverSidebarManager)
         .modifier(FullScreenButtons(windowState: windowState))
-        .preferredColorScheme(resolvedColorScheme)
         .environment(\.nookUsesDefaultSpaceTheme, spaceTheme == nil)
         .environment(\.vegaSpaceAccent, windowAccent)
     }
@@ -317,14 +315,6 @@ struct WindowView: View {
         chromeSpace?.chromeColour ?? (windowState.isIncognito ? NookDesign.Surface.incognitoAccent : VegaTheme.shared.accent)
     }
 
-    private var resolvedColorScheme: ColorScheme? {
-        switch nookSettings.appearanceMode {
-        case .light: return .light
-        case .dark: return .dark
-        case .system: return nil  // Follow system appearance
-        }
-    }
-
     private var showsAgentSpace: Bool {
         windowState.spaceID != nil && windowState.spaceID == tabs.agentSpaceID
     }
@@ -341,17 +331,14 @@ struct WindowView: View {
 
         // One space's colour fades in over the last one's, and during a swipe the next one's follows the fingers.
         ZStack {
-            SpaceChromeBackground(theme: spaceTheme, accent: accent, isActive: isActive,
-                                  vivid: !windowState.isIncognito && !showsAgentSpace)
-                .spaceThemeAppearance(spaceTheme)
+            SpaceChromeBackground(theme: spaceTheme ?? chromeSpace?.chromeTheme, accent: accent, isActive: isActive)
                 .id(windowState.spaceID)
                 // The old colour stays whole underneath until the new one covers it, so nothing shows through.
                 .transition(.asymmetric(
                     insertion: .opacity,
                     removal: .opacity.animation(.linear(duration: 0.01).delay(NookDesign.Motion.spaceBlendDuration))))
             if let swiped = swipedSpace, let space = tabs.space(swiped.id) {
-                SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: isActive, vivid: !space.isAgent)
-                    .spaceThemeAppearance(space.theme)
+                SpaceChromeBackground(theme: space.chromeTheme, accent: space.accentColor, isActive: isActive)
                     .opacity(swiped.share)
                     .transition(.opacity)
             }
@@ -451,8 +438,6 @@ struct WindowView: View {
     private func SpacesSidebar() -> some View {
         if windowState.isSidebarVisible {
             SpacesSideBarView()
-                .environment(\.nookBaseColorScheme, systemColorScheme)
-                .spaceThemeAppearance(spaceTheme)
                 // Becomes its column in the library as the library comes out, as in Arc.
                 .modifier(LibraryFade())
                 .scrollIndicators(windowState.isSidebarResizeHovered ? .hidden : .automatic)

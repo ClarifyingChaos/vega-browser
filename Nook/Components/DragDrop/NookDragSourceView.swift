@@ -169,7 +169,7 @@ struct NookDragSourceView<Content: View>: View {
                     icon: icon,
                     zoneID: zoneID,
                     manager: manager,
-                    theme: space?.theme,
+                    theme: space?.chromeTheme,
                     accent: space?.accentColor ?? .gray,
                     colorScheme: colorScheme
                 )

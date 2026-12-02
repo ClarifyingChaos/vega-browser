@@ -3,14 +3,11 @@
 //  SpaceThemeEditor.swift
 //  NookUI
 //
-//  Edit Theme Color: appearance, a color canvas with one to three pucks, presets, intensity and
-//  a noise knob. Every change writes through to the space, so the window recolors while you drag.
+//  Edit Theme Color: a color canvas with one or two pucks, presets, gradients and
+//  intensity. Every change writes through to the space, so the window recolors while you drag.
 //
 
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 import NookDesign
 import NookTabsCore
 import NookWeb
@@ -39,39 +36,47 @@ public struct SpaceThemeEditor: View {
 public struct SpaceThemePanel: View {
     @Environment(\.colorScheme) private var systemScheme
     @Binding var theme: SpaceTheme
-
-    private let width: CGFloat = 300
-    private let canvasHeight: CGFloat = 300
+    /// The color being changed: the one last touched.
+    @State private var selected = 0
 
     public init(theme: Binding<SpaceTheme>) {
         self._theme = theme
     }
 
-    private var isDark: Bool { theme.isDark(systemDark: systemScheme == .dark) }
+    private var isDark: Bool { systemScheme == .dark }
+    private let box = NookDesign.Radius.shape(NookDesign.Tab.folderRadius)
 
+    // A panel of 18 with 4 around boxes of 14, 4 between them.
     public var body: some View {
-        VStack(spacing: NookDesign.Spacing.lg) {
-            ThemeCanvas(theme: $theme, isDark: isDark)
-                .frame(height: canvasHeight)
-            ThemeSwatches(theme: $theme)
-            HStack(spacing: NookDesign.Spacing.lg) {
-                VegaSlider("Intensity", value: $theme.intensity)
-                    .labelsHidden()
-                    .accessibilityLabel("Intensity")
-                NoiseKnob(theme: $theme)
+        VStack(spacing: NookDesign.Spacing.xs) {
+            ThemeCanvas(theme: $theme, isDark: isDark, selected: $selected)
+                .frame(height: 272)
+            ThemeSwatches(point: $theme.points[min(selected, theme.points.count - 1)], spread: true)
+                .padding(.horizontal, NookDesign.Spacing.md)
+                .padding(.vertical, NookDesign.Spacing.lg)
+                .background(box.fill(NookDesign.Surface.card))
+            GradientPicker(theme: $theme, isDark: isDark, named: true)
+                .padding(NookDesign.Spacing.lg)
+                .background(box.fill(NookDesign.Surface.card))
+            HStack(spacing: NookDesign.Spacing.xl) {
+                Text("Intensity").font(NookDesign.Font.body)
+                Spacer(minLength: 0)
+                VegaSlider("Intensity", value: $theme.intensity).frame(width: 180)
             }
+            .padding(.horizontal, NookDesign.Spacing.lg)
+            .frame(height: 48)
+            .background(box.fill(NookDesign.Surface.card))
         }
-        .padding(NookDesign.Spacing.lg)
-        .frame(width: width)
-        // The panel takes the appearance it is choosing, as Arc's does.
-        .preferredColorScheme(theme.mode == .auto ? nil : (isDark ? .dark : .light))
+        .padding(NookDesign.Spacing.xs)
+        .frame(width: 340)
+        .environment(\.vegaOnBox, true)
     }
 }
 
 extension SpaceTheme {
     /// One of Arc's Drab presets at random, for a new space, so no two read alike by default.
     public static func randomPreset() -> SpaceTheme {
-        SpaceTheme(points: [(ThemePresets.pages[1].randomElement()?.point ?? .center)])
+        ThemePresets.pages[1].randomElement().map { SpaceTheme(points: [$0.point]) } ?? SpaceTheme(points: [.center])
     }
 }
 
@@ -82,36 +87,39 @@ struct ThemeCanvas: View {
     @Binding var theme: SpaceTheme
     let isDark: Bool
     var showsControls = true
+    @Binding var selected: Int
 
     @State private var dragging = false
     @State private var grabOffset: CGSize = .zero
 
+    init(theme: Binding<SpaceTheme>, isDark: Bool, showsControls: Bool = true, selected: Binding<Int> = .constant(0)) {
+        _theme = theme
+        self.isDark = isDark
+        self.showsControls = showsControls
+        _selected = selected
+    }
+
     private let puckSize: CGFloat = 40
     private let ringWidth: CGFloat = 4
-    private let dotPitch: CGFloat = 7
+    private let dotPitch: CGFloat = 8
 
     var body: some View {
         GeometryReader { proxy in
             let area = proxy.size
             ZStack {
-                NookDesign.Radius.shape(NookDesign.Tab.radius)
-                    .fill(NookDesign.Surface.fill)
+                NookDesign.Radius.shape(NookDesign.Tab.folderRadius)
+                    .fill(NookDesign.Surface.well)
                 dotGrid
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-                // The key color is the one to drag; the others follow it around the wheel.
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
                 ForEach(shownIndices, id: \.self) { index in
-                    puck(theme.points[index], active: dragging && index == 0, isKey: index == 0)
+                    puck(Color(showsControls ? theme.colors(dark: isDark)[index] : SpaceTheme.puckColor(theme.points[index], dark: isDark)),
+                         active: dragging && index == current, marked: index == current && shownIndices.count > 1)
                         .position(position(of: theme.points[index], in: area))
+                        .zIndex(index == current ? 1 : 0)
                 }
             }
-            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
             .gesture(drag(in: area))
-            .overlay(alignment: .top) {
-                if showsControls {
-                    ModePicker(mode: $theme.mode)
-                        .padding(.top, NookDesign.Spacing.md)
-                }
-            }
             .overlay(alignment: .bottom) {
                 if showsControls {
                     pointButtons
@@ -142,16 +150,19 @@ struct ThemeCanvas: View {
         .allowsHitTesting(false)
     }
 
+    private var current: Int { min(selected, theme.points.count - 1) }
+
     /// Boost's pad shows only its one dot.
     private var shownIndices: [Int] { showsControls ? Array(theme.points.indices) : [0] }
 
-    private func puck(_ point: SpaceTheme.Point, active: Bool, isKey: Bool) -> some View {
+    private func puck(_ fill: Color, active: Bool, marked: Bool) -> some View {
         Circle()
-            .fill(Color(SpaceTheme.puckColor(point, dark: isDark)))
+            .fill(fill)
             .overlay(Circle().strokeBorder(.white, lineWidth: ringWidth))
             .frame(width: puckSize, height: puckSize)
             .shadow(color: .black.opacity(0.25), radius: active ? 10 : 4, y: active ? 4 : 1)
-            .scaleEffect((active ? 1.1 : 1) * (isKey ? 1 : 0.7))
+            .overlay(Circle().strokeBorder(Color.primary, lineWidth: 2).padding(-4).opacity(marked ? 1 : 0))
+            .scaleEffect(active ? 1.1 : 1)
             .animation(NookDesign.Motion.fastSpatial, value: active)
             .allowsHitTesting(false)
     }
@@ -160,7 +171,7 @@ struct ThemeCanvas: View {
 
     /// Pucks travel inside an inset rect so a rim color never hangs off the canvas.
     private func inset(_ area: CGSize) -> CGRect {
-        CGRect(origin: .zero, size: area).insetBy(dx: puckSize / 2, dy: puckSize / 2)
+        CGRect(origin: .zero, size: area).insetBy(dx: puckSize / 2 + 4, dy: puckSize / 2 + 4)
     }
 
     private func position(of point: SpaceTheme.Point, in area: CGSize) -> CGPoint {
@@ -177,26 +188,23 @@ struct ThemeCanvas: View {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 if !dragging {
-                    // A press on the key puck keeps the offset from where it was grabbed; a press
-                    // on empty canvas brings the key puck to the pointer.
-                    let center = position(of: theme.points[0], in: area)
-                    let onPuck = hypot(center.x - value.startLocation.x, center.y - value.startLocation.y) <= puckSize / 2
-                    grabOffset = onPuck
-                        ? CGSize(width: center.x - value.startLocation.x, height: center.y - value.startLocation.y)
-                        : .zero
+                    // A press on a puck takes it, keeping the offset from where it was grabbed; a press on empty canvas
+                    // brings the chosen one to the pointer.
+                    let near = shownIndices.map { ($0, position(of: theme.points[$0], in: area)) }
+                        .map { ($0.0, $0.1, hypot($0.1.x - value.startLocation.x, $0.1.y - value.startLocation.y)) }
+                        .filter { $0.2 <= puckSize / 2 }.min { $0.2 < $1.2 }
+                    grabOffset = near.map { CGSize(width: $0.1.x - value.startLocation.x, height: $0.1.y - value.startLocation.y) } ?? .zero
+                    if let near { selected = near.0 }
                     dragging = true
-                    if !onPuck {
-                        withAnimation(NookDesign.Motion.fastSpatial) {
-                            theme.points[0] = point(at: value.location, in: area)
-                        }
-                        theme.tone = nil
+                    if near == nil {
+                        withAnimation(NookDesign.Motion.fastSpatial) { theme.points[current] = point(at: value.location, in: area) }
                         return
                     }
                 }
                 let location = CGPoint(x: value.location.x + grabOffset.width, y: value.location.y + grabOffset.height)
-                let moved = point(at: location, in: area)
-                if moved != theme.points[0] { theme.tone = nil }
-                theme.points[0] = moved
+                let moved = point(at: location, in: area), old = theme.points[current]
+                // A press that moves nothing leaves a preset's lightness as it is.
+                if hypot(moved.x - old.x, moved.y - old.y) > 0.001 { theme.points[current] = moved }
             }
             .onEnded { _ in dragging = false }
     }
@@ -204,69 +212,92 @@ struct ThemeCanvas: View {
     // MARK: Add / remove a color
 
     private var pointButtons: some View {
-        HStack(spacing: NookDesign.Spacing.xl) {
+        CanvasBar {
             Button {
-                withAnimation(NookDesign.Motion.fastSpatial) { theme.colorCount -= 1 }
-            } label: {
-                Image(systemName: "minus")
-            }
-            .disabled(theme.colorCount <= 1)
-            .vegaHelp("Remove color")
-
+                withAnimation(NookDesign.Motion.fastSpatial) { _ = theme.points.remove(at: current) }
+                selected = 0
+            } label: { Image(systemName: "minus") }
+                .disabled(theme.points.count <= 1)
+                .vegaHelp("Remove this color").accessibilityLabel("Remove this color")
             Button {
-                withAnimation(NookDesign.Motion.fastSpatial) {
-                    theme.wheel = theme.wheel == .analogous ? .complementary : .analogous
-                }
-            } label: {
-                Image(systemName: theme.wheel == .analogous ? "circle.lefthalf.filled" : "circle.righthalf.filled")
-            }
-            .disabled(theme.colorCount <= 1)
-            .vegaHelp(theme.wheel == .analogous ? "Analogous colors" : "Complementary colors")
-
-            Button {
-                withAnimation(NookDesign.Motion.fastSpatial) { theme.colorCount += 1 }
-            } label: {
-                Image(systemName: "plus")
-            }
-            .disabled(theme.colorCount >= SpaceTheme.maxPoints)
-            .vegaHelp("Add color")
+                withAnimation(NookDesign.Motion.fastSpatial) { theme.addColor() }
+                selected = theme.points.count - 1
+            } label: { Image(systemName: "plus") }
+                .disabled(theme.points.count >= SpaceTheme.maxPoints)
+                .vegaHelp("Add a color").accessibilityLabel("Add a color")
         }
-        .font(NookDesign.Font.ui(NookDesign.Size.spaceIcon, .medium))
-        .foregroundStyle(.secondary)
-        .buttonStyle(NookIconButtonStyle())
     }
 }
 
-// MARK: - Mode
-
-private struct ModePicker: View {
-    @Binding var mode: SpaceTheme.Mode
+/// A group of small buttons over the canvas.
+private struct CanvasBar<Content: View>: View {
+    @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: NookDesign.Spacing.xs) {
-            item(.auto, symbol: "sparkles", help: "Automatic")
-            item(.light, symbol: "sun.max", help: "Light")
-            item(.dark, symbol: "moon.stars", help: "Dark")
+        HStack(spacing: NookDesign.Spacing.xxs) { content }
+            .font(.system(size: 13, weight: .medium))
+            .buttonStyle(CanvasButtonStyle())
+            .padding(NookDesign.Spacing.xxs)
+            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(.vegaPanel))
+    }
+}
+
+private struct CanvasButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = NookDesign.Radius.shape(8)
+        configuration.label
+            .foregroundStyle(.secondary)
+            .frame(width: 28, height: 28)
+            .background(shape.fill(hovering && isEnabled ? NookDesign.Surface.hover : .clear))
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : 0.38)
+            .onHover { hovering = $0 }
+    }
+}
+
+// MARK: - Gradients
+
+struct GradientPicker: View {
+    @Binding var theme: SpaceTheme
+    let isDark: Bool
+    /// With each one's name under it; without, small tiles for a settings row.
+    var named = false
+
+    var body: some View {
+        HStack(spacing: named ? NookDesign.Spacing.md : NookDesign.Spacing.lg) {
+            ForEach(SpaceTheme.Style.allCases, id: \.self) { style in
+                let chosen = theme.style == style, name = style.rawValue.capitalized
+                let radius = named ? NookDesign.Tab.radius : NookDesign.Radius.md
+                Button { withAnimation(NookDesign.Motion.standard) { theme.style = style } } label: {
+                    VStack(spacing: NookDesign.Spacing.md) {
+                        SpaceGradientFill(style: style, stops: stops(style))
+                            .frame(width: named ? nil : 44, height: named ? 44 : 28)
+                            .clipShape(NookDesign.Radius.shape(radius))
+                            .overlay(NookDesign.Radius.shape(radius).strokeBorder(NookDesign.Surface.hairline))
+                            .overlay(NookDesign.Radius.shape(radius + 4).strokeBorder(Color.primary, lineWidth: 2).padding(-4).opacity(chosen ? 1 : 0))
+                        if named {
+                            Text(name)
+                                .font(NookDesign.Font.secondary.weight(chosen ? .semibold : .medium))
+                                .foregroundStyle(chosen ? .primary : .secondary)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+                .vegaHelp(name)
+            }
         }
     }
 
-    private func item(_ value: SpaceTheme.Mode, symbol: String, help: String) -> some View {
-        Button {
-            withAnimation(NookDesign.Motion.standard) { mode = value }
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
-                .foregroundStyle(mode == value ? .primary : .secondary)
-                .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
-                .background(
-                    NookDesign.Radius.shape(NookDesign.Tab.radius)
-                        .fill(mode == value ? NookDesign.Surface.fillPressed : .clear))
-                .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-        }
-        .buttonStyle(.plain)
-        .vegaHelp(help)
-        .accessibilityLabel(help)
-        .accessibilityAddTraits(mode == value ? .isSelected : [])
+    private func stops(_ style: SpaceTheme.Style) -> [Color] {
+        var shown = theme
+        shown.style = style
+        return shown.stops(dark: isDark).map(Color.init)
     }
 }
 
@@ -278,16 +309,14 @@ enum ThemePresets {
     struct Preset {
         let point: SpaceTheme.Point
         let swatch: Color
-        /// Greys carry no hue, only a tone.
-        var tone: Double? = nil
     }
 
     private static func color(_ r: Double, _ g: Double, _ b: Double) -> Preset {
-        Preset(point: .init(rgb: ThemeRGB(displayP3: r, g, b)), swatch: Color(.displayP3, red: r, green: g, blue: b))
+        Preset(point: .init(rgb: ThemeRGB(displayP3: r, g, b), keepsTone: true), swatch: Color(.displayP3, red: r, green: g, blue: b))
     }
 
     private static func grey(_ v: Double) -> Preset {
-        Preset(point: .center, swatch: Color(.displayP3, white: v), tone: v)
+        Preset(point: .init(x: 0.5, y: 0.5, tone: v), swatch: Color(.displayP3, white: v))
     }
 
     static let pages: [[Preset]] = [
@@ -299,23 +328,26 @@ enum ThemePresets {
     ]
 }
 
-private struct ThemeSwatches: View {
-    @Binding var theme: SpaceTheme
+/// A page of presets with an arrow each side, for one color.
+struct ThemeSwatches: View {
+    @Binding var point: SpaceTheme.Point
+    /// Across the whole width, as in the dialog; a settings row packs them at its end.
+    var spread = false
     @State private var page = 0
 
-    private let swatchSize: CGFloat = 22
+    private let swatchSize: CGFloat = 20
 
     var body: some View {
-        HStack(spacing: NookDesign.Spacing.xxs) {
+        HStack(spacing: spread ? 0 : NookDesign.Spacing.md) {
             arrow("chevron.left", to: page - 1)
-            HStack(spacing: NookDesign.Spacing.xs) {
-                ForEach(ThemePresets.pages[page].indices, id: \.self) { index in
-                    swatch(ThemePresets.pages[page][index])
-                }
+            ForEach(ThemePresets.pages[page].indices, id: \.self) { index in
+                if spread { Spacer(minLength: 0) }
+                swatch(ThemePresets.pages[page][index])
+                    .accessibilityLabel("Color \(index + 1)")
             }
-            .frame(maxWidth: .infinity)
             .id(page)
             .transition(.opacity)
+            if spread { Spacer(minLength: 0) }
             arrow("chevron.right", to: page + 1)
         }
     }
@@ -335,15 +367,14 @@ private struct ThemeSwatches: View {
 
     private func swatch(_ preset: ThemePresets.Preset) -> some View {
         Button {
-            withAnimation(NookDesign.Motion.fastSpatial) {
-                theme.points[0] = preset.point
-                theme.tone = preset.tone
-            }
+            withAnimation(NookDesign.Motion.fastSpatial) { point = preset.point }
         } label: {
             Circle()
                 .fill(preset.swatch)
                 .overlay(Circle().strokeBorder(NookDesign.Surface.hairline))
                 .frame(width: swatchSize, height: swatchSize)
+                .overlay(Circle().strokeBorder(Color.primary, lineWidth: 2).padding(-4)
+                    .opacity(point == preset.point ? 1 : 0))
         }
         .buttonStyle(PressScaleStyle())
     }
@@ -356,99 +387,3 @@ private struct PressScaleStyle: ButtonStyle {
             .animation(NookDesign.Motion.quick, value: configuration.isPressed)
     }
 }
-
-// MARK: - Noise knob
-
-/// Arc's dial: a disc showing the current noise texture. Click cycles the texture; dragging
-/// around it or scrolling over it sets how much noise the chrome gets.
-private struct NoiseKnob: View {
-    @Binding var theme: SpaceTheme
-
-    private let steps = 20
-    private let sweep: Double = 135   // degrees each side of straight up
-
-    var body: some View {
-        let size = NookDesign.Size.themeKnob
-        ZStack {
-            Circle().fill(NookDesign.Surface.fillPressed)
-            FilmGrain(opacity: 1, overlay: theme.overlay, blend: .normal)
-            Capsule()
-                .fill(.primary)
-                .frame(width: NookDesign.Spacing.xxs + 1, height: NookDesign.Spacing.md)
-                .offset(y: -(size / 2 - NookDesign.Spacing.md))
-                .rotationEffect(.degrees(-sweep + theme.grain * 2 * sweep))
-        }
-        .clipShape(Circle())
-        .overlay(Circle().strokeBorder(NookDesign.Surface.hairline))
-        .frame(width: size, height: size)
-        .contentShape(Circle())
-        .onTapGesture {
-            let all = SpaceTheme.Overlay.allCases
-            let next = all.firstIndex(of: theme.overlay).map { all[($0 + 1) % all.count] } ?? .grain
-            withAnimation(NookDesign.Motion.quick) { theme.overlay = next }
-            Haptics.alignment()
-        }
-        .gesture(
-            DragGesture(minimumDistance: 4).onChanged { drag in
-                let dx = drag.location.x - size / 2, dy = drag.location.y - size / 2
-                let angle = atan2(dx, -dy) * 180 / .pi
-                // Past the ends, stay at whichever end the knob is nearer.
-                set(abs(angle) > sweep ? (theme.grain > 0.5 ? 1 : 0) : (angle + sweep) / (2 * sweep))
-            })
-        #if os(macOS)
-        .overlay { ScrollCatcher { set(theme.grain + $0) }.allowsHitTesting(true) }
-        #endif
-        .vegaHelp("Cycle noise texture")
-        .accessibilityElement()
-        .accessibilityLabel("Cycle noise texture")
-        .accessibilityValue("\(Int((theme.grain * 100).rounded())) percent")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { theme.overlay = SpaceTheme.Overlay.allCases[(SpaceTheme.Overlay.allCases.firstIndex(of: theme.overlay)! + 1) % SpaceTheme.Overlay.allCases.count] }
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: set(theme.grain + 0.1)
-            case .decrement: set(theme.grain - 0.1)
-            @unknown default: break
-            }
-        }
-    }
-
-    private func set(_ raw: Double) {
-        let next = min(1, max(0, raw))
-        if Int(next * Double(steps)) != Int(theme.grain * Double(steps)) { Haptics.alignment() }
-        theme.grain = next
-    }
-}
-
-#if os(macOS)
-/// Reports scroll-wheel deltas over its area. It takes hits only for scroll events, so clicks
-/// and drags pass through to the knob under it.
-private struct ScrollCatcher: NSViewRepresentable {
-    let onScroll: (Double) -> Void
-
-    func makeNSView(context: Context) -> CatcherView { CatcherView() }
-    func updateNSView(_ view: CatcherView, context: Context) { view.onScroll = onScroll }
-
-    final class CatcherView: NSView {
-        var onScroll: (Double) -> Void = { _ in }
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            NSApp.currentEvent?.type == .scrollWheel ? super.hitTest(point) : nil
-        }
-        private var engaged = false
-        override func scrollWheel(with event: NSEvent) {
-            // Momentum, and gestures that began elsewhere, belong to whatever scrolls underneath.
-            if !event.momentumPhase.isEmpty { nextResponder?.scrollWheel(with: event); return }
-            if event.phase.contains(.began) || event.phase.contains(.mayBegin) { engaged = true }
-            let mouseWheel = event.phase.isEmpty
-            guard mouseWheel || engaged else { nextResponder?.scrollWheel(with: event); return }
-            if event.phase.contains(.ended) || event.phase.contains(.cancelled) { engaged = false }
-            let delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.scrollingDeltaX
-            if event.hasPreciseScrollingDeltas {
-                onScroll(Double(delta) * 0.01)
-            } else if delta != 0 {
-                onScroll(delta > 0 ? 0.05 : -0.05)
-            }
-        }
-    }
-}
-#endif
