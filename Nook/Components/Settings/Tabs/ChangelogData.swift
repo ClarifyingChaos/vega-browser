@@ -6,6 +6,25 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.11 (2026-12-02)
+
+### New
+
+- **Call controls in the floating and docked video.** In a video call, microphone, camera and leave sit under the picture. White means off. They look for the buttons of Google Meet, Zoom, Microsoft Teams, Webex, Discord, Slack and other meeting sites.
+- A call's video floats when you switch tabs, with "Keep videos playing in the sidebar" on. Closing it leaves the call running.
+
+### Fixes
+
+- **Ask before filling, once per session:** unlocking Settings > Passwords counts, so the next fill does not ask again.
+- **Peek** opened with no tab hides when you open a tab.
+- **Ad hiding** works on sites that block added styles.
+
+### Privacy and security
+
+- Turning the microphone or camera off in the small video stops what the site receives, even if its own button does not change.
+- Nothing about a call is stored or sent by Vega.
+- Asked every time, unlocking Settings > Passwords still unlocks no fill, and a lock or sleep ends the session as before.
+
 ## Vega 1.9.10 (2026-12-02)
 
 ### New
