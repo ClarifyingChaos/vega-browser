@@ -2,6 +2,17 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.12 (2026-12-02)
+
+### Fixes
+
+- **Favorites in the icon sidebar:** the tiles have the same background as in the full sidebar, and the one you are on is highlighted again.
+- **Settings > Spaces and Site Search:** the row highlight has even space on every side, and the rows line up with the rest of the box.
+
+### Privacy and security
+
+- Nothing new is read, stored or sent.
+
 ## Vega 1.9.11 (2026-12-02)
 
 ### New

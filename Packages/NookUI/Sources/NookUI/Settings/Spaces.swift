@@ -73,9 +73,10 @@ public struct SpacesSettingsView: View {
                 .scrollDisabled(true)
                 .frame(height: CGFloat(spaces.count) * spaceRowHeight)
                 .animation(rowSpring, value: spaces.map(\.id))
-                // Each row pads its own content, so its highlight has a row's width.
+                // A highlight is 4 from the box on every side it meets: the row's own 10 and 4 go, and 6 more of the box's top.
                 .padding(.horizontal, -10)
-                .padding(.vertical, -NookDesign.Spacing.xs)
+                .padding(.top, -10)
+                .padding(.bottom, -NookDesign.Spacing.xs)
                 Button("New Space…", nookIcon: "plus", action: showCreateDialog)
             } header: {
                 Text("Spaces")
@@ -279,7 +280,8 @@ public struct SpacesSettingsView: View {
         }
     }
 
-    private let spaceRowHeight: CGFloat = 42
+    /// A badge of 28 with 10 all round it.
+    private let spaceRowHeight: CGFloat = 48
 
     /// Rows slide with a critically damped spring (no overshoot), and stay interruptible; Reduce Motion cuts it short.
     private var rowSpring: Animation? { reduceMotion ? nil : NookDesign.Motion.defaultSpatial }
@@ -292,18 +294,18 @@ public struct SpacesSettingsView: View {
             // One badge: the space's colour behind its icon (or its first letter). Click to change the icon.
             Button { showIconPickerFor = space.id } label: {
                 ZStack {
-                    NookDesign.Radius.shape(NookDesign.Tab.radius).fill(space.accentColor)
+                    NookDesign.Radius.shape(NookDesign.Radius.sm).fill(space.accentColor)
                     if space.icon.isEmpty {
                         Text(String(space.name.prefix(1)).uppercased())
-                            .font(NookDesign.Font.ui(14, .semibold))
+                            .font(NookDesign.Font.ui(13, .semibold))
                             .foregroundStyle(.white)
                     } else {
                         SpaceIcon(space.icon)
-                            .frame(width: 20, height: 20)
+                            .frame(width: 16, height: 16)
                             .foregroundStyle(.white)
                     }
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressScaleStyle(spring: rowSpring))

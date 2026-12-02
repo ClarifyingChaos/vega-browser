@@ -147,12 +147,15 @@ public struct SettingsGeneralTab: View {
                         Text(entry.domain)
                             .foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, NookDesign.Spacing.sm)
-                    .padding(.vertical, NookDesign.Spacing.xs)
-                    .background(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(selectedSite == entry.id ? NookDesign.Surface.accent.opacity(0.25) : .clear)
-                    )
+                    .frame(minHeight: 32)
+                    // The row's own width and corner, 4 from the box on every side it meets.
+                    .background {
+                        NookDesign.Radius.shape(NookDesign.Tab.radius)
+                            .fill(selectedSite == entry.id ? NookDesign.Surface.selection : .clear)
+                            .padding(.horizontal, -10)
+                            .padding(.vertical, -NookDesign.Spacing.xs)
+                    }
+                    .padding(.top, entry.id == nookSettings.siteSearchEntries.first?.id ? -NookDesign.Spacing.sm : 0)
                     .contentShape(Rectangle())
                     .onTapGesture { selectedSite = selectedSite == entry.id ? nil : entry.id }
                     .accessibilityAddTraits(selectedSite == entry.id ? [.isButton, .isSelected] : .isButton)

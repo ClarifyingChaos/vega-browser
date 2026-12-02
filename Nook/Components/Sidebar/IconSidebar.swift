@@ -140,11 +140,7 @@ struct IconSidebar: View {
                                                                       urlString: tabs.currentURL(for: item)?.absoluteString ?? ""),
                                                    icon: tabs.session(for: item.id)?.favicon,
                                                    zoneID: .favorites(spaceID: spaceID), manager: drag) {
-                                    FlyoutButton(selected: shown?.id == item.id, action: { choose(item.id) }) {
-                                        favicon(item).frame(maxWidth: .infinity).frame(height: NookDesign.Size.favoriteTile)
-                                            .background(NookDesign.Surface.bright, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-                                            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline))
-                                    }
+                                    FavoriteTile(palette: palette, selected: shown?.id == item.id, action: { choose(item.id) }) { favicon(item) }
                                     .vegaHelp(tabs.title(for: item))
                                     .accessibilityLabel(tabs.title(for: item))
                                     .vegaContextMenu { TabContextMenu(itemID: item.id, context: .favorite) }
@@ -513,7 +509,38 @@ private final class SwipeWatch {
     }
 }
 
-/// A row or tile in one of those lists.
+/// A favorite in the pop-up, in the full sidebar's colours. It acts on the release: the pop-up closes then, and a press may
+/// be the start of a drag.
+private struct FavoriteTile<Icon: View>: View {
+    /// The sidebar's; a pop-up is given none.
+    let palette: SidebarPalette?
+    let selected: Bool
+    let action: () -> Void
+    @ViewBuilder let icon: Icon
+    @State private var isHovering = false
+
+    private var fill: Color {
+        if let palette { return selected ? palette.selection : isHovering ? palette.tileHover : palette.tile }
+        return selected ? NookDesign.Surface.selection : isHovering ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill
+    }
+
+    var body: some View {
+        let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
+        Button(action: action) {
+            icon
+                .frame(maxWidth: .infinity)
+                .frame(height: NookDesign.Size.favoriteTile)
+                .background(shape.fill(fill))
+                .contentShape(shape)
+                .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+        }
+        .buttonStyle(.plain)
+        .onHoverTracking { isHovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A row in one of those lists.
 private struct FlyoutButton<Label: View>: View {
     var selected = false
     let action: () -> Void
