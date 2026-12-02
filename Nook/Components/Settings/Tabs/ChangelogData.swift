@@ -6,6 +6,38 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.10 (2026-12-02)
+
+### New
+
+- **Cache and cookies in Settings:** one clean list each, with search, filter and sort in a single line.
+- **Library hover** lists your captures and screenshots with your downloads.
+- **Ask before Clear Today** is a switch in Settings > General.
+
+### Changes
+
+- **Peek belongs to its tab.** It hides when you switch tabs, returns with its tab and closes with it.
+- **Menus:** the highlight follows the pointer at once, and submenus fade and close when the pointer leaves.
+- Site menu icons have more room.
+- The link address at the bottom of the page, and its setting, are gone.
+- Clear Stale Cache, Privacy Cleanup and Clear Third-Party Cookies are gone: they deleted the wrong things. Clear Personal Data Cache is now Clear Site Storage.
+
+### Fixes
+
+- **Password list:** on sites with strict style rules it showed as plain text under a giant key. Link hints, the reader, the floating video and Boosts are fixed the same way.
+- With Peek open, Cmd-W, reload, back, forward, find, zoom and print acted on the tab behind it.
+- The find bar follows you when you switch tabs.
+- Space dots show their name over the dot, and hovering no longer takes the keyboard.
+- Settings text no longer slides under the Back button.
+- Cache sizes and "fresh" labels were not real. They are gone.
+
+### Privacy and security
+
+- **Clearing cache no longer deletes cookies or site storage,** so it does not sign you out.
+- Clearing one site's cookies or cache now also covers what its parent domain keeps.
+- Vega no longer tracks which link you point at.
+- Nothing new is sent. Vega remembers on your Mac that you opened Media, so screenshots can show in the Library list.
+
 ## Vega 1.9.9 (2026-12-02)
 
 ### New
