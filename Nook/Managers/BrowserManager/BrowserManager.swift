@@ -647,7 +647,7 @@ class BrowserManager: ObservableObject {
         // No animation transaction: one here made the window render mid-switch. Settings loads
         // the cookie and data lists when it opens; reading them here stalled the switch.
         cookieManager.switchDataStore(profile.dataStore, profileId: profile.id, eagerLoad: false)
-        cacheManager.switchDataStore(profile.dataStore, profileId: profile.id, eagerLoad: false)
+        cacheManager.switchDataStore(profile.dataStore)
         historyManager.switchProfile(profile.id)
         transitionEndTask?.cancel()
         transitionEndTask = Task { [weak self] in
@@ -784,7 +784,7 @@ class BrowserManager: ObservableObject {
         if findManager.isFindBarVisible {
             findManager.hideFindBar()
         } else {
-            findManager.showFindBar(for: tabs.activeWindowSession)
+            findManager.showFindBar(for: frontPage)
         }
     }
 
@@ -898,22 +898,9 @@ class BrowserManager: ObservableObject {
 
     // MARK: - Privacy-Compliant Management
 
-    func clearThirdPartyCookies() {
-        Task {
-            await cookieManager.deleteThirdPartyCookies()
-        }
-    }
-
     func clearHighRiskCookies() {
         Task {
             await cookieManager.deleteHighRiskCookies()
-        }
-    }
-
-    func performPrivacyCleanup() {
-        Task {
-            await cookieManager.performPrivacyCleanup()
-            await cacheManager.performPrivacyCompliantCleanup()
         }
     }
 
@@ -945,9 +932,9 @@ class BrowserManager: ObservableObject {
         }
     }
 
-    func clearPersonalDataCache() {
+    func clearSiteStorage() {
         Task {
-            await cacheManager.clearPersonalDataCache()
+            await cacheManager.clearSiteStorage()
         }
     }
 

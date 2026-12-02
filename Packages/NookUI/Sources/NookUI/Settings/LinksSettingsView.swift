@@ -109,7 +109,7 @@ public struct LinksSettingsView: View {
                     siteRouting?.deleteRule(id: rule.id)
                 } label: {
                     Image(systemName: "minus.circle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(NookDesign.Surface.danger)
                 }
                 .buttonStyle(.plain)
             }
@@ -135,7 +135,7 @@ public struct LinksSettingsView: View {
                     } else {
                         Text("Space deleted")
                             .font(NookDesign.Font.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(NookDesign.Surface.danger)
                     }
                 }
             }
@@ -195,7 +195,7 @@ private struct RuleEditSheet: View {
                 if let error = validationError {
                     Section {
                         Text(error)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(NookDesign.Surface.danger)
                             .font(NookDesign.Font.caption)
                     }
                 }

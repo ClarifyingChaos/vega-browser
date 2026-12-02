@@ -239,9 +239,15 @@ struct SidebarMenuHoverDownloadItem: View {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
             VegaMenuDivider()
         }
-        Button("Hide from Vega") { DownloadManager.shared.removeDownload(download.id) }
-        if file != nil {
-            Button("Move to Trash") { DownloadManager.shared.moveToTrash(download) }
+        if CaptureLibrary.shared.items.contains(where: { $0.id == download.id }) {
+            Button("Move to Trash") { CaptureLibrary.shared.delete(download) }
+        } else if CaptureLibrary.shared.systemShots.contains(where: { $0.id == download.id }) {
+            Button("Move to Trash") { CaptureLibrary.shared.trash(download) }
+        } else {
+            Button("Hide from Vega") { DownloadManager.shared.removeDownload(download.id) }
+            if file != nil {
+                Button("Move to Trash") { DownloadManager.shared.moveToTrash(download) }
+            }
         }
     }
 }

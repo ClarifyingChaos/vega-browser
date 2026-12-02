@@ -350,33 +350,47 @@ private struct ContextRegion: NSViewRepresentable {
 // MARK: - One open menu
 
 /// An open menu and, through `child`, the submenu open from it.
-@MainActor @Observable
+@MainActor
 final class MenuLevel {
+    /// Each row's own highlight, so moving it redraws the two rows it concerns and no others.
+    @MainActor @Observable
+    final class Mark { var on = false }
+
     struct Row {
         var top: CGFloat
+        var mark: Mark
         var choose: (() -> Void)?
         var submenu: ((UUID) -> Void)?
         var frame: () -> CGRect
     }
 
-    var marked: UUID?
+    var marked: UUID? {
+        didSet {
+            guard marked != oldValue else { return }
+            oldValue.flatMap { rows[$0] }?.mark.on = false
+            marked.flatMap { rows[$0] }?.mark.on = true
+        }
+    }
     /// The row whose submenu is open.
     private(set) var opened: UUID?
-    @ObservationIgnored var rows: [UUID: Row] = [:]
-    @ObservationIgnored private(set) var child: MenuLevel?
-    @ObservationIgnored private weak var parent: MenuLevel?
-    @ObservationIgnored fileprivate let panel = MenuPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+    var rows: [UUID: Row] = [:]
+    private(set) var child: MenuLevel?
+    private weak var parent: MenuLevel?
+    fileprivate let panel = MenuPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                                           backing: .buffered, defer: false)
-    @ObservationIgnored private weak var owner: NSWindow?
+    private weak var owner: NSWindow?
     /// The Vega window the menus belong to.
-    @ObservationIgnored private var frame = CGRect.zero
-    @ObservationIgnored private var monitors: [Any] = []
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    private var frame = CGRect.zero
+    private var monitors: [Any] = []
+    private var observers: [NSObjectProtocol] = []
     /// What has been typed to jump to a row, and when.
-    @ObservationIgnored private var typed = (text: "", at: Date.distantPast)
-    @ObservationIgnored private var names: [UUID: String]?
+    private var typed = (text: "", at: Date.distantPast)
+    private var names: [UUID: String]?
     /// A row waiting to take over from the one whose submenu is open.
-    @ObservationIgnored private var waiting: (row: UUID, work: DispatchWorkItem)?
+    private var waiting: (row: UUID, work: DispatchWorkItem)?
+
+    /// Where the pointer was when it came to the row before.
+    private var lastPoint = CGPoint.zero
 
     private static weak var root: MenuLevel?
     private static var held: MenuLevel?
@@ -434,7 +448,8 @@ final class MenuLevel {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .utilityWindow
+        // Its own fade, below: macOS's is slow to start and does not run on the way out.
+        panel.animationBehavior = .none
         panel.appearance = NSAppearance(named: environment.colorScheme == .dark ? .darkAqua : .aqua)
         let host = NSHostingView(rootView: framed)
         host.sizingOptions = []
@@ -443,33 +458,78 @@ final class MenuLevel {
         window.addChildWindow(panel, ordered: .above)
         // Never the key window: keys reach the menu through its monitor, and taking them would close a pop-up that
         // lives only while it has them, such as an extension's.
+        panel.alphaValue = 0
         panel.orderFront(nil)
+        fade(to: 1, over: 0.12)
     }
 
-    /// The pointer came to a row. With another row's submenu open it waits a moment, so a path across rows into that
-    /// submenu does not close it.
-    func point(at row: UUID, _ take: @escaping () -> Void) {
+    private func fade(to alpha: CGFloat, over seconds: TimeInterval, then done: (@MainActor @Sendable () -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : seconds
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = alpha
+        } completionHandler: { MainActor.assumeIsolated { done?() } }
+    }
+
+    /// The pointer came to a row, which is marked at once. Its submenu waits for the pointer to rest, and one open from
+    /// another row stays a moment longer while the pointer heads for it.
+    func point(at row: UUID, submenu: ((UUID) -> Void)?) {
         // In this menu, the one above keeps the row it opened this from.
         if let parent {
-            parent.waiting?.work.cancel()
-            parent.waiting = nil
+            parent.stopWaiting()
             parent.marked = parent.opened
         }
-        waiting?.work.cancel()
-        waiting = nil
-        guard let opened, opened != row else { return take() }
-        let work = DispatchWorkItem(block: take)
+        stopWaiting()
+        marked = row
+        defer { lastPoint = NSEvent.mouseLocation }
+        guard opened != row, opened != nil || submenu != nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            if let submenu { submenu(row) } else { self?.closeChild() }
+        }
         waiting = (row, work)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (opened == nil ? 0.08 : headsForChild ? 0.2 : 0.02), execute: work)
     }
 
     func pointerLeft(_ row: UUID) {
-        guard waiting?.row == row else { return }
+        if waiting?.row == row { stopWaiting() }
+        // A row the pointer has gone on to is waiting, and closes what is open itself.
+        if waiting == nil { closeIfAway() }
+        if let parent, parent.waiting == nil { parent.closeIfAway() }
+    }
+
+    /// Closes the open submenu unless the pointer is soon on it, or back on its row.
+    private func closeIfAway() {
+        guard let opened else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.opened == opened else { return }
+            waiting = nil
+            let pointer = NSEvent.mouseLocation
+            guard rows[opened]?.frame().contains(pointer) != true, child?.covers(pointer) != true else { return }
+            closeChild()
+            if marked == opened { marked = nil }
+        }
+        waiting = (opened, work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
+    }
+
+    private func covers(_ point: CGPoint) -> Bool {
+        panel.frame.insetBy(dx: -NookDesign.Spacing.sm, dy: 0).contains(point) || child?.covers(point) == true
+    }
+
+    /// The pointer moves across towards the open submenu, not only up or down the rows.
+    private var headsForChild: Bool {
+        guard let child else { return false }
+        let now = NSEvent.mouseLocation, across = (now.x - lastPoint.x) * (child.panel.frame.midX > now.x ? 1 : -1)
+        return across > 2 && across > abs(now.y - lastPoint.y) * 0.3
+    }
+
+    private func stopWaiting() {
         waiting?.work.cancel()
         waiting = nil
     }
 
     func openSubmenu(of row: UUID, _ content: AnyView, environment: EnvironmentValues) {
+        stopWaiting()
         guard opened != row, let frame = rows[row]?.frame() else { return }
         closeChild()
         let level = MenuLevel()
@@ -486,9 +546,13 @@ final class MenuLevel {
     }
 
     private func dismiss() {
+        stopWaiting()
         closeChild()
         owner?.removeChildWindow(panel)
-        panel.orderOut(nil)
+        // It fades where it is, and takes no more of the pointer.
+        panel.ignoresMouseEvents = true
+        let panel = panel
+        fade(to: 0, over: 0.1) { panel.orderOut(nil) }
     }
 
     /// Closes every open menu and hands the keys back.
@@ -551,6 +615,7 @@ final class MenuLevel {
         let at = marked.flatMap(ordered.firstIndex)
         func move(to index: Int) {
             guard !ordered.isEmpty else { return }
+            stopWaiting()
             closeChild()
             marked = ordered[(index + ordered.count) % ordered.count]
         }
@@ -585,6 +650,7 @@ final class MenuLevel {
             guard let self, let match = rows.sorted(by: { $0.value.top < $1.value.top }).map(\.key).first(where: {
                 names[$0]?.range(of: self.typed.text, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
             }) else { return }
+            stopWaiting()
             closeChild()
             marked = match
         }
@@ -640,19 +706,17 @@ private struct MenuRow<Label: View>: View {
     @Environment(\.tabActions) private var actions
     @State private var id = UUID()
     @State private var anchor = MenuAnchor()
+    @State private var mark = MenuLevel.Mark()
 
     var body: some View {
-        let on = isEnabled && (level.marked == id || level.opened == id)
-        Button(action: act) { drawn(on) }
+        let on = isEnabled && mark.on
+        Button(action: act) { drawn(on).animation(NookDesign.Motion.hover(on), value: on) }
             .buttonStyle(.plain)
             .background(AnchorView(anchor: anchor))
             .onHover { inside in
                 guard inside else { return level.pointerLeft(id) }
                 guard isEnabled else { return }
-                level.point(at: id) {
-                    level.marked = id
-                    if let submenu { submenu(id) } else { level.closeChild() }
-                }
+                level.point(at: id, submenu: submenu)
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { register(top: $0) }
             .onChange(of: isEnabled) { register(top: level.rows[id]?.top ?? 0) }
@@ -697,7 +761,8 @@ private struct MenuRow<Label: View>: View {
 
     private func register(top: CGFloat) {
         let anchor = anchor
-        level.rows[id] = MenuLevel.Row(top: top, choose: isEnabled ? choose : nil, submenu: isEnabled ? submenu : nil) {
+        mark.on = level.marked == id
+        level.rows[id] = MenuLevel.Row(top: top, mark: mark, choose: isEnabled ? choose : nil, submenu: isEnabled ? submenu : nil) {
             guard let view = anchor.view, let window = view.window else { return .zero }
             return window.convertToScreen(view.convert(view.bounds, to: nil))
         }

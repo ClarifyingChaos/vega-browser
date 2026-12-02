@@ -8,356 +8,80 @@
 
 import SwiftUI
 import NookUI
-import NookDesign
 
 struct CookieManagementView: View {
     @ObservedObject var cookieManager: CookieManager
-    @State private var searchText: String = ""
-    @State private var selectedFilter: CookieFilter = .all
-    @State private var selectedSort: CookieSortOption = .domain
-    @State private var sortAscending: Bool = true
-    @State private var selectedCookie: CookieInfo?
-    @State private var showingCookieDetails: Bool = false
-    @State private var viewMode: ViewMode = .domain
+    @State private var query = ""
+    @State private var filter = CookieFilter.all
+    @State private var sort = CookieSortOption.domain
+    @State private var ascending = true
+    @State private var bySite = true
+    @State private var opened: String?
+    @State private var detailed: CookieInfo?
 
-    init(cookieManager: CookieManager) {
-        self.cookieManager = cookieManager
+    private func cookies(_ all: [CookieInfo]) -> [CookieInfo] {
+        cookieManager.sortCookies(all.filter { filter.matches($0) }, by: sort, ascending: ascending)
     }
 
-    enum ViewMode: String, CaseIterable {
-        case domain = "By Domain"
-        case list = "All Cookies"
+    /// Sites with a cookie the filter lets through. Found by the site's name, or by a cookie's.
+    private var groups: [DomainCookieGroup] {
+        let found = cookieManager.domainGroups.filter { group in
+            (query.isEmpty || group.displayDomain.localizedCaseInsensitiveContains(query)
+                || group.cookies.contains { $0.name.localizedCaseInsensitiveContains(query) })
+                && group.cookies.contains { filter.matches($0) }
+        }
+        // The groups come by name already.
+        let sorted = sort == .size ? found.sorted { $0.totalSize < $1.totalSize } : found
+        return ascending ? sorted : sorted.reversed()
     }
 
-    /// Fixed entry list height; the page scrolls around it and the List stays lazy.
-    private let entryListHeight: CGFloat = 360
+    private var loose: [CookieInfo] {
+        cookies(cookieManager.cookies.filter {
+            query.isEmpty || $0.displayDomain.localizedCaseInsensitiveContains(query) || $0.name.localizedCaseInsensitiveContains(query)
+        })
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                Form {
-                    summarySection
-                    filterSection
-                }
-                .formStyle(.vega)
-                .scrollDisabled(true)
-                .fixedSize(horizontal: false, vertical: true)
-
-                // A box like the groups above: with the 8 a List adds of its own, its rows start where theirs do.
-                entryList
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, NookDesign.Spacing.sm)
-                    .padding(.vertical, 10)
-                    .frame(height: entryListHeight)
-                    .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.card))
-                    .padding(.horizontal, VegaFormStyle.pageMargin)
-                    // The form above ends with a page's 40; a section's gap is 16.
-                    .padding(.top, -NookDesign.Spacing.xxxl)
-                    .padding(.bottom, NookDesign.Spacing.xxxl)
+        let total = cookieManager.cookies.count, sites = cookieManager.domainGroups.count
+        let groups = bySite ? groups : [], loose = bySite ? [] : loose
+        SiteDataPage(title: "Cookies",
+                     summary: "\(total == 1 ? "1 cookie" : "\(total.formatted()) cookies") \u{00B7} \(sites == 1 ? "1 site" : "\(sites.formatted()) sites")",
+                     isLoading: cookieManager.isLoading, isEmpty: groups.isEmpty && loose.isEmpty, query: $query) {
+            Button("Clear Expired") { Task { await cookieManager.deleteExpiredCookies() } }
+            VegaMenuDivider()
+            Button("Clear All", role: .destructive) { Task { await cookieManager.deleteAllCookies() } }
+        } tools: {
+            VegaMenu(filter == .all ? "All" : filter.rawValue) {
+                ForEach(CookieFilter.allCases, id: \.self) { Toggle($0.rawValue, isOn: picked($filter, $0)) }
             }
-        }
-        .navigationTitle("Cookies")
-        .onAppear {
-            Task {
-                await cookieManager.loadCookies()
-            }
-        }
-        .vegaSheet(isPresented: $showingCookieDetails) {
-            if let cookie = selectedCookie {
-                CookieDetailsView(cookie: cookie, cookieManager: cookieManager)
-            }
-        }
-    }
-
-    // MARK: - Entry List
-
-    // A List, not Form rows: a grouped Form builds every row up front.
-    @ViewBuilder
-    private var entryList: some View {
-        if cookieManager.isLoading {
-            VStack(spacing: NookDesign.Spacing.md) {
-                ProgressView()
-                Text("Loading cookies...")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if hasNoEntries {
-            Text("No cookies")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            switch viewMode {
-            case .domain:
-                domainList
-            case .list:
-                flatList
-            }
-        }
-    }
-
-    private var domainList: some View {
-        List {
-            ForEach(filteredDomainGroups) { group in
-                DisclosureGroup {
-                    ForEach(filteredCookiesForGroup(group)) { cookie in
-                        CookieRowView(cookie: cookie) {
-                            selectedCookie = cookie
-                            showingCookieDetails = true
-                        } onDelete: {
-                            Task {
-                                await cookieManager.deleteCookie(cookie)
-                            }
-                        }
-                    }
-                } label: {
-                    DomainRowView(group: group) {
-                        Task {
-                            await cookieManager.deleteCookiesForDomain(group.domain)
-                        }
-                    }
-                }
-            }
-        }
-        .listStyle(.plain)
-    }
-
-    private var flatList: some View {
-        List(filteredAndSortedCookies) { cookie in
-            CookieRowView(cookie: cookie, showsDomain: true) {
-                selectedCookie = cookie
-                showingCookieDetails = true
-            } onDelete: {
-                Task {
-                    await cookieManager.deleteCookie(cookie)
-                }
-            }
-        }
-        .listStyle(.plain)
-    }
-
-    // MARK: - Summary
-
-    private var summarySection: some View {
-        let stats = cookieManager.getCookieStats()
-
-        return Section("Summary") {
-            LabeledContent("Cookies") { Text("\(stats.total)") }
-            LabeledContent("Session") { Text("\(stats.session)") }
-            LabeledContent("Persistent") { Text("\(stats.persistent)") }
-            LabeledContent("Total size") { Text(formatSize(stats.totalSize)) }
-            actionBar
-        }
-    }
-
-    // MARK: - Filters
-
-    private var filterSection: some View {
-        Section("Filter") {
-            TextField("Search", text: $searchText, prompt: Text("Search cookies..."))
-
-            VegaPicker("View", selection: $viewMode) {
-                ForEach(ViewMode.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .vegaSegmented()
-
-            VegaPicker("Show", selection: $selectedFilter) {
-                ForEach(CookieFilter.allCases, id: \.self) { filter in
-                    Text(filter.rawValue).tag(filter)
-                }
-            }
-
-            VegaPicker("Sort by", selection: $selectedSort) {
-                ForEach(CookieSortOption.allCases, id: \.self) { option in
-                    Text(option.displayName).tag(option)
-                }
-            }
-
-            VegaPicker("Order", selection: $sortAscending) {
-                Text("Ascending").tag(true)
-                Text("Descending").tag(false)
-            }
-            .vegaSegmented()
-        }
-    }
-
-    // MARK: - Action Bar
-
-    private var actionBar: some View {
-        HStack(spacing: NookDesign.Spacing.lg) {
-            Spacer()
-
-            Button("Refresh") {
-                Task {
-                    await cookieManager.loadCookies()
-                }
-            }
-            .buttonStyle(.vega)
-
-            VegaMenu("Clear Cookies") {
-                Button("Clear Expired") {
-                    Task {
-                        await cookieManager.deleteExpiredCookies()
-                    }
-                }
-
+            VegaMenu("Sort") {
+                Toggle("By site", isOn: picked($bySite, true))
+                Toggle("All in one list", isOn: picked($bySite, false))
                 VegaMenuDivider()
-
-                Button("Clear All", role: .destructive) {
-                    Task {
-                        await cookieManager.deleteAllCookies()
-                    }
-                }
+                ForEach(CookieSortOption.allCases, id: \.self) { Toggle($0.displayName, isOn: picked($sort, $0)) }
+                VegaMenuDivider()
+                Toggle("Ascending", isOn: picked($ascending, true))
+                Toggle("Descending", isOn: picked($ascending, false))
             }
-            .buttonStyle(.vega)
-            .fixedSize()
+        } rows: {
+            ForEach(groups, id: \.domain) { group in
+                let isOpen = opened == group.domain
+                SiteDataRow(site: group.displayDomain, isOpen: isOpen, name: group.displayDomain,
+                            tag: group.hasExpiredCookies ? "Expired" : nil,
+                            detail: group.cookieCount == 1 ? "1 cookie" : "\(group.cookieCount) cookies", size: group.totalSizeDescription,
+                            open: { opened = isOpen ? nil : group.domain },
+                            clear: { Task { await cookieManager.deleteCookiesForDomain(group.domain) } })
+                if isOpen { ForEach(cookies(group.cookies)) { row($0, site: nil) } }
+            }
+            ForEach(loose) { row($0, site: $0.displayDomain) }
         }
+        .task { await cookieManager.loadCookies() }
+        .vegaSheet(item: $detailed) { CookieDetailsView(cookie: $0, cookieManager: cookieManager) }
     }
 
-    // MARK: - Computed Properties
-
-    private var hasNoEntries: Bool {
-        switch viewMode {
-        case .domain: filteredDomainGroups.isEmpty
-        case .list: filteredAndSortedCookies.isEmpty
-        }
-    }
-
-    private var filteredDomainGroups: [DomainCookieGroup] {
-        let searchFiltered = searchText.isEmpty ? cookieManager.domainGroups : 
-            cookieManager.domainGroups.filter { group in
-                group.displayDomain.localizedCaseInsensitiveContains(searchText) ||
-                group.cookies.contains { cookie in
-                    cookie.name.localizedCaseInsensitiveContains(searchText)
-                }
-            }
-        
-        return searchFiltered
-    }
-    
-    private func filteredCookiesForGroup(_ group: DomainCookieGroup) -> [CookieInfo] {
-        let filtered = group.cookies.filter { selectedFilter.matches($0) }
-        return cookieManager.sortCookies(filtered, by: selectedSort, ascending: sortAscending)
-    }
-    
-    private var filteredAndSortedCookies: [CookieInfo] {
-        let searchFiltered = searchText.isEmpty ? cookieManager.cookies : cookieManager.searchCookies(searchText)
-        let filtered = cookieManager.filterCookies(selectedFilter).filter { cookie in
-            searchFiltered.contains { $0.id == cookie.id }
-        }
-        return cookieManager.sortCookies(filtered, by: selectedSort, ascending: sortAscending)
-    }
-    
-    // MARK: - Helper Methods
-    
-    private func formatSize(_ bytes: Int) -> String {
-        if bytes < 1024 {
-            return "\(bytes) bytes"
-        } else if bytes < 1024 * 1024 {
-            return String(format: "%.1f KB", Double(bytes) / 1024.0)
-        } else {
-            return String(format: "%.1f MB", Double(bytes) / (1024.0 * 1024.0))
-        }
-    }
-}
-
-// MARK: - Supporting Views
-
-struct DomainRowView: View {
-    let group: DomainCookieGroup
-    let onDelete: () -> Void
-    
-    var body: some View {
-        HStack {
-            Image(systemName: "globe")
-                .foregroundStyle(NookDesign.Surface.accent)
-            
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                Text(group.displayDomain)
-                    .font(NookDesign.Font.label)
-                
-                Text("\(group.cookieCount) cookies • \(group.totalSizeDescription)")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
-            }
-            
-            Spacer()
-            
-            if group.hasExpiredCookies {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .vegaHelp("Has expired cookies")
-            }
-            
-            Button("Delete All") {
-                onDelete()
-            }
-            .buttonStyle(.vega)
-            .controlSize(.small)
-            .foregroundStyle(.red)
-        }
-        .padding(.vertical, NookDesign.Spacing.xs)
-    }
-}
-
-struct CookieRowView: View {
-    let cookie: CookieInfo
-    var showsDomain: Bool = false
-    let onTap: () -> Void
-    let onDelete: () -> Void
-    
-    var body: some View {
-        HStack {
-            if showsDomain {
-                Image(systemName: cookie.isSecure ? "checkmark.circle.fill" : "xmark.circle")
-                    .foregroundStyle(cookie.isSecure ? .green : .red)
-                    .vegaHelp(cookie.isSecure ? "Secure" : "Not secure")
-            }
-
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                Text(cookie.name)
-                    .font(NookDesign.Font.body.monospaced())
-                
-                HStack {
-                    if showsDomain {
-                        Text(cookie.displayDomain)
-                        Text("•")
-                    }
-                    Text(cookie.sizeDescription)
-                    Text("•")
-                    Text(cookie.expirationStatus)
-                    
-                    if cookie.isSecure {
-                        Text("• Secure")
-                    }
-                    
-                    if cookie.isHTTPOnly {
-                        Text("• HTTP Only")
-                    }
-                }
-                .font(NookDesign.Font.caption)
-                .foregroundStyle(.secondary)
-            }
-            
-            Spacer()
-            
-            HStack {
-                Button("Details") {
-                    onTap()
-                }
-                .buttonStyle(.vega)
-                .controlSize(.small)
-                
-                Button("Delete") {
-                    onDelete()
-                }
-                .buttonStyle(.vega)
-                .controlSize(.small)
-                .foregroundStyle(.red)
-            }
-        }
-        .padding(.vertical, NookDesign.Spacing.xxs)
+    private func row(_ cookie: CookieInfo, site: String?) -> some View {
+        SiteDataRow(site: site, name: cookie.name, tag: cookie.isExpired ? "Expired" : nil,
+                    detail: site ?? cookie.expirationStatus, size: cookie.sizeDescription,
+                    open: { detailed = cookie }, clear: { Task { await cookieManager.deleteCookie(cookie) } })
     }
 }

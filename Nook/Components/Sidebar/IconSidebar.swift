@@ -312,7 +312,7 @@ struct IconSidebar: View {
         }
     }
 
-    /// The Library, with the full bottom bar's menu on a right click, its download ring, and recent downloads on hover.
+    /// The Library, with the full bottom bar's menu on a right click, its download ring, and recent downloads and media on hover.
     private var library: some View {
         let downloading = !browserManager.downloadManager.activeDownloads.isEmpty
         let hasDownloads = !browserManager.downloadManager.recentDownloads.isEmpty
@@ -324,7 +324,11 @@ struct IconSidebar: View {
             }
         }
         .anchorPreference(key: DownloadsButtonAnchorKey.self, value: .bounds) { $0 }
-        .onHoverTracking { isOverLibrary = $0; showDownloads() }
+        .onHoverTracking {
+            isOverLibrary = $0
+            if $0 { CaptureLibrary.shared.prepareRecent() }
+            showDownloads()
+        }
         .sidebarPopup(isPresented: Binding(get: { flyout == .downloads }, set: { if !$0, flyout == .downloads { flyout = nil } }),
                       tint: panel, staysOpen: true) {
             SidebarMenuHoverDownloads(isVisible: true)

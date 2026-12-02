@@ -31,6 +31,7 @@ public final class NookSettingsService {
     private let adBlockerLastUpdateKey = "settings.adBlockerLastUpdate"
     private let debugToggleUpdateNotificationKey = "settings.debugToggleUpdateNotification"
     private let lastSeenVersionKey = "settings.lastSeenVersion"
+    private let clearTodayUnaskedKey = "fork.clearToday.unasked"
     private let askBeforeQuitKey = "settings.askBeforeQuit"
     private let allowNookURLsKey = "settings.allowNookURLs"
     private let sidebarPositionKey = "settings.sidebarPosition"
@@ -51,7 +52,6 @@ public final class NookSettingsService {
     private let webSearchEngineKey = "settings.webSearchEngine"
     private let webSearchMaxResultsKey = "settings.webSearchMaxResults"
     private let webSearchContextSizeKey = "settings.webSearchContextSize"
-    private let showLinkStatusBarKey = "settings.showLinkStatusBar"
     private let favoritePreviewsKey = "settings.favoritePreviews"
     private let archiveAfterKey = "settings.archiveAfter"
     private let themeTranslucencyKey = "settings.themeTranslucency"
@@ -325,6 +325,11 @@ public final class NookSettingsService {
         }
     }
 
+    /// Stored as its opposite: 1.9.9 kept the dialog's "Don't ask".
+    public var askBeforeClearToday: Bool {
+        didSet { userDefaults.set(!askBeforeClearToday, forKey: clearTodayUnaskedKey) }
+    }
+
     public var askBeforeQuit: Bool {
         didSet {
             userDefaults.set(askBeforeQuit, forKey: askBeforeQuitKey)
@@ -451,12 +456,6 @@ public final class NookSettingsService {
         }
     }
     
-    public var showLinkStatusBar: Bool {
-        didSet {
-            userDefaults.set(showLinkStatusBar, forKey: showLinkStatusBarKey)
-        }
-    }
-
     /// Themed spaces let the desktop show through (Arc). Off by default: the blur costs
     /// WindowServer about 6% of a core while anything moves behind the window.
     public var themeTranslucency: Bool {
@@ -710,7 +709,6 @@ public final class NookSettingsService {
             webSearchEngineKey: "auto",
             webSearchMaxResultsKey: 5,
             webSearchContextSizeKey: "medium",
-            showLinkStatusBarKey: true,
             favoritePreviewsKey: true,
             archiveAfterKey: 12,
             themeTranslucencyKey: false,
@@ -838,6 +836,7 @@ public final class NookSettingsService {
         self.debugToggleUpdateNotification = userDefaults.bool(forKey: debugToggleUpdateNotificationKey)
         self.lastSeenVersion = userDefaults.string(forKey: lastSeenVersionKey)
         self.externalLinksInMiniWindow = userDefaults.bool(forKey: externalLinksInMiniWindowKey)
+        self.askBeforeClearToday = !userDefaults.bool(forKey: clearTodayUnaskedKey)
         self.askBeforeQuit = userDefaults.bool(forKey: askBeforeQuitKey)
         self.allowNookURLs = userDefaults.bool(forKey: allowNookURLsKey)
         self.sidebarPosition = SidebarPosition(rawValue: userDefaults.string(forKey: sidebarPositionKey) ?? "left") ?? SidebarPosition.left
@@ -861,7 +860,6 @@ public final class NookSettingsService {
         self.webSearchEngine = userDefaults.string(forKey: webSearchEngineKey) ?? "auto"
         self.webSearchMaxResults = userDefaults.integer(forKey: webSearchMaxResultsKey)
         self.webSearchContextSize = userDefaults.string(forKey: webSearchContextSizeKey) ?? "medium"
-        self.showLinkStatusBar = userDefaults.bool(forKey: showLinkStatusBarKey)
         self.favoritePreviews = userDefaults.bool(forKey: favoritePreviewsKey)
         self.archiveAfter = userDefaults.integer(forKey: archiveAfterKey)
         self.themeTranslucency = userDefaults.bool(forKey: themeTranslucencyKey)

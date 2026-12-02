@@ -323,7 +323,7 @@ struct NookCommands: Commands {
                 Divider()
 
                 Button("Reload Page") {
-                    browserManager.tabs.activeWindowSession?.refresh()
+                    browserManager.refreshCurrentTabInActiveWindow()
                 }
                 .modifier(dynamicShortcut(.refresh))
                 .disabled(browserManager.tabs.activeWindowSession == nil)
@@ -660,10 +660,6 @@ struct NookCommands: Commands {
 
                         Divider()
 
-                        Button("Clear Third-Party Cookies") {
-                            browserManager.clearThirdPartyCookies()
-                        }
-
                         Button("Clear High-Risk Cookies") {
                             browserManager.clearHighRiskCookies()
                         }
@@ -674,10 +670,6 @@ struct NookCommands: Commands {
                             browserManager.clearCurrentPageCache()
                         }
                         .disabled(browserManager.tabs.activeWindowSession?.url.host == nil)
-
-                        Button("Clear Stale Cache") {
-                            browserManager.clearStaleCache()
-                        }
 
                         Button("Clear Disk Cache") {
                             browserManager.clearDiskCache()
@@ -695,8 +687,8 @@ struct NookCommands: Commands {
 
                         Divider()
 
-                        Button("Clear Personal Data Cache") {
-                            browserManager.clearPersonalDataCache()
+                        Button("Clear Site Storage") {
+                            browserManager.clearSiteStorage()
                         }
 
                         Button("Clear Favicon Cache") {
@@ -704,11 +696,6 @@ struct NookCommands: Commands {
                         }
                     }
 
-                    Divider()
-
-                    Button("Privacy Cleanup") {
-                        browserManager.performPrivacyCleanup()
-                    }
 
                     Button("Clear Browsing History") {
                         browserManager.historyManager.clearHistory()

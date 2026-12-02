@@ -86,9 +86,19 @@ final class CaptureLibrary {
         return getxattr(url.path, "com.apple.metadata:kMDItemIsScreenCapture", nil, 0, 0, XATTR_NOFOLLOW) > 0
     }
 
+    private static let shotsReadKey = "fork.library.shotsRead"
+
+    /// What the hover list needs. Screenshots only once Media has read them: macOS asks before an app reads the Desktop,
+    /// and pointing at a button should not raise that question.
+    func prepareRecent() {
+        loadIfNeeded()
+        if UserDefaults.standard.bool(forKey: Self.shotsReadKey) { refreshSystemShots() }
+    }
+
     /// Reads the screenshot folder and the Desktop directly, so a folder Spotlight doesn't index (an external drive) is
     /// listed too, then adds what Spotlight itself has marked as a screenshot anywhere else.
     func refreshSystemShots() {
+        UserDefaults.standard.set(true, forKey: Self.shotsReadKey)
         startSpotlightQuery()
         guard !scanning else { return }
         scanning = true

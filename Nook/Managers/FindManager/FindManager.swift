@@ -37,10 +37,12 @@ class FindManager: ObservableObject {
         isFindBarVisible = false
         // Delay clearing text until animation completes (0.25s)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            self?.searchText = ""
-            self?.matchCount = 0
-            self?.currentMatchIndex = 0
-            self?.currentSession = nil
+            // Opened again meanwhile: what it holds is the new search's.
+            guard let self, !isFindBarVisible else { return }
+            searchText = ""
+            matchCount = 0
+            currentMatchIndex = 0
+            currentSession = nil
         }
     }
     
@@ -114,8 +116,10 @@ class FindManager: ObservableObject {
     }
     
     func updateCurrentSession(_ session: PageSession?) {
+        guard isFindBarVisible, session !== currentSession else { return }
+        currentSession?.clearFindInPage()
         currentSession = session
-        if isFindBarVisible && !searchText.isEmpty {
+        if !searchText.isEmpty {
             // Re-search in the new tab
             search(for: searchText, in: session)
         }

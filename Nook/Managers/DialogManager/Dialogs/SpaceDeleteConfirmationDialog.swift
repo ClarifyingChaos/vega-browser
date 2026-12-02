@@ -33,7 +33,7 @@ struct SpaceDeleteConfirmationDialog: DialogPresentable {
                 .padding(.bottom, NookDesign.Spacing.xs)
 
             HStack(spacing: NookDesign.Spacing.md) {
-                Label("\(tabsCount) tabs", nookIcon: "rectangle.stack")
+                Label(tabsCount == 1 ? "1 tab" : "\(tabsCount) tabs", nookIcon: "rectangle.stack")
             }
             .font(NookDesign.Font.caption)
             .foregroundStyle(.secondary)
@@ -46,7 +46,7 @@ struct SpaceDeleteConfirmationDialog: DialogPresentable {
                     .font(NookDesign.Font.caption)
                 if isLastSpace {
                     Label("You cannot delete the last remaining space.", systemImage: "hand.raised.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(NookDesign.Surface.danger)
                         .font(NookDesign.Font.caption)
                 }
             }

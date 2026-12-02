@@ -79,6 +79,7 @@ struct WindowView: View {
 
             // Find bar - always rendered (24/7), visibility controlled via opacity
             FindBarView(findManager: browserManager.findManager)
+                .onChange(of: browserManager.frontPage?.itemID) { browserManager.findManager.updateCurrentSession(browserManager.frontPage) }
                 .padding(.trailing, chatOnRight)
                 .zIndex(10000)
 

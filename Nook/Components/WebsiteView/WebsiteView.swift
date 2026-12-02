@@ -14,168 +14,12 @@ import NookWeb
 import NookUI
 import NookSettings
 
-// MARK: - Status Bar View
-struct LinkStatusBar: View {
-    let hoveredLink: String?
-    let isCommandPressed: Bool
-    let accentColor: Color
-    @Environment(\.colorScheme) var colorScheme
-    @State private var shouldShow: Bool = false
-    @State private var hoverTask: Task<Void, Never>?
-    @State private var displayedLink: String? = nil
-    
-    var body: some View {
-        // Show the view if we have a link to display (current or last shown)
-        if let link = displayedLink, !link.isEmpty {
-            Text(displayText(for: link))
-                .font(NookDesign.Font.secondary)
-                .foregroundColor(textColor)
-                .lineLimit(1)
-                .padding(.horizontal, 7)
-                .padding(.vertical, NookDesign.Spacing.xs)
-                .background(.vegaPanel)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                .overlay(
-                    NookDesign.Radius.shape(NookDesign.Radius.sm)
-                        .stroke(borderColor, lineWidth: 1)
-                )
-                .opacity(shouldShow ? 1 : 0)
-                .animation(NookDesign.Motion.standard, value: shouldShow)
-                .onChange(of: hoveredLink) {_,  newLink in
-                    handleHoverChange(newLink: newLink)
-                }
-                .onAppear {
-                    handleHoverChange(newLink: hoveredLink)
-                }
-                .onDisappear {
-                    hoverTask?.cancel()
-                    hoverTask = nil
-                    shouldShow = false
-                    displayedLink = nil
-                }
-        } else {
-            Color.clear
-                .onChange(of: hoveredLink) {_,  newLink in
-                    handleHoverChange(newLink: newLink)
-                }
-        }
-    }
-    
-    private func displayText(for link: String) -> String {
-        let truncatedLink = truncateLink(link)
-        if isCommandPressed {
-            return "Open \(truncatedLink) in a new tab and focus it"
-        } else {
-            return truncatedLink
-        }
-    }
-    
-    private func handleHoverChange(newLink: String?) {
-        // Cancel any existing task
-        hoverTask?.cancel()
-        hoverTask = nil
-        
-        if let link = newLink, !link.isEmpty {
-            // New link - update displayed link immediately
-            displayedLink = link
-            
-            // Wait then show if not already showing
-            if !shouldShow {
-                hoverTask = Task {
-                    try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
-                    if !Task.isCancelled {
-                        await MainActor.run { shouldShow = true }
-                    }
-                }
-            }
-        } else {
-            // Link cleared - wait then hide
-            hoverTask = Task {
-                try? await Task.sleep(nanoseconds: 250_000_000) // 0.25s delay
-                if !Task.isCancelled {
-                    await MainActor.run {
-                        shouldShow = false
-                    }
-                    // Clear displayed link after fade out animation completes
-                    try? await Task.sleep(nanoseconds: 250_000_000) // 0.25s for fade out
-                    if !Task.isCancelled {
-                        await MainActor.run {
-                            displayedLink = nil
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    private func truncateLink(_ link: String) -> String {
-        if link.count > 60 {
-            let firstPart = String(link.prefix(30))
-            let lastPart = String(link.suffix(30))
-            return "\(firstPart)...\(lastPart)"
-        }
-        return link
-    }
-    
-    private var backgroundColor: some View {
-        Group {
-            if colorScheme == .dark {
-                // Dark mode: gradient background using accent color
-                LinearGradient(
-                    gradient: Gradient(colors: [
-                        accentColor,
-                        lighterAccentColor
-                    ]),
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            } else {
-                // Light mode: white background
-                Color.white
-            }
-        }
-    }
-    
-    private var lighterAccentColor: Color {
-        #if os(macOS)
-        // Blend the accent color with white for lighter variant
-        let nsColor = NSColor(accentColor)
-        if let blended = nsColor.blended(withFraction: 0.35, of: .white) {
-            return Color(nsColor: blended)
-        } else {
-            return accentColor
-        }
-        #else
-        return accentColor
-        #endif
-    }
-    
-    private var textColor: Color {
-        if colorScheme == .dark {
-            return Color.white
-        } else {
-            // Light mode: colored text using accent color
-            return accentColor
-        }
-    }
-    
-    private var borderColor: Color {
-        if colorScheme == .dark {
-            return .white.opacity(0.2)
-        } else {
-            return accentColor.opacity(0.3)
-        }
-    }
-}
-
 struct WebsiteView: View {
     @EnvironmentObject private var hoverManager: HoverSidebarManager
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @EnvironmentObject var splitManager: SplitViewManager
     @Environment(\.nookSettings) var nookSettings
-    @State private var hoveredLink: String?
-    @State private var isCommandPressed: Bool = false
     @State private var isDropTargeted: Bool = false
     
     private let dragCoordinateSpace = "splitPreview"
@@ -211,8 +55,6 @@ struct WebsiteView: View {
                         TabCompositorWrapper(
                             browserManager: browserManager,
                             hoverManager: hoverManager,
-                            hoveredLink: $hoveredLink,
-                            isCommandPressed: $isCommandPressed,
                             splitFraction: splitManager.dividerFraction(for: windowState.id),
                             isSplit: splitManager.isSplit(for: windowState.id),
                             leftId: splitManager.leftTabId(for: windowState.id),
@@ -244,21 +86,6 @@ struct WebsiteView: View {
                 } else {
                     EmptyWebsiteView()
                 }
-            }
-            VStack {
-                Spacer()
-                if nookSettings.showLinkStatusBar {
-                    HStack {
-                        LinkStatusBar(
-                            hoveredLink: hoveredLink,
-                            isCommandPressed: isCommandPressed,
-                            accentColor: browserManager.gradientColorManager.accentColor
-                        )
-                        .padding(10)
-                        Spacer()
-                    }
-                }
-                
             }
             
             // WebKit's PDF bar is off (BrowserConfiguration.applyPlatformPreferences); these replace it.
@@ -585,8 +412,6 @@ private struct MagneticCardView: View {
 struct TabCompositorWrapper: NSViewRepresentable {
     let browserManager: BrowserManager
     let hoverManager: HoverSidebarManager
-    @Binding var hoveredLink: String?
-    @Binding var isCommandPressed: Bool
     var splitFraction: CGFloat
     var isSplit: Bool
     var leftId: UUID?
@@ -679,7 +504,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
 
         // Set up link hover callbacks for the selected page
         if let session = browserManager.tabs.selectedSession(in: windowState) {
-            setupHoverCallbacks(for: session)
         }
         
         return containerView
@@ -736,7 +560,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
         // Mark the selected page as accessed (resets its unload timer)
         if let session = browserManager.tabs.selectedSession(in: windowState) {
             browserManager.compositorManager.markTabAccessed(session.itemID)
-            setupHoverCallbacks(for: session)
         }
     }
 
@@ -920,22 +743,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
         
         path.closeSubpath()
         return path
-    }
-
-    private func setupHoverCallbacks(for session: PageSession) {
-        // Set up link hover callback
-        session.onLinkHover = { [self] href in
-            DispatchQueue.main.async {
-                self.hoveredLink = href
-            }
-        }
-        
-        // Set up command hover callback
-        session.onCommandHover = { [self] href in
-            DispatchQueue.main.async {
-                self.isCommandPressed = href != nil
-            }
-        }
     }
 
     /// The session's live view when this window holds it, else the "Open in another window"

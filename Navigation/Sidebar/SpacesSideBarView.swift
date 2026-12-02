@@ -411,6 +411,7 @@ struct SpacesSideBarView: View {
 
     private func handleMenuHover(_ isHovered: Bool) {
         if isHovered {
+            CaptureLibrary.shared.prepareRecent()
             showDownloadsMenu = true
             animateDownloadsMenu = true
         } else {

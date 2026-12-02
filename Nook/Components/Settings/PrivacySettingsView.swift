@@ -203,14 +203,11 @@ struct PrivacySettingsView: View {
         let stats = cookieManager.getCookieStats()
         return websiteDataRow(
             "Cookies",
-            summary: stats.total == 0 ? "None" : "\(stats.total.formatted()) cookies · \(formatSize(stats.totalSize))",
+            summary: stats.total == 0 ? "None" : "\(stats.total == 1 ? "1 cookie" : "\(stats.total.formatted()) cookies") · \(formatSize(stats.totalSize))",
             manage: .cookies
         ) {
             Button("Clear Expired Cookies") {
                 clearExpiredCookies()
-            }
-            Button("Clear Third-Party Cookies") {
-                clearThirdPartyCookies()
             }
             Button("Clear High-Risk Cookies") {
                 clearHighRiskCookies()
@@ -218,9 +215,6 @@ struct PrivacySettingsView: View {
             VegaMenuDivider()
             Button("Clear All Cookies") {
                 clearAllCookies()
-            }
-            Button("Privacy Cleanup") {
-                performCookiePrivacyCleanup()
             }
             VegaMenuDivider()
             Button("Clear All Website Data", role: .destructive) {
@@ -230,18 +224,12 @@ struct PrivacySettingsView: View {
     }
 
     private var cacheRow: some View {
-        let stats = cacheManager.getCacheStats()
+        let sites = cacheManager.entries.count
         return websiteDataRow(
             "Cache",
-            summary: stats.total == 0 ? "None" : "\(stats.total == 1 ? "1 site" : "\(stats.total.formatted()) sites") · \(formatSize(stats.totalSize))",
+            summary: sites == 0 ? "None" : sites == 1 ? "1 site" : "\(sites.formatted()) sites",
             manage: .cache
         ) {
-            Button("Clear Stale Cache") {
-                clearStaleCache()
-            }
-            Button("Clear Personal Data Cache") {
-                clearPersonalDataCache()
-            }
             Button("Clear Disk Cache") {
                 clearDiskCache()
             }
@@ -249,8 +237,8 @@ struct PrivacySettingsView: View {
                 clearMemoryCache()
             }
             VegaMenuDivider()
-            Button("Privacy Cleanup") {
-                performCachePrivacyCleanup()
+            Button("Clear Site Storage") {
+                clearSiteStorage()
             }
             VegaMenuDivider()
             Button("Clear All Cache", role: .destructive) {
@@ -342,20 +330,10 @@ struct PrivacySettingsView: View {
     
     // MARK: - Cache Action Methods
     
-    private func clearStaleCache() {
-        isClearing = true
-        Task {
-            await cacheManager.clearStaleCache()
-            await MainActor.run {
-                isClearing = false
-            }
-        }
-    }
-    
     private func clearDiskCache() {
         isClearing = true
         Task {
-            await cacheManager.clearDiskCache()
+            await cacheManager.clear(.disk)
             await MainActor.run {
                 isClearing = false
             }
@@ -365,7 +343,7 @@ struct PrivacySettingsView: View {
     private func clearMemoryCache() {
         isClearing = true
         Task {
-            await cacheManager.clearMemoryCache()
+            await cacheManager.clear(.memory)
             await MainActor.run {
                 isClearing = false
             }
@@ -375,7 +353,7 @@ struct PrivacySettingsView: View {
     private func clearAllCache() {
         isClearing = true
         Task {
-            await removeWebsiteData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache])
+            await removeWebsiteData(ofTypes: CacheType.all)
             await cacheManager.clearAllCache()
             await MainActor.run {
                 isClearing = false
@@ -384,16 +362,6 @@ struct PrivacySettingsView: View {
     }
     
     // MARK: - Privacy-Compliant Actions
-    
-    private func clearThirdPartyCookies() {
-        isClearing = true
-        Task {
-            await cookieManager.deleteThirdPartyCookies()
-            await MainActor.run {
-                isClearing = false
-            }
-        }
-    }
     
     private func clearHighRiskCookies() {
         isClearing = true
@@ -405,30 +373,10 @@ struct PrivacySettingsView: View {
         }
     }
     
-    private func performCookiePrivacyCleanup() {
+    private func clearSiteStorage() {
         isClearing = true
         Task {
-            await cookieManager.performPrivacyCleanup()
-            await MainActor.run {
-                isClearing = false
-            }
-        }
-    }
-    
-    private func clearPersonalDataCache() {
-        isClearing = true
-        Task {
-            await cacheManager.clearPersonalDataCache()
-            await MainActor.run {
-                isClearing = false
-            }
-        }
-    }
-    
-    private func performCachePrivacyCleanup() {
-        isClearing = true
-        Task {
-            await cacheManager.performPrivacyCompliantCleanup()
+            await cacheManager.clearSiteStorage()
             await MainActor.run {
                 isClearing = false
             }
@@ -445,12 +393,6 @@ struct PrivacySettingsView: View {
         }
     }
     
-    private func formatSize(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useAll]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
-    }
 }
 
 #Preview {

@@ -73,6 +73,18 @@ class CookieManager: ObservableObject {
         await loadCookies() // Refresh the list
     }
     
+    /// Every cookie a page on `host` is sent, the ones its parent domain set included.
+    func deleteCookies(sentTo host: String) async {
+        let host = host.lowercased()
+        for cookie in await dataStore.httpCookieStore.allCookiesAsync() {
+            let domain = cookie.domain.lowercased()
+            if domain == host || (domain.hasPrefix(".") && ("." + host).hasSuffix(domain)) {
+                await dataStore.httpCookieStore.deleteCookieAsync(cookie)
+            }
+        }
+        await loadCookies()
+    }
+
     func deleteAllCookies() async {
         let httpCookies = await dataStore.httpCookieStore.allCookiesAsync()
         
@@ -112,42 +124,6 @@ class CookieManager: ObservableObject {
             }
         }
         
-        await loadCookies()
-    }
-    
-    func deleteNonCompliantCookies() async {
-        let httpCookies = await dataStore.httpCookieStore.allCookiesAsync()
-        let cookieInfos = httpCookies.map { CookieInfo(from: $0) }
-        let nonCompliantCookies = cookieInfos.filter { !$0.complianceIssues.isEmpty }
-        
-        for cookieInfo in nonCompliantCookies {
-            if let httpCookie = httpCookies.first(where: { 
-                $0.name == cookieInfo.name && $0.domain == cookieInfo.domain && $0.path == cookieInfo.path 
-            }) {
-                await dataStore.httpCookieStore.deleteCookieAsync(httpCookie)
-            }
-        }
-        
-        await loadCookies()
-    }
-    
-    func deleteThirdPartyCookies() async {
-        let httpCookies = await dataStore.httpCookieStore.allCookiesAsync()
-        let thirdPartyCookies = httpCookies.filter { $0.domain.hasPrefix(".") }
-        
-        for cookie in thirdPartyCookies {
-            await dataStore.httpCookieStore.deleteCookieAsync(cookie)
-        }
-        
-        await loadCookies()
-    }
-    
-    func performPrivacyCleanup() async {
-        // Comprehensive privacy-compliant cleanup
-        await deleteExpiredCookies()
-        await deleteHighRiskCookies()
-        // Heuristic removal based on expiresDate has been removed to avoid deleting valid cookies.
-        // If creation/last-access metadata becomes available in future, revisit retention logic.
         await loadCookies()
     }
     

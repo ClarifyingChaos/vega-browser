@@ -13,11 +13,11 @@ import AppKit
 #endif
 
 public extension View {
-    /// `help(_:)` in Vega's shape.
+    /// `help(_:)` in Vega's shape. `atOnce` for a control with no name of its own: almost no wait, centred over it.
     @ViewBuilder
-    func vegaHelp(_ text: String) -> some View {
+    func vegaHelp(_ text: String, atOnce: Bool = false) -> some View {
         #if os(macOS)
-        modifier(VegaTooltipModifier(text: text))
+        modifier(VegaTooltipModifier(text: text, atOnce: atOnce))
         #else
         help(text)
         #endif
@@ -27,12 +27,15 @@ public extension View {
 #if os(macOS)
 private struct VegaTooltipModifier: ViewModifier {
     let text: String
+    let atOnce: Bool
     @State private var id = UUID()
+    @State private var frame = CGRect.zero
 
     func body(content: Content) -> some View {
         content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .onHover { inside in
-                if inside, !text.isEmpty { VegaTooltip.shared.rest(on: id, text: text) } else { VegaTooltip.shared.leave(id) }
+                if inside, !text.isEmpty { VegaTooltip.shared.rest(on: id, text: text, over: atOnce ? frame : nil) } else { VegaTooltip.shared.leave(id) }
             }
             .onChange(of: text) { VegaTooltip.shared.leave(id) }
             .onDisappear { VegaTooltip.shared.leave(id) }
@@ -50,12 +53,13 @@ private final class VegaTooltip {
     private var monitor: Any?
     private var observer: (any NSObjectProtocol)?
 
-    func rest(on id: UUID, text: String) {
+    /// `control` is in its window, from the top; nil shows the label at the pointer, after a longer rest.
+    func rest(on id: UUID, text: String, over control: CGRect?) {
         hide()
         owner = id
-        let show = DispatchWorkItem { [weak self] in self?.show(text) }
+        let show = DispatchWorkItem { [weak self] in self?.show(text, over: control) }
         waiting = show
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: show)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (control == nil ? 0.7 : 0.12), execute: show)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]) { [weak self] event in
             MainActor.assumeIsolated { self?.hide() }
             return event
@@ -82,7 +86,7 @@ private final class VegaTooltip {
         panel = nil
     }
 
-    private func show(_ text: String) {
+    private func show(_ text: String, over control: CGRect?) {
         let pointer = NSEvent.mouseLocation
         // Only over one of Vega's own windows, and only while Vega is in front: a label must never float on its own.
         guard NSApp.isActive,
@@ -103,8 +107,14 @@ private final class VegaTooltip {
             .fixedSize())
         let size = host.fittingSize
         // Under the pointer, as the system's is, or over it where the window ends: never on what is pointed at.
-        let origin = MenuPlacement.below(CGRect(x: pointer.x, y: pointer.y - 14, width: 1, height: 28))
+        var origin = MenuPlacement.below(CGRect(x: pointer.x, y: pointer.y - 14, width: 1, height: 28))
             .origin(of: size, in: window.frame, on: screen)
+        if let control, let height = window.contentView?.bounds.height {
+            let button = window.convertToScreen(CGRect(x: control.minX, y: height - control.maxY, width: control.width, height: control.height))
+            let room = window.frame.intersection(screen).insetBy(dx: NookDesign.Spacing.xs, dy: 0)
+            origin = CGPoint(x: max(room.minX, min(button.midX - size.width / 2, room.maxX - size.width)),
+                             y: button.maxY + NookDesign.Spacing.xs)
+        }
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size), styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
         panel.appearance = window.effectiveAppearance

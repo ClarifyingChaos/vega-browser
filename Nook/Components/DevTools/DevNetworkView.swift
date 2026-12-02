@@ -110,7 +110,7 @@ private struct DevNetworkDetail: View {
                     .font(NookDesign.Font.secondary.monospaced())
                     .textSelection(.enabled)
                 if let error = entry.error {
-                    Text(error).font(NookDesign.Font.secondary).foregroundStyle(.red)
+                    Text(error).font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
                 }
                 if entry.hasDetail {
                     Button("Copy as cURL") {

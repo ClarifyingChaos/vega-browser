@@ -213,10 +213,14 @@ enum DevPickerScript {
         host = document.createElement('div');
         host.style.cssText = 'all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647';
         const root = host.attachShadow({ mode: 'closed' });
-        root.innerHTML = '<style>div{position:fixed;pointer-events:none;box-sizing:border-box}' +
+        // Not a <style>, which a site's style-src rule blocks.
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync('div{position:fixed;pointer-events:none;box-sizing:border-box}' +
           '.m{background:rgba(255,159,10,.18)}.b{background:rgba(10,132,255,.22);outline:1px solid rgba(10,132,255,.9)}' +
           '.l{font:500 11px -apple-system,system-ui,sans-serif;background:#1c1c1e;color:#fff;padding:2px 6px;' +
-          'border-radius:4px;white-space:nowrap}</style><div class="m"></div><div class="b"></div><div class="l"></div>';
+          'border-radius:4px;white-space:nowrap}');
+        root.adoptedStyleSheets = [sheet];
+        root.innerHTML = '<div class="m"></div><div class="b"></div><div class="l"></div>';
         [margin, box, label] = root.querySelectorAll('div');
         document.documentElement.appendChild(host);
         for (const [type, fn] of events) addEventListener(type, fn, true);

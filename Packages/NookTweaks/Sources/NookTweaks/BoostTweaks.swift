@@ -96,13 +96,18 @@ public enum BoostTweaks {
     /// Uses the reply named `css`. One element, found by id, so a repeat never adds a second;
     /// an empty reply removes it.
     private static let styleApplier = """
-    var s=document.getElementById('nook-boost-style');
-    if(!css){if(s)s.remove();return;}
+    var s=document.getElementById('nook-boost-style'),w=window;
+    function sheet(text){
+      // A site's style-src rule blocks a <style>; a sheet of the script's own is not asked.
+      if(!w.__vegaBoostSheet){w.__vegaBoostSheet=new CSSStyleSheet();document.adoptedStyleSheets=Array.from(document.adoptedStyleSheets).concat(w.__vegaBoostSheet);}
+      w.__vegaBoostSheet.replaceSync(text);
+    }
+    if(!css){if(s)s.remove();if(w.__vegaBoostSheet)sheet('');return;}
     if(s&&s.textContent===css)return;
     if(!s){s=document.createElement('style');s.id='nook-boost-style';}
     s.textContent=css;
     var p=document.head||document.documentElement;
-    if(p)p.appendChild(s);
+    if(p){p.appendChild(s);if(!s.sheet)sheet(css);}
     else document.addEventListener('DOMContentLoaded',function(){if(!document.getElementById('nook-boost-style'))(document.head||document.documentElement).appendChild(s);},{once:true});
     """
 

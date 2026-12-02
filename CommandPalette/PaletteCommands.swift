@@ -60,7 +60,6 @@ enum PaletteCommands {
             .init(id: "archive", title: "Show Archive", symbol: "archivebox") { m, _ in m.openLibrary(.archive) },
             .init(id: "taskmanager", title: "Task Manager", symbol: "gauge.with.dots.needle.33percent", keywords: ["memory", "sleep tabs", "performance"]) { m, _ in m.showTaskManager() },
             .init(id: "privacy", title: "Privacy Report", symbol: "hand.raised", keywords: ["trackers", "blocked", "dashboard"]) { m, _ in m.showPrivacyReport() },
-            .init(id: "cleanup", title: "Privacy Cleanup", symbol: "sparkles.rectangle.stack", keywords: ["clear cookies"]) { m, _ in m.performPrivacyCleanup() },
             .init(id: "restore", title: "Restore Tabs from Backup", symbol: "clock.arrow.circlepath", keywords: ["backup", "spaces", "undo"]) { m, _ in m.openSettings(tab: .spaces) },
             .init(id: "passwords", title: "Passwords", symbol: "key", keywords: ["logins", "settings"]) { m, _ in m.openSettings(tab: .passwords) },
             .init(id: "sync", title: "Sync Settings", symbol: "arrow.triangle.2.circlepath", keywords: ["icloud", "google"]) { m, _ in m.openSettings(tab: .general) },

@@ -477,12 +477,16 @@ class KeyboardShortcutManager {
             // Navigation
             case .goBack:
                 // Use window-specific webview like the UI buttons do
-                if let window = self.windowRegistry?.activeWindow, let session = tabs.controllableSession(in: window) {
+                if let window, let page = browserManager.peekManager.page(in: window.id) {
+                    page.webView?.goBack()
+                } else if let window, let session = tabs.controllableSession(in: window) {
                     session.goBack(in: browserManager.getWebView(for: session.itemID, in: window.id))
                 }
             case .goForward:
                 // Use window-specific webview like the UI buttons do
-                if let window = self.windowRegistry?.activeWindow,
+                if let window, let page = browserManager.peekManager.page(in: window.id) {
+                    page.webView?.goForward()
+                } else if let window,
                    let itemID = window.selectedItemID,
                    let webView = browserManager.getWebView(for: itemID, in: window.id) {
                     if webView.canGoForward {
@@ -490,18 +494,20 @@ class KeyboardShortcutManager {
                     }
                 }
             case .refresh:
-                tabs.activeWindowSession?.refresh()
+                browserManager.refreshCurrentTabInActiveWindow()
             case .clearCookiesAndRefresh:
                 browserManager.clearCurrentPageCookies()
-                tabs.activeWindowSession?.refresh()
+                browserManager.refreshCurrentTabInActiveWindow()
 
             // Tab Management
             case .newTab:
                 self.windowRegistry?.activeWindow?.commandPalette?.open()
             case .closeTab:
                 if let window, !window.isCommandPaletteVisible {
-                    // With no tab open (the empty space), Cmd+W closes the window.
-                    if window.selectedItemID == nil {
+                    // The preview first; with no tab open (the empty space), Cmd+W closes the window.
+                    if browserManager.peekManager.page(in: window.id) != nil {
+                        browserManager.peekManager.dismissPeek(in: window.id)
+                    } else if window.selectedItemID == nil {
                         window.window?.performClose(nil)
                     } else {
                         tabs.closeSelected(in: window)

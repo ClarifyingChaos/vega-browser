@@ -358,13 +358,20 @@ public class DownloadManager: NSObject {
         })
     }
 
-    /// The hover card's peek: running first, then finished, then failed, newest first, four at most.
+    /// The hover card's peek: running first, then finished downloads, captures and screenshots, then failed, newest first, four at most.
     var recentDownloads: [Download] {
         let newestFirst = allDownloads
         let ranked = newestFirst.filter { $0.state == .downloading || $0.state == .pending }
-            + newestFirst.filter { $0.state == .completed }
+            + recentFiles(newestFirst.filter { $0.state == .completed })
             + newestFirst.filter { $0.state == .failed }
         return Array(ranked.prefix(4))
+    }
+
+    /// Finished downloads with the Library's other media among them. A file that is both shows once.
+    private func recentFiles(_ downloads: [Download]) -> [Download] {
+        let media = CaptureLibrary.shared.items + CaptureLibrary.shared.systemShots
+        let known = Set(media.compactMap { $0.destinationURL?.path })
+        return (media + downloads.filter { !known.contains($0.destinationURL?.path ?? "") }).sorted { $0.startDate > $1.startDate }
     }
 
     override private init() {

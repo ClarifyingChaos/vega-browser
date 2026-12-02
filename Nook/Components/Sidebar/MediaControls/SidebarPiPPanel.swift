@@ -645,6 +645,13 @@ final class SidebarPiPController: PictureInPictureHolder {
                 style.textContent = css;
                 (node.head || node.documentElement || node).appendChild(style);
                 S.styles.push(style);
+                // A site's style-src rule blocks a <style>; a sheet of the script's own is not asked.
+                if (!style.sheet && node.adoptedStyleSheets) {
+                    const sheet = new CSSStyleSheet();
+                    sheet.replaceSync(css);
+                    node.adoptedStyleSheets = [...node.adoptedStyleSheets, sheet];
+                    S.styles.push({ remove() { node.adoptedStyleSheets = [...node.adoptedStyleSheets].filter(s => s !== sheet); } });
+                }
             }
             if (v.controls) { S.controls = true; v.controls = false; }
             markCovers();

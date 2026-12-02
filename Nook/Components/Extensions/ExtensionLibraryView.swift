@@ -335,9 +335,9 @@ struct ExtensionLibraryView: View {
         guard let host = currentHost else { return }
         Task {
             if cache {
-                await browserManager.cacheManager.clearCacheForDomain(host)
+                await browserManager.cacheManager.clearCache(host: host)
             } else {
-                await browserManager.cookieManager.deleteCookiesForDomain(host)
+                await browserManager.cookieManager.deleteCookies(sentTo: host)
             }
         }
         onDismiss()
@@ -378,7 +378,7 @@ private struct ActionTileLabel: View {
             .font(.system(size: compact ? NookDesign.Size.spaceIcon : NookDesign.Size.spaceIcon + 4, weight: .regular))
             .contentTransition(.symbolEffect(.replace))
             .frame(maxWidth: .infinity)
-            .frame(height: 34) // FORK: Arc's compact key height (was 44)
+            .frame(height: 40) // FORK: between Arc's compact key (34) and Nook's 44, for room round the icon
     }
 }
 

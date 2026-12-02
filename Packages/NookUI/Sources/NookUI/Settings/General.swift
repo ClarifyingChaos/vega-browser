@@ -71,6 +71,9 @@ public struct SettingsGeneralTab: View {
                 #if os(macOS)
                 Toggle("Keep videos playing in the sidebar", isOn: $settings.autoPictureInPicture)
                 #endif
+                #if os(macOS)
+                Toggle("Ask before Clear Today", isOn: $settings.askBeforeClearToday)
+                #endif
                 VegaPicker("Archive tabs after", selection: $settings.archiveAfter) {
                     Text("12 hours").tag(12)
                     Text("24 hours").tag(24)
@@ -380,7 +383,7 @@ public struct GoogleAccountRow: View {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(google.isSignedIn ? (google.email ?? "Signed in") : "Not signed in")
                 if let error {
-                    Text(error).font(NookDesign.Font.secondary).foregroundStyle(.red)
+                    Text(error).font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
                 } else if !google.isAvailable {
                     Text("This build has no Google sign-in set up.").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                 } else if google.isSigningIn {
@@ -473,7 +476,7 @@ public struct SyncPassphraseSheet: View {
                 } header: {
                     Text(title)
                 } footer: {
-                    if let error { Text(error).foregroundStyle(.red) } else { Text(footer) }
+                    if let error { Text(error).foregroundStyle(NookDesign.Surface.danger) } else { Text(footer) }
                 }
             }
             .formStyle(.vegaDialog)

@@ -130,13 +130,15 @@
         // No innerHTML: Facebook and Instagram enforce Trusted Types.
         host = document.createElement('div');
         const root = host.attachShadow({ mode: 'closed' });
-        const style = document.createElement('style');
-        style.textContent = `
+        // Not a <style>, which a site's style-src rule can block.
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(`
             button { position: fixed; z-index: 2147483647; display: none; width: 32px; height: 32px; padding: 0;
                      align-items: center; justify-content: center; border: 0; border-radius: 16px; cursor: pointer;
                      color: #fff; background: rgba(0,0,0,.62); }
             button:hover { background: rgba(0,0,0,.8); }
-            svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }`;
+            svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }`);
+        root.adoptedStyleSheets = [sheet];
         button = document.createElement('button');
         button.type = 'button';
         button.title = 'Download';
@@ -146,7 +148,7 @@
         icon = document.createElementNS(SVG, 'path');
         svg.appendChild(icon);
         button.appendChild(svg);
-        root.append(style, button);
+        root.append(button);
         button.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();

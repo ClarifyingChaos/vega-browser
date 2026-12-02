@@ -628,7 +628,7 @@ private struct CodeSetupSheet: View {
             if let parsed {
                 Text("Current code: \(parsed.code())  ·  type it on the site to finish").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
             } else if !text.isEmpty {
-                Text("That doesn't look like a setup key.").font(NookDesign.Font.secondary).foregroundStyle(.red)
+                Text("That doesn't look like a setup key.").font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
             }
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }

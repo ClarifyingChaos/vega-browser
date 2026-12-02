@@ -46,6 +46,7 @@ struct PeekOverlayView: View {
         }
         .zIndex(9999) // Put it at the very top
         .animation(NookDesign.Motion.spring, value: page?.itemID)
+        .onChange(of: peek.orphans(in: windowState.id)) { peek.dismissOrphans(in: windowState.id) }
     }
 
     private var backgroundOverlay: some View {

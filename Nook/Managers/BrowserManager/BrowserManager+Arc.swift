@@ -47,17 +47,15 @@ extension BrowserManager {
         }, onCancel: { [weak self] in self?.dialogManager.closeDialog() }))
     }
 
-    private static let clearTodayUnaskedKey = "fork.clearToday.unasked"
-
     /// Arc's Clear Today: archive the current space's unpinned tabs, all of them or the ones chosen.
     func clearToday() {
         guard let window = activeWindowState, let spaceID = window.spaceID else { return }
         let items = tabs.children(of: .tabs(spaceID: spaceID))
         let ids = items.map(\.id), hasFolders = items.contains(where: \.isFolder)
         guard !ids.isEmpty else { return }
-        if UserDefaults.standard.bool(forKey: Self.clearTodayUnaskedKey) { return tabs.close(ids, archive: true) }
+        if nookSettings?.askBeforeClearToday == false { return tabs.close(ids, archive: true) }
         dialogManager.showDialog(ClearTabsDialog(choices: ClearTabsDialog.choices(ids: ids, selected: window.selectedItemID, hasFolders: hasFolders), hasFolders: hasFolders, onClose: { [weak self] ids, dontAsk in
-            if dontAsk { UserDefaults.standard.set(true, forKey: Self.clearTodayUnaskedKey) }
+            if dontAsk { self?.nookSettings?.askBeforeClearToday = false }
             self?.tabs.close(ids, archive: true)
             self?.dialogManager.closeDialog()
         }, onCancel: { [weak self] in self?.dialogManager.closeDialog() }))

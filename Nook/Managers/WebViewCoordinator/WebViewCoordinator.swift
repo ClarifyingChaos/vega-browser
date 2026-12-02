@@ -202,8 +202,8 @@ class WebViewCoordinator {
             controller.removeScriptMessageHandler(forName: name)
         }
         controller.removeScriptMessageHandler(forName: "pipStateChange", contentWorld: PageSession.pipStateWorld)
-        for name in PageSession.linkHoverHandlerNames {
-            controller.removeScriptMessageHandler(forName: name, contentWorld: PageSession.linkHoverWorld)
+        for name in PageSession.iconHandlerNames {
+            controller.removeScriptMessageHandler(forName: name, contentWorld: PageSession.iconWorld)
         }
         if let focusable = webView as? FocusableWKWebView {
             focusable.contextMenuBridge?.detach()

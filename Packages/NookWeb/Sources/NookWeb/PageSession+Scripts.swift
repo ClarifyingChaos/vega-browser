@@ -20,7 +20,7 @@ extension PageSession {
 
     /// Per-document observers. Each script guards against a second install in the same document.
     func injectPageObservers(into webView: WKWebView) {
-        injectLinkHoverJavaScript(to: webView)
+        injectIconObserver(to: webView)
         injectPiPStateListener(to: webView)
         injectMediaDetection(to: webView)
         injectHistoryStateObserver(into: webView)
@@ -137,42 +137,11 @@ extension PageSession {
     }
 
     // MARK: - JavaScript Injection
-    func injectLinkHoverJavaScript(to webView: WKWebView) {
-        let linkHoverScript = """
+    func injectIconObserver(to webView: WKWebView) {
+        let iconScript = """
             (function() {
-                if (window.__nookLinkHoverInstalled) return;
-                window.__nookLinkHoverInstalled = true;
-                let currentHoveredLink = null;
-                let isCommandPressed = false;
-                let lastCommandLink = null;
-
-                function reportHover(href, commandPressed) {
-                    const commandLink = commandPressed ? href : null;
-                    if (href !== currentHoveredLink) {
-                        currentHoveredLink = href;
-                        window.webkit?.messageHandlers?.linkHover?.postMessage(href);
-                    }
-                    if (commandLink !== lastCommandLink) {
-                        lastCommandLink = commandLink;
-                        window.webkit?.messageHandlers?.commandHover?.postMessage(commandLink);
-                    }
-                    isCommandPressed = commandPressed;
-                }
-                function linkAt(target) {
-                    return target?.closest?.('a[href]')?.href || null;
-                }
-                // Capture delegation handles dynamic links without scanning the DOM.
-                document.addEventListener('mouseover', e => {
-                    const link = e.composedPath().find(node => node.matches?.('a[href]'));
-                    reportHover(link?.href || null, e.metaKey);
-                }, {capture: true, passive: true});
-                document.addEventListener('mouseout', e => {
-                    reportHover(linkAt(e.relatedTarget), e.metaKey);
-                }, {capture: true, passive: true});
-                document.addEventListener('keydown', e => reportHover(currentHoveredLink, e.metaKey));
-                document.addEventListener('keyup', e => reportHover(currentHoveredLink, e.metaKey));
-                window.addEventListener('blur', () => reportHover(null, false));
-
+                if (window.__vegaIconObserverInstalled) return;
+                window.__vegaIconObserverInstalled = true;
                 // FORK: a page that swaps its icon while open (Gmail's unread count) says so, and the tab redraws it.
                 const iconLinks = () => Array.from(document.querySelectorAll('link[rel~="icon"]'))
                     .map(l => l.rel + ' ' + l.href).join('|');
@@ -191,17 +160,17 @@ extension PageSession {
             })();
             """
 
-        webView.evaluateJavaScript(linkHoverScript, in: nil, in: Self.linkHoverWorld) { _ in }
+        webView.evaluateJavaScript(iconScript, in: nil, in: Self.iconWorld) { _ in }
     }
 
-    /// The status bar shows these URLs as trusted chrome, so a page must not be able to post them.
-    public static let linkHoverWorld = WKContentWorld.world(name: "NookLinkHover")
+    /// Apart from the page's own scripts, so a page cannot post here.
+    public static let iconWorld = WKContentWorld.world(name: "VegaIconObserver")
     static let unsentTextWorld = WKContentWorld.world(name: "VegaUnsentText")
     static let unsentTextHandlerName = "vegaUnsentText"
     static let frameVideoWorld = WKContentWorld.world(name: "VegaFrameVideo")
     static let frameVideoHandlerName = "vegaFrameVideo"
 
-    public static let linkHoverHandlerNames = ["linkHover", "commandHover", "iconChange"]
+    public static let iconHandlerNames = ["iconChange"]
 
     /// The page's address changed without a load (pushState, the Navigation API, a fragment, Back
     /// within a page). Takes the address from WebKit and tells everything that follows it.
@@ -353,15 +322,7 @@ extension PageSession: WKScriptMessageHandler {
         guard message.frameInfo.isMainFrame || message.name.hasPrefix("mediaStateChange_") else { return }
 
         switch message.name {
-        case "linkHover":
-            let href = message.body as? String
-            self.onLinkHover?(href)
-
-        case "commandHover":
-            let href = message.body as? String
-            self.onCommandHover?(href)
-
-        case "iconChange" where message.world == Self.linkHoverWorld:
+        case "iconChange" where message.world == Self.iconWorld:
             // Only a signal; the icon is read from the page again, never taken from the message.
             let pageURL = url
             Task { @MainActor [weak self] in _ = await self?.fetchFaviconFromDOM(for: pageURL, live: true) }

@@ -19,6 +19,8 @@ final class PeekManager {
     private struct Entry {
         let page: PageSession
         let windowId: UUID
+        /// The tab it opened over: it shows with that tab only. nil over an empty space, where it always shows.
+        let tabID: UUID?
         /// The tab the preview was opened from; moving the page to a tab nests it there.
         var openerID: UUID?
         /// Runs once when the page leaves the preview, closed or moved to a tab (a sign-in flow waits on it).
@@ -35,11 +37,25 @@ final class PeekManager {
     }
 
     /// The page the preview shows over `windowId`.
-    func page(in windowId: UUID) -> PageSession? {
-        entries.last { $0.windowId == windowId }?.page
+    func page(in windowId: UUID) -> PageSession? { shownIndex(in: windowId).map { entries[$0].page } }
+
+    private func shownIndex(in windowId: UUID) -> Int? {
+        let selected = browserManager?.windowRegistry?.windows[windowId]?.selectedItemID
+        return entries.lastIndex { $0.windowId == windowId && ($0.tabID == nil || $0.tabID == selected) }
     }
 
-    /// Whether `page` waits under a newer preview.
+    /// Previews of `windowId` whose tab has closed.
+    func orphans(in windowId: UUID) -> [UUID] {
+        guard let tabs = browserManager?.tabs else { return [] }
+        return entries.filter { $0.windowId == windowId && $0.tabID.map { tabs.item($0) == nil } == true }.map(\.page.itemID)
+    }
+
+    func dismissOrphans(in windowId: UUID) {
+        let gone = orphans(in: windowId)
+        entries.filter { gone.contains($0.page.itemID) }.forEach { dismiss($0.page) }
+    }
+
+    /// Whether `page` waits under a newer preview, or for its tab.
     func isCovered(_ page: PageSession) -> Bool {
         guard let entry = entries.first(where: { $0.page === page }) else { return false }
         return self.page(in: entry.windowId) !== page
@@ -83,7 +99,7 @@ final class PeekManager {
         page.onClose = { [weak self, weak page] in
             if let page { self?.dismiss(page) }
         }
-        entries.append(Entry(page: page, windowId: window.id, openerID: openerID, closed: closed))
+        entries.append(Entry(page: page, windowId: window.id, tabID: window.selectedItemID, openerID: openerID, closed: closed))
     }
 
     /// Ends one preview page, shown or covered.
@@ -101,12 +117,12 @@ final class PeekManager {
 
     /// The window is going: every preview over it goes with it.
     func dismissAll(in windowId: UUID) {
-        while let page = page(in: windowId) { dismiss(page) }
+        entries.filter { $0.windowId == windowId }.forEach { dismiss($0.page) }
     }
 
     /// Takes the shown page out of the preview, to become a tab.
     private func take(from windowId: UUID) -> Entry? {
-        guard let index = entries.lastIndex(where: { $0.windowId == windowId }) else { return nil }
+        guard let index = shownIndex(in: windowId) else { return nil }
         let entry = entries.remove(at: index)
         entry.closed?()
         return entry

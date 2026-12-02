@@ -210,7 +210,7 @@ public struct ProfileAvatarPicker: View {
                 }
             }
             if failed {
-                Text("That file isn't a picture Vega can use, or it's over 25 MB.").font(NookDesign.Font.caption).foregroundStyle(.red)
+                Text("That file isn't a picture Vega can use, or it's over 25 MB.").font(NookDesign.Font.caption).foregroundStyle(NookDesign.Surface.danger)
             }
         }
         .padding(NookDesign.Spacing.xl)

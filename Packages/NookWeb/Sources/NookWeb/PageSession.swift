@@ -245,8 +245,6 @@ public final class PageSession: NSObject, Identifiable {
     public var gutterColor: PlatformColor? = nil
     /// Option key state for Peek on link click.
     @ObservationIgnored public var isOptionKeyDown: Bool = false
-    @ObservationIgnored public var onLinkHover: ((String?) -> Void)? = nil
-    @ObservationIgnored public var onCommandHover: ((String?) -> Void)? = nil
     @ObservationIgnored public var pendingContextMenuPayload: WebContextMenuPayload?
 
     // MARK: - OAuth Flow State
@@ -537,9 +535,9 @@ public final class PageSession: NSObject, Identifiable {
         controller.add(self, contentWorld: Self.pipStateWorld, name: "pipStateChange")
         controller.removeScriptMessageHandler(forName: PopupPolicyReply.name, contentWorld: .page)
         controller.addScriptMessageHandler(PopupPolicyReply(self), contentWorld: .page, name: PopupPolicyReply.name)
-        for name in Self.linkHoverHandlerNames {
-            controller.removeScriptMessageHandler(forName: name, contentWorld: Self.linkHoverWorld)
-            controller.add(self, contentWorld: Self.linkHoverWorld, name: name)
+        for name in Self.iconHandlerNames {
+            controller.removeScriptMessageHandler(forName: name, contentWorld: Self.iconWorld)
+            controller.add(self, contentWorld: Self.iconWorld, name: name)
         }
         controller.removeScriptMessageHandler(forName: Self.translateHandlerName, contentWorld: Self.translateWorld)
         controller.add(self, contentWorld: Self.translateWorld, name: Self.translateHandlerName)
@@ -647,8 +645,8 @@ public final class PageSession: NSObject, Identifiable {
         }
         controller.removeScriptMessageHandler(forName: "pipStateChange", contentWorld: Self.pipStateWorld)
         controller.removeScriptMessageHandler(forName: PopupPolicyReply.name, contentWorld: .page)
-        for name in Self.linkHoverHandlerNames {
-            controller.removeScriptMessageHandler(forName: name, contentWorld: Self.linkHoverWorld)
+        for name in Self.iconHandlerNames {
+            controller.removeScriptMessageHandler(forName: name, contentWorld: Self.iconWorld)
         }
         controller.removeScriptMessageHandler(forName: Self.translateHandlerName, contentWorld: Self.translateWorld)
         controller.removeScriptMessageHandler(forName: Self.readerHandlerName, contentWorld: Self.readerWorld)

@@ -362,7 +362,7 @@ struct SidebarAIChat: View {
                     .frame(width: 240)
                 }
                 if let modelError {
-                    Text(modelError).font(NookDesign.Font.caption).foregroundStyle(.red).frame(width: 240, alignment: .leading)
+                    Text(modelError).font(NookDesign.Font.caption).foregroundStyle(NookDesign.Surface.danger).frame(width: 240, alignment: .leading)
                 }
                 HStack {
                     Button("Cancel") {

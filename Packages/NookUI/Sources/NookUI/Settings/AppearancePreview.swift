@@ -397,14 +397,6 @@ struct WindowPreview: View {
             .padding(36)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottomLeading) {
-            if settings.showLinkStatusBar, !host.isEmpty {
-                Text(host).font(NookDesign.Font.caption)
-                    .padding(.horizontal, NookDesign.Spacing.md).padding(.vertical, NookDesign.Spacing.xs)
-                    .background(line, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
-                    .padding(NookDesign.Spacing.md)
-            }
-        }
         .background(dark ? Color(white: 0.11) : .white)
         .foregroundStyle(Color.primary)
         .clipShape(NookDesign.Radius.shape(bordered ? NookDesign.Radius.page : 0))

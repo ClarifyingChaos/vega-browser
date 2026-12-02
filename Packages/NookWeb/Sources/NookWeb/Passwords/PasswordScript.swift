@@ -75,8 +75,9 @@ enum PasswordScript {
         const rect = field.getBoundingClientRect();
         host.style.left = (rect.left + scrollX) + 'px';
         host.style.top = (rect.bottom + scrollY + 4) + 'px';
-        const style = document.createElement('style');
-        style.textContent = ':host{color-scheme:light dark}' +
+        // Not a <style>: a site's style-src rule blocks those, and the menu showed as bare text under a huge key.
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(':host{color-scheme:light dark}' +
           '.m{font:13px/1.25 -apple-system,system-ui;min-width:' + Math.max(rect.width, 240) + 'px;max-width:340px;background:Canvas;color:CanvasText;' +
           'border:.5px solid rgba(128,128,128,.45);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:5px}' +
           '.i{padding:6px 8px;border-radius:7px;cursor:default;display:flex;gap:9px;align-items:center}' +
@@ -84,7 +85,8 @@ enum PasswordScript {
           '.k{flex:none;width:26px;height:26px;border-radius:7px;background:#f7a72b;display:flex;align-items:center;justify-content:center}' +
           '.k svg{width:15px;height:15px;fill:#fff}.n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
           '.t{font-size:11px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.x{display:flex;flex-direction:column;min-width:0}' +
-          '.r{height:1px;background:rgba(128,128,128,.3);margin:4px 6px}';
+          '.r{height:1px;background:rgba(128,128,128,.3);margin:4px 6px}');
+        root.adoptedStyleSheets = [sheet];
         const box = document.createElement('div');
         box.className = 'm';
         const keyIcon = '<svg viewBox="0 0 24 24"><path d="M14.5 2a6.5 6.5 0 0 0-6.1 8.7L2 17.1V22h4.9v-2.2h2.2v-2.2h2.2l1.4-1.4A6.5 6.5 0 1 0 14.5 2zm2 4.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
@@ -130,7 +132,7 @@ enum PasswordScript {
         manage.addEventListener('mousedown', (e) => e.preventDefault());
         manage.addEventListener('click', (e) => { if (e.isTrusted) { ask({ op: 'manage' }); closeMenu(); } });
         box.append(rule, manage);
-        root.append(style, box);
+        root.append(box);
         document.documentElement.appendChild(host);
         menu = { host, field, index: -1, rows, list, choose, mark, href: location.href };
         // The menu belongs to its field and its page: it goes when the field loses focus, leaves the page or is hidden,

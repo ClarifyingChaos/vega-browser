@@ -619,7 +619,7 @@ struct SettingsAITab: View {
             }
 
             if let error = keyErrors[provider.id] {
-                Text(error).font(NookDesign.Font.caption).foregroundStyle(.red)
+                Text(error).font(NookDesign.Font.caption).foregroundStyle(NookDesign.Surface.danger)
             }
 
             if let result = connectionTestResults[provider.id] {
@@ -698,7 +698,7 @@ struct SettingsAITab: View {
             }
             .frame(maxHeight: 240)
             if let error = modelPickErrors[provider.id] {
-                Text(error).font(NookDesign.Font.caption).foregroundStyle(.red)
+                Text(error).font(NookDesign.Font.caption).foregroundStyle(NookDesign.Surface.danger)
             }
         }
     }
@@ -792,7 +792,7 @@ struct SettingsAITab: View {
                 }) {
                     NookSymbol("trash", size: 14)
                         .font(NookDesign.Font.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(NookDesign.Surface.danger)
                 }
                 .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
             }

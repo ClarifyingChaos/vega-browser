@@ -2854,11 +2854,16 @@ if (typeof module === "object") {
     const root = host.attachShadow({mode: "closed"});
     const minutes = Math.max(1, Math.round((article.length || 0) / 1300));
     const meta = [article.byline, article.siteName, minutes + " min read"].filter(Boolean).map(esc).join(" · ");
-    root.innerHTML = `<style>${css}</style><div class="root ${prefs.theme}"><div class="scroll"><div class="bar">
+    // Not a <style>, which a site's style-src rule blocks.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    root.adoptedStyleSheets = [sheet];
+    root.innerHTML = `<div class="root ${prefs.theme}"><div class="scroll"><div class="bar">
       <button data-a="smaller" title="Smaller text">A−</button><button data-a="larger" title="Larger text">A+</button>
       <button data-a="theme" title="Change background">◐</button><button data-a="close" title="Close reader (Esc)">✕</button></div>
-      <article style="--size:${prefs.size}px"><h1 class="title">${esc(article.title)}</h1><div class="meta">${meta}</div><div class="body">${article.content}</div></article></div></div>`;
+      <article><h1 class="title">${esc(article.title)}</h1><div class="meta">${meta}</div><div class="body">${article.content}</div></article></div></div>`;
     const rootEl = root.querySelector(".root"), art = root.querySelector("article");
+    art.style.setProperty("--size", prefs.size + "px");
     root.querySelector(".body").querySelectorAll("a[href]").forEach(a => a.target = "_top");
     root.addEventListener("click", e => {
       const b = e.target.closest("button[data-a]"); if (!b) return;

@@ -181,7 +181,15 @@ enum SettingsSubPane: Hashable {
         switch self {
         case .cookies: CookieManagementView(cookieManager: browserManager.cookieManager)
         case .cache: CacheManagementView(cacheManager: browserManager.cacheManager)
-        case .sitePermissions: SitePermissionsView()
+        case .sitePermissions:
+            VStack(alignment: .leading, spacing: 0) {
+                // In line with the left edge of the page's cards.
+                SettingsBackButton()
+                    .padding(.leading, VegaFormStyle.pageMargin)
+                    .padding(.top, NookDesign.Spacing.xl)
+                // Or the page scrolls up under the button.
+                SitePermissionsView().clipped()
+            }
         }
     }
 }
@@ -201,17 +209,7 @@ private struct SettingsDetailPane: View {
         NavigationStack {
             Group {
                 if let pane = path.last {
-                    VStack(alignment: .leading, spacing: 0) {
-                        // In line with the left edge of the page's cards.
-                        Button { path.removeLast() } label: { Image(systemName: "chevron.backward") }
-                            .buttonStyle(.vega)
-                            .vegaHelp("Back")
-                            .accessibilityLabel("Back")
-                            .keyboardShortcut("[", modifiers: .command)
-                            .padding(.leading, VegaFormStyle.pageMargin)
-                            .padding(.top, NookDesign.Spacing.xl)
-                        pane.view(browserManager)
-                    }
+                    pane.view(browserManager).environment(\.settingsBack) { path.removeLast() }
                 } else {
                     tabPage
                         // FORK: room to breathe: taller rows on every page.

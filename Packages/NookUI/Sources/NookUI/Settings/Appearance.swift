@@ -108,7 +108,6 @@ public struct SettingsAppearanceTab: View {
             Section("Page and previews") {
                 Toggle("Address bar above the page", isOn: $settings.topBarAddressView)
                 Toggle("Hide border around the page", isOn: $settings.hideWebContentBorder)
-                Toggle("Show link address on hover", isOn: $settings.showLinkStatusBar)
                 Toggle("Preview favorites on hover", isOn: $settings.favoritePreviews)
             }
 

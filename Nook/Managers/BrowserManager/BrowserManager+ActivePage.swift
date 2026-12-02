@@ -6,19 +6,31 @@
 
 import AppKit
 import NookUI
+import NookWeb
 import SwiftUI
 import WebKit
 
 extension BrowserManager {
+    /// The page in front: the preview while it shows, else the active window's selected page.
+    var frontPage: PageSession? {
+        windowRegistry?.activeWindow.flatMap { peekManager.page(in: $0.id) } ?? tabs.activeWindowSession
+    }
+
+    /// The front page's view in the active window.
+    private var frontWebView: WKWebView? {
+        guard let window = windowRegistry?.activeWindow, let page = frontPage else { return nil }
+        return page.isDetached ? page.webView : getWebView(for: page.itemID, in: window.id)
+    }
+
     // MARK: - Cookie Management Methods
 
     func clearCurrentPageCookies() {
-        guard let currentTab = tabs.activeWindowSession,
+        guard let currentTab = frontPage,
             let host = currentTab.url.host
         else { return }
 
         Task {
-            await cookieManager.deleteCookiesForDomain(host)
+            await cookieManager.deleteCookies(sentTo: host)
         }
     }
 
@@ -37,12 +49,12 @@ extension BrowserManager {
     // MARK: - Cache Management
 
     func clearCurrentPageCache() {
-        guard let currentTab = tabs.activeWindowSession,
+        guard let currentTab = frontPage,
             let host = currentTab.url.host
         else { return }
 
         Task {
-            await cacheManager.clearCacheForDomain(host)
+            await cacheManager.clearCache(host: host)
         }
     }
 
@@ -50,31 +62,23 @@ extension BrowserManager {
     /// `reloadFromOrigin` already revalidates the page and its parts, so the purge no longer holds the reload back:
     /// waiting for it first made the shortcut feel dead for several seconds.
     func hardReloadCurrentPage() {
-        guard let currentTab = tabs.activeWindowSession,
-            let host = currentTab.url.host,
-            let activeWindowId = windowRegistry?.activeWindow?.id
+        guard let currentTab = frontPage,
+            let host = currentTab.url.host
         else { return }
         // Use the WebView that's actually visible in the current window, else the tab's default one.
-        let webView = getWebView(for: currentTab.itemID, in: activeWindowId) ?? currentTab.webView
-        webView?.reloadFromOrigin()
-        Task { await cacheManager.clearCacheForDomainExcludingCookies(host) }
-    }
-
-    func clearStaleCache() {
-        Task {
-            await cacheManager.clearStaleCache()
-        }
+        (frontWebView ?? currentTab.webView)?.reloadFromOrigin()
+        Task { await cacheManager.clearCache(host: host) }
     }
 
     func clearDiskCache() {
         Task {
-            await cacheManager.clearDiskCache()
+            await cacheManager.clear(.disk)
         }
     }
 
     func clearMemoryCache() {
         Task {
-            await cacheManager.clearMemoryCache()
+            await cacheManager.clear(.memory)
         }
     }
 
@@ -88,7 +92,7 @@ extension BrowserManager {
 
     /// Refresh the current tab in the active window
     func refreshCurrentTabInActiveWindow() {
-        tabs.activeWindowSession?.refresh()
+        frontPage?.refresh()
     }
 
     /// Toggle mute for the current tab in the active window
@@ -145,8 +149,7 @@ extension BrowserManager {
     /// page (which follows the last split pane clicked).
     func copyCurrentURL() {
         let state = windowRegistry?.activeWindow
-        let peek = state.flatMap { peekManager.page(in: $0.id) }
-        guard let page = peek ?? tabs.activeWindowSession else { return }
+        guard let page = frontPage else { return }
 
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(page.url.absoluteString, forType: .string)
@@ -163,7 +166,7 @@ extension BrowserManager {
 
     // MARK: - Web Inspector
     func openWebInspector() {
-        guard let currentTab = tabs.activeWindowSession else {
+        guard let currentTab = frontPage else {
             #if DEBUG
             print("No current tab to inspect")
             #endif
@@ -195,11 +198,7 @@ extension BrowserManager {
 
     /// The print panel for the active window's page, a PDF included.
     func printCurrentPage() {
-        guard let windowState = windowRegistry?.activeWindow,
-              let session = tabs.controllableSession(in: windowState),
-              let webView = getWebView(for: session.itemID, in: windowState.id)
-        else { return }
-        webView.nookPrint()
+        frontWebView?.nookPrint()
     }
 
     /// Pins the window's selected tab to its space, or unpins it. Favorites are left alone.
@@ -233,19 +232,14 @@ extension BrowserManager {
             NSApp.sendAction(#selector(NSResponder.cancelOperation(_:)), to: nil, from: nil)
             return
         }
-        tabs.controllableSession(in: window)?.stop()
+        frontPage?.stop()
     }
 
     // MARK: - Zoom Management
 
     /// Zoom in for the current tab
     func zoomInCurrentTab() {
-        guard let windowState = windowRegistry?.activeWindow,
-            let currentTab = tabs.activeWindowSession,
-            let webView = getWebView(for: currentTab.itemID, in: windowState.id)
-        else {
-            return
-        }
+        guard let webView = frontWebView else { return }
 
         zoomManager.zoomIn(for: webView)
         shouldShowZoomPopup = true
@@ -253,12 +247,7 @@ extension BrowserManager {
 
     /// Zoom out for the current tab
     func zoomOutCurrentTab() {
-        guard let windowState = windowRegistry?.activeWindow,
-            let currentTab = tabs.activeWindowSession,
-            let webView = getWebView(for: currentTab.itemID, in: windowState.id)
-        else {
-            return
-        }
+        guard let webView = frontWebView else { return }
 
         zoomManager.zoomOut(for: webView)
         shouldShowZoomPopup = true
@@ -266,12 +255,7 @@ extension BrowserManager {
 
     /// Reset zoom to 100% for the current tab
     func resetZoomCurrentTab() {
-        guard let windowState = windowRegistry?.activeWindow,
-            let currentTab = tabs.activeWindowSession,
-            let webView = getWebView(for: currentTab.itemID, in: windowState.id)
-        else {
-            return
-        }
+        guard let webView = frontWebView else { return }
 
         zoomManager.resetZoom(for: webView)
         shouldShowZoomPopup = true

@@ -157,7 +157,7 @@ public struct RectNavButtonStyle: ButtonStyle {
             Image(systemName: "heart.fill")
         }
         .buttonStyle(NookIconButtonStyle())
-        .foregroundStyle(.red)
+        .foregroundStyle(NookDesign.Surface.danger)
 
         // Different sizes
         HStack {

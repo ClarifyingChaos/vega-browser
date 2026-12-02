@@ -98,13 +98,14 @@
         host = document.createElement("div");
         host.style.cssText = "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647";
         const shadow = host.attachShadow({ mode: "closed" });
-        const style = document.createElement("style");
-        style.textContent =
+        // Not a <style>, which a site's style-src rule blocks.
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(
             ".chip{position:fixed;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;" +
             "letter-spacing:.04em;text-transform:uppercase;color:#1d1a05;background:#ffd84d;" +
             "border:1px solid #b8860b;border-radius:3px;padding:2px 3px;box-shadow:0 1px 3px rgba(0,0,0,.35)}" +
-            ".chip b{font-weight:700;opacity:.35}";
-        shadow.appendChild(style);
+            ".chip b{font-weight:700;opacity:.35}");
+        shadow.adoptedStyleSheets = [sheet];
 
         const names = labels(targets.length);
         // Beyond every two-key label there is nothing left to type; the page's tail goes unlabelled.

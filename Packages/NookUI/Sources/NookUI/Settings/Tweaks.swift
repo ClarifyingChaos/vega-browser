@@ -29,7 +29,7 @@ public struct SettingsTweaksTab: View {
                             settings.mediaDownloadSites.removeAll { $0 == site }
                         } label: {
                             Image(systemName: "minus.circle.fill")
-                                .foregroundStyle(.red)
+                                .foregroundStyle(NookDesign.Surface.danger)
                         }
                         .buttonStyle(.plain)
                     } label: {
