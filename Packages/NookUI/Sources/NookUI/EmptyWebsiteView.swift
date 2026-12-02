@@ -36,14 +36,14 @@ public struct EmptyWebsiteView: View {
                     .animation(NookDesign.Motion.standard, value: isActive)
                     .animation(NookDesign.Motion.spaceBlend, value: accent)
 
-                VStack(spacing: 16) {
+                VStack(spacing: NookDesign.Spacing.xl) {
                     Image(systemName: "moon.stars")
                         .font(NookDesign.Font.display)
-                        .blendMode(.overlay)
+                        .foregroundStyle(.tertiary)
 
                     Text("Ah, peace.")
                         .font(NookDesign.Font.title)
-                        .foregroundColor(colorScheme == .dark || !windowState.isIncognito ? .white.opacity(0.8) : .black.opacity(0.6))
+                        .foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

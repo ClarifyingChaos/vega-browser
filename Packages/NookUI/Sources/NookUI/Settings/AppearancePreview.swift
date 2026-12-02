@@ -34,7 +34,7 @@ struct WindowPreview: View {
         guard !settings.chromeGlass else { return nil }
         // The sidebar's own, from the space's first colour.
         let source = space?.theme?.points.first.map { Color(SpaceTheme.puckColor($0, dark: false)) } ?? accent
-        return SidebarPalette(spaceColour: source, dark: dark)
+        return SidebarPalette(accent: source, dark: dark)
     }
     private var onRight: Bool { settings.sidebarPosition == .right }
     private var icons: Bool { settings.sidebarIconsOnly }

@@ -127,7 +127,7 @@ public struct PinnedTabView<Icon: View>: View {
     //MARK: - Colors
     /// Unthemed and selected: clear, since `nookRowSelection` draws the raised surface.
     private var backgroundColor: Color {
-        if let palette { return isActive ? palette.selection : isHovered ? palette.fieldHover : palette.field }
+        if let palette { return isActive ? palette.selection : isHovered ? palette.tileHover : palette.tile }
         if let colors {
             if isActive { return NookDesign.Surface.favoriteSelectedFill(dark: colorScheme == .dark, dimmed: isDimmed) }
             return Color(isHovered ? colors.hoverFill : colors.fill)

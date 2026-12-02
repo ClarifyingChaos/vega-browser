@@ -636,9 +636,9 @@ private struct CodeSetupSheet: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(parsed == nil)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(NookDesign.Spacing.xxl)
+        .padding(NookDesign.Spacing.xl)
         .frame(width: 440)
     }
 }
@@ -720,7 +720,7 @@ private struct LoginEditor: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(host.isEmpty || username.isEmpty || password.isEmpty)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(NookDesign.Spacing.xl)
         }
         .frame(width: 420)

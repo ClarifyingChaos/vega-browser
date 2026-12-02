@@ -65,6 +65,9 @@ struct SpaceView: View {
         return max(outerWidth - NookDesign.Spacing.sidebarInset * 2, 0)
     }
 
+    /// A drag has come to the pinned tabs or New Tab, so the place to pin shows.
+    @State private var pinOpen = false
+
     var body: some View {
         if isCompact { compactBody } else { fullBody }
     }
@@ -130,25 +133,41 @@ struct SpaceView: View {
             }
         }
 
+        // What is pinned, between the space's folder and New Tab, with a place for the next once a drag comes near.
         if !apart.isEmpty {
             sectionRule
-            sectionList(.pinned(spaceID: spaceID), rows: apart, split: split, showsTail: false,
-                        zone: .apart(spaceID: spaceID))
+            VStack(spacing: 0) {
+                sectionList(.pinned(spaceID: spaceID), rows: apart, split: split, showsTail: false,
+                            zone: .apart(spaceID: spaceID))
+                if dragSession.isDragging { openingPinSlot(gap: 0) }
+            }
         }
         sectionRule
-        // Its slot, so showing where to pin moves nothing under the pointer.
-        if dragSession.isDragging {
-            pinSlot
-        } else if isCompact {
-            IconCell(title: "New Tab", keys: browserManager.shortcutText(ShortcutAction.newTab.rawValue),
-                     action: { commandPalette.open() }) {
-                NookSymbol("plus", size: NookDesign.Size.favicon)
+        VStack(spacing: 0) {
+            // Nothing pinned: the place, and the space a section has between it and New Tab.
+            if apart.isEmpty, dragSession.isDragging {
+                openingPinSlot(gap: isCompact ? NookDesign.Spacing.md : NookDesign.Spacing.sectionGap * 2 + NookDesign.Spacing.md)
+            }
+            // A drag up from the tabs meets New Tab first, which opens the place above it.
+            pinZone {
+                if isCompact {
+                    IconCell(title: "New Tab", keys: browserManager.shortcutText(ShortcutAction.newTab.rawValue),
+                             action: { commandPalette.open() }) {
+                        NookSymbol("plus", size: NookDesign.Size.favicon)
+                    }
+                } else {
+                    newTabButton
+                }
             }
             .vegaContextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
-        } else {
-            newTabButton
-                .vegaContextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
         }
+        .onChange(of: dragSession.activeZone) { _, zone in
+            // Between two places there is none: it stays as it was, or the rows it moves would open and close it.
+            guard let zone else { return }
+            pinOpen = dragSession.sourceZone != .apart(spaceID: spaceID)
+                && (zone == .apart(spaceID: spaceID) || zone == .apartSlot(spaceID: spaceID))
+        }
+        .onChange(of: dragSession.isDragging) { pinOpen = false }
     }
 
     /// On New Tab, so the pinned section can get a folder while it is still empty.
@@ -174,12 +193,17 @@ struct SpaceView: View {
         }
     }
 
-    private var pinSlot: some View {
-        let zone = DropZoneID.apartSlot(spaceID: spaceID)
-        return NookDropZoneHostView(zoneID: zone, manager: dragSession, onDrop: { id in
+    /// A drop on `content` pins.
+    private func pinZone<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
+        NookDropZoneHostView(zoneID: .apartSlot(spaceID: spaceID), manager: dragSession, onDrop: { id in
             tabs.pin(id, space: spaceID, apart: true, in: windowState)
-        }) {
-            emptySectionSlot(isActive: dragSession.activeZone == zone)
+        }, content: content)
+    }
+
+    /// The place to pin, opening from nothing, with `gap` below it.
+    private func openingPinSlot(gap: CGFloat) -> some View {
+        pinZone {
+            emptySectionSlot(isActive: dragSession.activeZone == .apartSlot(spaceID: spaceID))
                 .overlay {
                     if !isCompact {
                         Text("Drag here to pin")
@@ -189,6 +213,10 @@ struct SpaceView: View {
                 }
                 .frame(maxWidth: innerWidth)
         }
+        .frame(height: pinOpen ? NookDesign.Tab.stride + gap : 0, alignment: .top)
+        // One box at a time: among the pinned rows, the one they part for.
+        .opacity(pinOpen && dragSession.dropPosition?.zone != .apart(spaceID: spaceID) ? 1 : 0)
+        .animation(reduceMotion ? nil : NookDesign.Motion.fastSpatial, value: pinOpen)
     }
 
     /// The darker ground a folder and what is in it sit on: the space's, and any open folder's.
@@ -353,7 +381,7 @@ struct SpaceView: View {
                     .offset(y: scrollMetrics.thumbOffset)
                     .padding(.trailing, 3)
                     .opacity(showsScrollIndicator && !windowState.isSidebarResizeHovered ? 1 : 0)
-                    .animation(.easeOut(duration: 0.25), value: showsScrollIndicator)
+                    .animation(NookDesign.Motion.defaultEffects, value: showsScrollIndicator)
                     .allowsHitTesting(false)
             }
         }
@@ -397,6 +425,8 @@ struct SpaceView: View {
             destinationBoundary: boundary, sourceInThisSection: isSource,
             isDestination: isDestination, isIntoFolder: position?.placement == .into
         )
+        // Where a drop lands between rows, they part for it. Into a folder nothing moves: it would slide off the pointer.
+        let gap = isDestination ? preview.gapIndex : nil
         return NookDropZoneHostView(
             zoneID: zone,
             layout: .rows(rows),
@@ -412,6 +442,7 @@ struct SpaceView: View {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         let shaded = NookDragSessionManager.isOnFolderGround(rows, index)
                         let pad = NookDragSessionManager.folderPadding(rows, index)
+                        let offset = dragSession.isFinishingDrag || gap != nil ? CGFloat(preview.rowOffset(for: row.id)) * NookDesign.Tab.stride : 0
                         rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
                             .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
                             // A row's own fill stays inside its folder's ground.
@@ -428,13 +459,10 @@ struct SpaceView: View {
                                 insertion: .identity,
                                 removal: .opacity
                             ))
-                            // Zen keeps a dimmed source in place while its floating card
-                            // follows the pointer freely; only the insertion marker moves.
-                            .opacity(preview.containsDraggedRow(id: row.id) ? (dragSession.isFinishingDrag ? 0 : 0.3) : 1)
-                            // Only release makes the neighboring rows move aside, in sync
-                            // with the native floating card's 100ms landing animation.
-                            .offset(y: dragSession.isFinishingDrag ? CGFloat(preview.rowOffset(for: row.id)) * NookDesign.Tab.stride : 0)
-                            .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: dragSession.isFinishingDrag)
+                            // In a list that opens for it the box stands in for the row; elsewhere the row stays, dimmed.
+                            .opacity(preview.containsDraggedRow(id: row.id) ? (dragSession.isFinishingDrag || gap != nil ? 0 : 0.3) : 1)
+                            .offset(y: offset)
+                            .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: offset)
                     }
                 }
                 if dragSession.isDragging {
@@ -445,8 +473,9 @@ struct SpaceView: View {
                         // Apply the same layout animation to temporary and pinned rows.
                         .animation(reduceMotion ? nil : NookDesign.Motion.tabClose, value: rows.map(\.id))
                 }
-                if dragSession.isFinishingDrag, !isSource, isDestination, preview.gapIndex != nil, !rows.isEmpty {
-                    Color.clear.frame(height: NookDesign.Tab.stride)
+                // Room for the parted rows. The list pinned apart has it already, in the place to pin below it.
+                if !isSource, gap != nil, !rows.isEmpty, apart != true {
+                    Color.clear.modifier(OpeningSlot())
                 }
 
                 if allRows.isEmpty, !showsTail {
@@ -463,13 +492,14 @@ struct SpaceView: View {
             // Icons stay centred: the plain stack a drag swaps in is only as wide as its rows.
             .frame(minWidth: 0, maxWidth: innerWidth, alignment: isCompact ? .center : .leading)
             .overlay(alignment: .topLeading) {
-                if !dragSession.isFinishingDrag, let gap = boundary, preview.gapIndex != nil {
-                    dropLine
-                        .padding(.leading, dropLineIndent)
-                        // Icon sidebar: as wide as a cell and centred on it, at any depth.
-                        .padding(.horizontal, isCompact ? (SidebarWidth.rail - NookDesign.Size.chromeControl) / 2 : 0)
-                        .offset(y: NookDragSessionManager.rowTop(rows, gap))
+                if !dragSession.isFinishingDrag, dragSession.isDragging, let gap, !rows.isEmpty || showsTail {
+                    emptySectionSlot(isActive: true, rows: preview.draggedRowCount)
+                        .padding(.leading, isCompact ? 0 : CGFloat(dragSession.dropDepth) * NookDesign.Spacing.folderIndent)
+                        .frame(maxWidth: .infinity)
+                        .offset(y: NookDragSessionManager.rowTop(rows, gap)
+                                + (rows.indices.contains(gap) ? NookDragSessionManager.folderPadding(rows, gap).top : 0))
                         .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: gap)
+                        .transition(.identity)
                         .allowsHitTesting(false)
                 }
             }
@@ -486,32 +516,15 @@ struct SpaceView: View {
         }
     }
 
-    private func emptySectionSlot(isActive: Bool) -> some View {
+    /// An empty place for a tab, or for as many rows as a folder takes with it.
+    private func emptySectionSlot(isActive: Bool, rows: Int = 1) -> some View {
         NookDesign.Radius.shape(NookDesign.Tab.radius)
             .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
             .foregroundStyle(isActive ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
             .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(isActive ? NookDesign.Surface.fillPressed : Color.clear))
-            .frame(width: isCompact ? NookDesign.Size.chromeControl : nil, height: NookDesign.Tab.height)
+            .frame(width: isCompact ? NookDesign.Size.chromeControl : nil, height: CGFloat(max(1, rows)) * NookDesign.Tab.stride - 2 * NookDesign.Tab.verticalInset)
             .padding(.vertical, NookDesign.Tab.verticalInset)
             .animation(NookDesign.Motion.quick, value: isActive)
-    }
-
-    /// Leading inset of a drop line. The overlay spans the row including its depth padding.
-    private var dropLineIndent: CGFloat {
-        isCompact ? 0 : CGFloat(dragSession.dropDepth) * NookDesign.Spacing.folderIndent
-    }
-
-    private var dropLine: some View {
-        HStack(spacing: 0) {
-            Circle()
-                .strokeBorder(Color.primary.opacity(0.7), lineWidth: NookDesign.Tab.dropIndicatorHeight)
-                .frame(width: NookDesign.Tab.dropIndicatorDot, height: NookDesign.Tab.dropIndicatorDot)
-            Capsule()
-                .fill(Color.primary.opacity(0.7))
-                .frame(height: NookDesign.Tab.dropIndicatorHeight)
-        }
-        .frame(height: NookDesign.Tab.dropIndicatorDot)
-        .offset(y: -NookDesign.Tab.dropIndicatorDot / 2)
     }
 
     @ViewBuilder
@@ -636,5 +649,17 @@ private struct SystemScrollerHider: NSViewRepresentable {
                 visit(root)
             }
         }
+    }
+}
+
+/// Opens from nothing to a row's height, so what is below slides down rather than jumps.
+private struct OpeningSlot: ViewModifier {
+    @State private var open = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: open ? NookDesign.Tab.stride : 0, alignment: .top)
+            .opacity(open ? 1 : 0)
+            .onAppear { withAnimation(NookDesign.Motion.fastSpatial) { open = true } }
     }
 }

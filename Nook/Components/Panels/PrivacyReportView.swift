@@ -38,21 +38,17 @@ struct PrivacyReportView: View {
                 protection("Relay-only WebRTC (hides your local IP)", on: settings?.webRTCRelayOnly ?? false)
                 protection("Clear website data when Vega quits", on: settings?.clearDataOnQuit ?? false)
                 Button("Privacy Settings…") { browserManager.openSettings(tab: .privacy) }
-                    .padding(.vertical, NookDesign.Spacing.xs)
-                .padding(.horizontal, NookDesign.Spacing.sm)
             } header: {
-                Text("Protections").padding(.top, NookDesign.Spacing.md)
+                Text("Protections")
             }
 
             if !stats.topBlockedHosts().isEmpty {
                 Section {
                     ForEach(stats.topBlockedHosts(), id: \.host) { entry in
                         LabeledContent(entry.host) { Text(entry.count.formatted()).monospacedDigit() }
-                            .padding(.vertical, NookDesign.Spacing.xs)
-                .padding(.horizontal, NookDesign.Spacing.sm)
                     }
                 } header: {
-                    Text("Trackers Blocked").padding(.top, NookDesign.Spacing.md)
+                    Text("Trackers Blocked")
                 } footer: {
                     Text("The addresses that tried to load most often.")
                 }
@@ -67,11 +63,9 @@ struct PrivacyReportView: View {
                         Text("\(entry.site.blocked.formatted()) blocked" + (entry.site.upgraded > 0 ? " · \(entry.site.upgraded) secured" : ""))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, NookDesign.Spacing.xs)
-                .padding(.horizontal, NookDesign.Spacing.sm)
                 }
             } header: {
-                Text("On These Sites").padding(.top, NookDesign.Spacing.md)
+                Text("On These Sites")
             } footer: {
                 Text("The pages you were on when they were blocked.")
             }
@@ -82,8 +76,6 @@ struct PrivacyReportView: View {
         }
         .formStyle(.vega)
         .environment(\.defaultMinListRowHeight, 44) // room around each row
-        // More air: wider margins around the cards, more between sections, more inside each row.
-        .contentMargins(.horizontal, 32, for: .scrollContent)
         .contentMargins(.vertical, 20, for: .scrollContent)
         .frame(minWidth: 520, minHeight: 520)
         .nookConfirm("Reset the Privacy Report?", message: "The counts start again from zero. Your settings don't change.",
@@ -103,7 +95,5 @@ struct PrivacyReportView: View {
             Label(on ? "On" : "Off", systemImage: on ? "checkmark.shield.fill" : "shield.slash")
                 .foregroundStyle(on ? .green : .secondary)
         }
-        .padding(.vertical, NookDesign.Spacing.xs)
-                .padding(.horizontal, NookDesign.Spacing.sm)
     }
 }

@@ -28,7 +28,7 @@ struct PageLoadingProgressBar: View {
                 .frame(width: geo.size.width * max(observer.progress, observer.isLoading ? 0.12 : 0))
                 .animation(NookDesign.Motion.standard, value: observer.progress)
                 .opacity(observer.isLoading ? 1 : 0)
-                .animation(.easeOut(duration: 0.45), value: observer.isLoading)
+                .animation(NookDesign.Motion.slowEffects, value: observer.isLoading)
         }
         // Observation tracks the session's web view, so a view created later attaches too.
         .onChange(of: session?.webView) { _, webView in

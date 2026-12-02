@@ -42,7 +42,7 @@ struct NookTextField: View {
     
     // MARK: - Body
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: NookDesign.Spacing.lg) {
             if let iconName = iconName {
                 Image(systemName: iconName)
                     .font(NookDesign.Font.body)
@@ -55,12 +55,12 @@ struct NookTextField: View {
                 .foregroundStyle(textColor)
                 .textFieldStyle(PlainTextFieldStyle())
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 32)
         .background(backgroundColor)
         .overlay(
             NookDesign.Radius.shape(NookDesign.Tab.radius)
-                .stroke(borderColor, lineWidth: borderWidth)
+                .strokeBorder(borderColor, lineWidth: borderWidth)
         )
         .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .focused($isFocused)
@@ -71,22 +71,11 @@ struct NookTextField: View {
     }
     
     // MARK: - Computed Properties
-    private var backgroundColor: Color {
-        if hasError {
-            return Color.red.opacity(0.05)
-        }
-        
-        switch variant {
-        case .default:
-            return isFocused ? Color.primary.opacity(0.08) : Color.primary.opacity(0.05)
-        case .error:
-            return Color.red.opacity(0.05)
-        }
-    }
+    private var backgroundColor: Color { NookDesign.Surface.field }
     
     private var textColor: Color {
         if hasError {
-            return Color.red
+            return NookDesign.Surface.danger
         }
         
         switch variant {
@@ -97,7 +86,7 @@ struct NookTextField: View {
     
     private var iconColor: Color {
         if hasError {
-            return Color.red
+            return NookDesign.Surface.danger
         }
         
         switch variant {
@@ -106,23 +95,7 @@ struct NookTextField: View {
         }
     }
     
-    private var borderColor: Color {
-        if hasError {
-            return Color.red
-        }
-        
-        switch variant {
-        case .default:
-            return isFocused ? Color.primary.opacity(0.2) : Color.primary.opacity(0.1)
-        case .error:
-            return Color.red
-        }
-    }
-    
-    private var borderWidth: CGFloat {
-        if isFocused || hasError {
-            return 1.5
-        }
-        return 1
-    }
+    private var isError: Bool { hasError || variant == .error }
+    private var borderColor: Color { isError ? NookDesign.Surface.danger : NookDesign.Surface.accent }
+    private var borderWidth: CGFloat { isFocused || isError ? 2 : 0 }
 }

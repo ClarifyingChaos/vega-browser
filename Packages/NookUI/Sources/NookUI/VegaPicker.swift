@@ -69,7 +69,7 @@ private struct VegaDropdown<Value: Hashable, Content: View>: View {
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
             }
         }
-        .buttonStyle(.vega)
+        .buttonStyle(.vegaSelect)
         .fixedSize()
         .onKeyPress(.downArrow) { open = true; return .handled }
         .sidebarPopup(isPresented: $open, tint: environment.vegaPanelColour, arrow: false) {
@@ -88,21 +88,21 @@ private struct VegaChoices<Value: Hashable, Content: View>: View {
     @State private var marked: Value?
     @FocusState private var focused: Bool
 
-    private static var rowHeight: CGFloat { 30 }
+    private static var rowHeight: CGFloat { NookDesign.Size.menuRow }
     private static var tallest: CGFloat { 320 }
 
     var body: some View {
         Group(subviews: content) { choices in
             let tags = choices.compactMap { $0.containerValues.tag(for: Value.self) }
-            let height = CGFloat(tags.count) * Self.rowHeight + CGFloat(choices.count - tags.count) * 9
+            let height = CGFloat(tags.count) * Self.rowHeight + CGFloat(choices.count - tags.count) * 9 + CGFloat(choices.count - 1) * NookDesign.Spacing.xxs
             ScrollViewReader { list in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                         ForEach(choices) { choice in
                             if let tag = choice.containerValues.tag(for: Value.self) {
                                 row(choice, tag).id(tag)
                             } else {
-                                Divider().padding(.vertical, NookDesign.Spacing.xs).padding(.horizontal, NookDesign.Spacing.md)
+                                Divider().padding(.vertical, NookDesign.Spacing.xs).padding(.horizontal, 10)
                             }
                         }
                     }
@@ -135,12 +135,12 @@ private struct VegaChoices<Value: Hashable, Content: View>: View {
     private func row(_ choice: Subview, _ tag: Value) -> some View {
         let on = (marked ?? selection) == tag
         return Button { choose(tag) } label: {
-            HStack(spacing: NookDesign.Spacing.lg) {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).frame(width: 14).opacity(tag == selection ? 1 : 0)
                 choice.lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).opacity(tag == selection ? 1 : 0)
             }
-            .padding(.horizontal, NookDesign.Spacing.lg)
+            .padding(.horizontal, 10)
             .frame(height: Self.rowHeight)
             .background { if on { NookDesign.Radius.shape(NookDesign.Tab.radius).fill(.tint) } }
             .contentShape(Rectangle())

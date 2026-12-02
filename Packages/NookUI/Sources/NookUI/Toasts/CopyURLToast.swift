@@ -21,22 +21,9 @@ public struct CopyURLToast: View {
 
     public var body: some View {
         ToastView {
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.primary)
-                    .frame(width: 14, height: 14)
-                    .padding(4)
-                    .background(NookDesign.Surface.fill)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                    .overlay {
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                    }
-
-                Text(title)
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.primary)
+            HStack(spacing: NookDesign.Spacing.xs) {
+                ToastIcon(symbol: "link")
+                Text(title).font(NookDesign.Font.body)
             }
         }
         .transition(.toast)

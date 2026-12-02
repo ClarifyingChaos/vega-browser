@@ -21,12 +21,13 @@ public enum NookDesign {
     // MARK: - Radius (all continuous / squircle)
 
     public enum Radius {
-        public static let xs: CGFloat = 4      // favicon
-        public static let sm: CGFloat = 6      // icon button, menu item, small chip
-        public static let md: CGFloat = 8      // tab row, nav button, URL bar
-        public static let lg: CGFloat = 12     // essentials tile, card, settings group
-        public static let xl: CGFloat = 16     // dialog, toast
-        public static let xxl: CGFloat = 24    // command palette
+        // One list: 4, 8, 10, 14, 18. A box holds rows of 10 with 4 around them (14); a panel with 8 (18).
+        public static let xs: CGFloat = 4      // checkbox, keycap, tag
+        public static let sm: CGFloat = 8      // controls of 24 pt or less: chip, small button
+        public static let md: CGFloat = 10     // rows, buttons, fields, icon buttons, tiles
+        public static let lg: CGFloat = 14     // boxes and bars: pinned box, cards, settings groups
+        public static let xl: CGFloat = 18     // everything that floats: menu, pop-over, dialog, sheet, toast
+        public static let xxl: CGFloat = 18    // the command bar floats too
         /// The website frame. Concentric with the macOS window corner (about 22) across the page inset.
         public static let page: CGFloat = 10  // FORK: 10 pt, measured in Arc (was 14)
 
@@ -83,7 +84,10 @@ public enum NookDesign {
         public static let row: CGFloat = 32
         #endif
         public static let iconButton: CGFloat = 28
-        public static let favoriteTile: CGFloat = 47   // FORK: Arc's tile height (was 48); at the default 247 pt sidebar tiles are 52 pt wide
+        public static let favoriteTile: CGFloat = 48   // tiles are 10 pt corner, 8 apart
+        public static let bar: CGFloat = 40             // find, zoom, toast, translate, PDF
+        public static let barControl: CGFloat = 32      // what a bar holds
+        public static let menuRow: CGFloat = 32        // a menu's rows, site controls' rows, command results
         public static let favoriteBorder: CGFloat = 2  // the selected favorite's edge
         public static let favoriteGlowScale: CGFloat = 2   // pixels per point of the blurred favicon behind a tile
         public static let favoriteGlowBlur: CGFloat = 0.25 // its blur radius as a fraction of the tile
@@ -203,7 +207,6 @@ public enum NookDesign {
         public static let liftShadowY: CGFloat = 3
         public static let liftShadowOpacity: Double = 0.20
         public static let dropIndicatorHeight: CGFloat = 2
-        public static let dropIndicatorDot: CGFloat = 6
     }
 
     // MARK: - Type
@@ -255,21 +258,39 @@ public enum NookDesign {
         /// is used, so turning the setting on or off applies at once.
         private static func adapt(_ animation: Animation) -> Animation {
             #if os(macOS)
-            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .linear(duration: 0) : animation
+            #if DEBUG
+            // For testing: `defaults write <bundle id> dev.slowMotion -float 10` plays every animation ten times slower, so a
+            // frame-by-frame capture can see its middle. Debug builds only.
+            let slow = UserDefaults.standard.double(forKey: "dev.slowMotion")
+            if slow > 1, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return animation.speed(1 / slow) }
+            #endif
+            return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .linear(duration: 0) : animation
             #else
             animation
             #endif
         }
 
-        public static var tabReorder: Animation { adapt(Animation.easeOut(duration: 0.10)) }
+        // Vega's own motion: everything eases in and out, so it starts gently, travels, and lands gently, with no bounce.
+        // Two curves: `ease` for small things (a hover, a row, a switch) and `glide` for large ones (a panel, a dialog, the
+        // sidebar), which leaves slower and settles slower. Durations follow size: the bigger the move, the longer.
+        private static func ease(_ seconds: Double) -> Animation { adapt(Animation.timingCurve(0.4, 0, 0.2, 1, duration: seconds)) }
+        private static func glide(_ seconds: Double) -> Animation { adapt(Animation.timingCurve(0.45, 0, 0.15, 1, duration: seconds)) }
+        public static var fastEffects: Animation { ease(0.15) }       // hover, press, small colour changes
+        public static var defaultEffects: Animation { ease(0.22) }    // fades of larger things
+        public static var slowEffects: Animation { ease(0.32) }       // full-panel fades
+        public static var fastSpatial: Animation { ease(0.22) }       // small things moving: a row, a switch, a chip
+        public static var defaultSpatial: Animation { glide(0.34) }   // panels, reveal, fold
+        public static var slowSpatial: Animation { glide(0.5) }       // the largest moves
+
+        public static var tabReorder: Animation { fastSpatial }
         public static let tabCloseDuration: TimeInterval = 0.20
         public static var tabClose: Animation { adapt(Animation.easeOut(duration: tabCloseDuration)) }
         public static let tabLandingDuration: TimeInterval = 0.10
-        public static var quick: Animation { adapt(Animation.easeOut(duration: 0.12)) }      // hover, press
+        public static var quick: Animation { fastEffects }      // hover, press
         /// A highlight under the pointer shows at once; only leaving fades.
         public static func hover(_ isOn: Bool) -> Animation? { isOn ? nil : quick }
         public static let standardDuration: TimeInterval = 0.22          // `standard`, for AppKit animations
-        public static var standard: Animation { adapt(Animation.smooth(duration: standardDuration)) }    // selection, reveal, fold
+        public static var standard: Animation { defaultSpatial }    // selection, reveal, fold
         public static var settle: Animation { adapt(Animation.smooth(duration: 0.6)) }       // the separator wave rising and flattening
         public static let pulseDuration: TimeInterval = 0.5              // one fade of `nookPulse`, down or back up
         public static let pulse = Animation.easeInOut(duration: pulseDuration).repeatForever(autoreverses: true)
@@ -277,12 +298,14 @@ public enum NookDesign {
         public static let wavePeriod: TimeInterval = 1.6                 // seconds for the wave to travel one cycle
         public static var flight: Animation { adapt(Animation.easeIn(duration: 0.6)) }       // a download flying from the page to its button
         // The floating sidebar: a long glide with no bounce, and a short wait before it leaves so a slip does not close it.
-        public static var floatIn: Animation { adapt(Animation.smooth(duration: 0.45)) }
-        public static var floatOut: Animation { adapt(Animation.smooth(duration: 0.38)) }
+        public static var floatIn: Animation { slowSpatial }
+        public static var floatOut: Animation { defaultSpatial }
         public static let floatLinger: TimeInterval = 0.18
         public static var spaceBlend: Animation { adapt(Animation.smooth(duration: 0.35)) }   // the window colour, with the space pager
         public static let spaceBlendDuration: TimeInterval = 0.35
-        public static var spring: Animation { adapt(Animation.snappy(duration: 0.3)) }      // palette, dialog, toast, drag reorder, gesture-tracked motion
+        /// Critically damped, so it never overshoots and a new move can interrupt it: for what a hand drives (drag reorder,
+        /// gestures) and what opens in front of you (palette, dialog, toast).
+        public static var spring: Animation { adapt(Animation.spring(response: 0.38, dampingFraction: 1)) }
         public static var pageSettle: Animation { adapt(Animation.spring(response: 0.25, dampingFraction: 1)) }  // the space pager's settle, so the dots land with the pages
         public static let librarySpring = Spring(response: 0.25, dampingRatio: 1)   // library open, close and release, the pager's spring
         public static let libraryRubberBand: CGFloat = 0.55              // resistance past fully open
@@ -298,23 +321,30 @@ public enum NookDesign {
         public static let fill = contrastAware(0.045, light: 0.095, increased: 0.12)          // idle tile
         public static let hover = contrastAware(0.09, light: 0.14, increased: 0.18)          // row or button under the pointer
         public static let fillPressed = contrastAware(0.08, light: 0.16, increased: 0.2)
+        /// A well sunk into the ground: the segmented control's tray, a bar's inner box.
+        public static var well: Color { shade { dark, space in space.tone(.surface, dark ? 11 : 90) } }
+        /// The chosen segment in a well: lighter than the well in either appearance.
+        public static var segment: Color { shade { dark, space in space.tone(.surface, dark ? 31 : 100) } }
+        /// A step above the ground: buttons, tiles, boxes.
+        public static var lift: Color { shade { dark, space in space.tone(.surface, dark ? 24 : 98) } }
+        /// What a button, chip or field takes on a box, which is `lift` itself.
+        public static var bright: Color { shade { dark, space in space.tone(.surface, dark ? 36 : 92) } }
+        /// A place to type or choose: the address bar, text fields, selects.
+        public static var field: Color { shade { dark, space in space.tone(.surface, dark ? 31 : 100) } }
+        public static var fieldHover: Color { shade { dark, space in space.tone(.surface, dark ? 36 : 92) } }
         // Vega's own windows and controls, all shades of the space in front (`VegaTheme`).
         /// The page of a window such as Settings, its sidebar and the row chosen there.
-        public static var page: Color { shade { dark, space in
-            dark ? .spacePanel(space, dark: true).mix(with: .black, by: 0.18) : space.mix(with: Color(white: 0.97), by: 0.9)
-        } }
-        public static var side: Color { shade { dark, space in
-            dark ? .spacePanel(space, dark: true).mix(with: .black, by: 0.36) : space.mix(with: Color(white: 0.97), by: 0.8)
-        } }
-        public static var chosen: Color { shade { dark, space in space.deepened(to: dark ? 0.16 : 0.1) } }
-        /// A box or a floating card on that page.
-        public static var raised: Color { shade { dark, space in
-            dark ? .spacePanel(space, dark: true) : space.mix(with: .white, by: 0.94)
-        } }
+        public static var page: Color { shade { dark, space in space.tone(.surface, dark ? 17 : 94) } }
+        public static var side: Color { shade { dark, space in space.tone(.surface, dark ? 11 : 90) } }
+        public static var chosen: Color { shade { dark, space in space.tone(.selection, dark ? 38 : 84) } }
+        /// Words and icons on `chosen`.
+        public static var onChosen: Color { shade { dark, space in space.tone(.selection, dark ? 96 : 10) } }
+        /// A floating card on that page.
+        public static var raised: Color { shade { dark, space in space.tone(.surface, dark ? 24 : 98) } }
         /// A box of rows on the page.
-        public static var card: Color { shade { dark, _ in Color.white.opacity(dark ? 0.06 : 0.78) } }
+        public static var card: Color { raised }
         /// Switches, main buttons, ticks and selection. The system's accent colour never replaces it.
-        public static var accent: Color { shade { dark, space in space.deepened(to: dark ? 0.26 : 0.16) } }
+        public static var accent: Color { shade { _, space in space.tone(.accent, 45) } }
 
         /// Resolved per appearance. The space is read now, so a view that draws with one redraws when it changes.
         private static func shade(_ colour: @escaping @Sendable (Bool, Color) -> Color) -> Color {
@@ -365,7 +395,10 @@ public enum NookDesign {
         public static let dropBorderIdle = Color.secondary.opacity(0.3)    // dashed empty-state drop target
         public static let dropBorderActive = Color.primary.opacity(0.4)    // dashed drop target while dragging
         /// Destructive action fill. Kept at the value the dialog buttons shipped with.
-        public static let danger = Color(hex: "#F60000")
+        /// The one red, for words and icons that destroy something. Never a fill.
+        public static var danger: Color { shade { dark, space in dark ? Color(hex: "#FF6B61") : space.tone(.danger, 42) } }
+        /// What a destructive menu row takes under the pointer.
+        public static let dangerTint = Color(hex: "#FF6B61").opacity(0.3)
         public static let scrim = Color.black.opacity(0.5)                 // modal dimming behind a dialog
         public static let privateTint = Color(red: 0.36, green: 0.22, blue: 0.62).opacity(0.38) // private window chrome
         /// The neutral accent a private window's chrome uses in place of a space's. Keep in step
@@ -401,13 +434,8 @@ public enum NookDesign {
         public static var windowBackground: Color { page }
         /// Link preview cards, in the space's colour like every floating card.
         public static var previewCard: Color { raised }
-        /// The chosen row, as Arc draws it: white laid over the space's color, soft in dark
-        /// appearance and near solid in light, so the tint still shows through.
-        public static let selection = Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor.white.withAlphaComponent(0.14)
-                : NSColor.white.withAlphaComponent(0.72)
-        })
+        /// The chosen row.
+        public static var selection: Color { chosen }
         #else
         public static var windowBackground: Color { page }
         public static let selection = Color.primary.opacity(0.1)
@@ -461,8 +489,23 @@ public enum NookDesign {
 
     public enum Elevation {
         case raised    // hairline + tight shadow: active row, tile, settings group
-        case floating  // menu, palette, toast, dialog, popover
+        case pressed   // a pressed tile
+        case floating  // menu, pop-over, bar, toast, tooltip
+        case dialog    // dialog, sheet, command bar, dragged tab
+        case dragged   // a dragged window piece
         case flat      // no shadow; for conditional elevation
+
+        /// How far it falls, how soft it is and how dark: levels 0 to 5.
+        var shadow: (y: CGFloat, blur: CGFloat, opacity: Double) {
+            switch self {
+            case .flat: (0, 0, 0)
+            case .raised: (1, 3, 0.15)
+            case .pressed: (2, 8, 0.18)
+            case .floating: (6, 18, 0.22)
+            case .dialog: (10, 28, 0.26)
+            case .dragged: (16, 44, 0.32)
+            }
+        }
     }
 }
 
@@ -473,10 +516,7 @@ private struct NookElevationModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .shadow(color: .black.opacity(level == .floating ? 0.16 : 0), radius: level == .floating ? 32 : 0, y: level == .floating ? 12 : 0)
-            // Raised only. A 2pt shadow hugs the shape and reads as a dark stroke, which a
-            // floating card does not want: `nookFloatingSurface` draws its own hairline.
-            .shadow(color: .black.opacity(level == .raised ? 0.05 : 0), radius: level == .raised ? 2 : 0, y: level == .raised ? 1 : 0)
+            .shadow(color: .black.opacity(level.shadow.opacity), radius: level.shadow.blur / 2, y: level.shadow.y)
     }
 }
 

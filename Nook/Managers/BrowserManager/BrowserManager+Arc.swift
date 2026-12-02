@@ -39,12 +39,28 @@ extension BrowserManager {
 
     // MARK: - Tabs
 
-    /// Arc's Clear Today: archive every unpinned tab in the current space.
+    /// Asks for a name, then makes the folder at the top of the space's tabs.
+    func newFolder(in spaceID: UUID) {
+        dialogManager.showDialog(NewFolderDialog(onCreate: { [weak self] name in
+            _ = self?.tabs.createFolder(title: name, in: .tabs(spaceID: spaceID), after: nil)
+            self?.dialogManager.closeDialog()
+        }, onCancel: { [weak self] in self?.dialogManager.closeDialog() }))
+    }
+
+    private static let clearTodayUnaskedKey = "fork.clearToday.unasked"
+
+    /// Arc's Clear Today: archive the current space's unpinned tabs, all of them or the ones chosen.
     func clearToday() {
         guard let window = activeWindowState, let spaceID = window.spaceID else { return }
-        let ids = tabs.children(of: .tabs(spaceID: spaceID)).map(\.id)
+        let items = tabs.children(of: .tabs(spaceID: spaceID))
+        let ids = items.map(\.id), hasFolders = items.contains(where: \.isFolder)
         guard !ids.isEmpty else { return }
-        tabs.close(ids, archive: true)
+        if UserDefaults.standard.bool(forKey: Self.clearTodayUnaskedKey) { return tabs.close(ids, archive: true) }
+        dialogManager.showDialog(ClearTabsDialog(choices: ClearTabsDialog.choices(ids: ids, selected: window.selectedItemID, hasFolders: hasFolders), hasFolders: hasFolders, onClose: { [weak self] ids, dontAsk in
+            if dontAsk { UserDefaults.standard.set(true, forKey: Self.clearTodayUnaskedKey) }
+            self?.tabs.close(ids, archive: true)
+            self?.dialogManager.closeDialog()
+        }, onCancel: { [weak self] in self?.dialogManager.closeDialog() }))
     }
 
     /// Arc's Reset All Tabs in This Space: every pinned tab and favorite goes back to its pinned URL.

@@ -16,7 +16,7 @@ struct LoadErrorView: View {
 
     private static let textWidth: CGFloat = 420, margin: CGFloat = 32
     /// The artwork is drawn for a dark page only, so the page is dark in either appearance. Matches the art's own sky.
-    private static var ground: Color { .spacePanel(VegaTheme.shared.accent, dark: true).mix(with: .black, by: 0.4) }
+    private static var ground: Color { VegaTheme.shared.accent.mix(with: Color(white: 0.09), by: 0.66).mix(with: .black, by: 0.4) }
     /// The picture grows with a big page, up to about the artwork's own pixels.
     private static let maxArt: CGFloat = 1700, minArt: CGFloat = 220, share: CGFloat = 0.72
     /// Narrower than this, the picture shows its middle part, large enough to read.

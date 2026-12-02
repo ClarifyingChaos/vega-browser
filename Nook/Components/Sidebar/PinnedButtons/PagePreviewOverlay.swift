@@ -89,7 +89,7 @@ struct PagePreviewOverlay: View {
             .frame(width: cardWidth, height: cardWidth * 0.62)
             .clipped()
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(title)
                     .font(NookDesign.Font.label)
                     .foregroundStyle(.primary)
@@ -102,10 +102,10 @@ struct PagePreviewOverlay: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, NookDesign.Spacing.lg)
             .padding(.vertical, 10)
         }
-        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
     }
 }

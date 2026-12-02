@@ -91,15 +91,15 @@ private final class VegaTooltip {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
         let host = NSHostingView(rootView: Text(text)
             .font(NookDesign.Font.secondary)
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.primary)
             .lineLimit(6)
             .frame(maxWidth: 320, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, NookDesign.Spacing.md + NookDesign.Spacing.xxs)
             .padding(.vertical, NookDesign.Spacing.sm)
+            .frame(minHeight: 28)
             .background(shape.fill(.vegaPanel))
-            .environment(\.colorScheme, .dark)
-            .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
             .fixedSize())
         let size = host.fittingSize
         // Under the pointer, as the system's is, or over it where the window ends: never on what is pointed at.
@@ -107,6 +107,7 @@ private final class VegaTooltip {
             .origin(of: size, in: window.frame, on: screen)
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size), styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
+        panel.appearance = window.effectiveAppearance
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

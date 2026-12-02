@@ -49,7 +49,7 @@ struct MoreMenuView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 2) {
+            VStack(spacing: NookDesign.Spacing.xxs) {
                 MoreMenuItem(
                     icon: "list.bullet.rectangle",
                     iconColor: .orange,
@@ -95,7 +95,7 @@ struct MoreMenuView: View {
                     action: { openSystemSettings("Privacy_LocationServices") }
                 )
 
-                Divider().opacity(0.15).padding(.horizontal, 10).padding(.vertical, 4)
+                Divider().opacity(0.15).padding(.horizontal, 10).padding(.vertical, NookDesign.Spacing.xs)
 
                 Button {
                     confirming = .everything
@@ -113,14 +113,14 @@ struct MoreMenuView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, NookDesign.Spacing.md)
                     .background(.clear)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                 }
                 .buttonStyle(.plain)
                 .disabled(currentHost == nil)
             }
-            .padding(6)
+            .padding(NookDesign.Spacing.sm)
         }
         .frame(width: 260)
         .onAppear { loadSiteInfo() }
@@ -218,7 +218,7 @@ private struct MoreMenuItem<Trailing: View>: View {
             trailing()
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, NookDesign.Spacing.md)
         .background(isHovering && action != nil ? NookDesign.Surface.hover : Color.clear)
         .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))

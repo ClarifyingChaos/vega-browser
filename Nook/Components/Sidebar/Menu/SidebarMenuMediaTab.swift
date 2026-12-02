@@ -174,7 +174,7 @@ private struct MediaTile: View {
                     Image(systemName: "play.fill")
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.white)
-                        .padding(5)
+                        .padding(NookDesign.Spacing.xs)
                         .background(Color.black.opacity(0.55), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                         .padding(NookDesign.Spacing.sm)
                 }

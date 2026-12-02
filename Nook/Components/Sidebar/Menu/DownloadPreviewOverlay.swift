@@ -41,7 +41,6 @@ struct DownloadPreviewOverlay: View {
                 VStack(spacing: 0) {
                     header
                         .background(NookDesign.Surface.side)
-                        .environment(\.colorScheme, .dark)
                     // Quick Look parses the file out of process; PDFKit would do it in Nook.
                     QuickLookView(url: download.completedFile)
                     .padding(.vertical, NookDesign.Spacing.lg)
@@ -118,7 +117,7 @@ struct DownloadPreviewOverlay: View {
                     .font(NookDesign.Font.label)
                     .padding(.horizontal, NookDesign.Spacing.md)
                     .frame(height: NookDesign.Size.iconButton)
-                    .background(Color.white.opacity(0.18), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
             .buttonStyle(.plain)

@@ -131,7 +131,7 @@ struct LinkPreviewCard: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(height: imageHeight)
                     .frame(maxWidth: .infinity)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius - photoInset))
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.panelRadius - photoInset))
                     .padding([.horizontal, .top], photoInset)
                     .transition(.opacity)
             }
@@ -150,8 +150,8 @@ struct LinkPreviewCard: View {
         }
         .background(NookDesign.Surface.previewCard)
         // On screen a rounded floating card; the copied image is a plain rectangle, as Arc's is.
-        .clipShape(NookDesign.Radius.shape(style == .live ? NookDesign.Tab.radius : 0))
-        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline).opacity(style == .live ? 1 : 0))
+        .clipShape(NookDesign.Radius.shape(style == .live ? NookDesign.Tab.panelRadius : 0))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.panelRadius).strokeBorder(NookDesign.Surface.hairline).opacity(style == .live ? 1 : 0))
         .nookElevation(style == .live ? .floating : .flat)
         .animation(NookDesign.Motion.standard, value: state)
         .animation(NookDesign.Motion.standard, value: service.images[url] != nil)

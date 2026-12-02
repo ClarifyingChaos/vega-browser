@@ -688,7 +688,7 @@ class BrowserManager: ObservableObject {
         if let windowState = windowRegistry?.activeWindow {
             toggleSidebar(for: windowState)
         } else {
-            withAnimation(.easeInOut(duration: 0.1)) {
+            withAnimation(NookDesign.Motion.fastEffects) {
                 isSidebarVisible.toggle()
                 // Width stays the same whether visible or hidden
             }
@@ -704,7 +704,7 @@ class BrowserManager: ObservableObject {
     }
 
     func toggleSidebar(for windowState: BrowserWindowState) {
-        withAnimation(.easeInOut(duration: 0.1)) {
+        withAnimation(NookDesign.Motion.fastEffects) {
             windowState.isSidebarVisible.toggle()
             // Width stays the same whether visible or hidden
         }
@@ -742,7 +742,7 @@ class BrowserManager: ObservableObject {
     func toggleAISidebar(for windowState: BrowserWindowState) {
         guard nookSettings?.showAIAssistant == true else { return }
 
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(NookDesign.Motion.defaultEffects) {
             if windowState.isSidebarAIChatVisible {
                 windowState.isSidebarAIChatVisible = false
             } else {
@@ -775,7 +775,7 @@ class BrowserManager: ObservableObject {
 
 
     func toggleTopBarAddressView() {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(NookDesign.Motion.defaultEffects) {
             nookSettings?.topBarAddressView.toggle()
         }
     }

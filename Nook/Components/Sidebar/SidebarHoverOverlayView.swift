@@ -102,9 +102,8 @@ private struct FloatingSidebarSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(radius)
         content
-            .background(shape.fill(Color.spacePanel(accent, dark: colorScheme == .dark))
-                .shadow(color: .black.opacity(0.45), radius: 24, y: 10))
-            .overlay(shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.3) : Color.black.opacity(0.18), lineWidth: 1)
+            .background(shape.fill(Color.spacePanel(accent, dark: colorScheme == .dark)).nookElevation(.dialog))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75)
                 .allowsHitTesting(false))
     }
 }

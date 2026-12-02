@@ -97,7 +97,7 @@ struct EaselView: View {
     }
 
     private var toolRail: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: NookDesign.Spacing.xs) {
             RailButton(title: "Note", symbol: "text.alignleft") { addNote() }
             VegaMenu {
                 Button("Add This Page") { addCurrentPage() }.disabled(currentPage() == nil)
@@ -107,7 +107,7 @@ struct EaselView: View {
             RailButton(title: "To-do", symbol: "checklist") { addTodo() }
             RailButton(title: "Image", symbol: "photo") { chooseImage() }
         }
-        .padding(.vertical, 8).padding(.horizontal, 6)
+        .padding(.vertical, NookDesign.Spacing.md).padding(.horizontal, NookDesign.Spacing.sm)
         .background(EaselPalette.chrome, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
@@ -227,7 +227,7 @@ private struct RailLabel: View {
     let title: String
     let symbol: String
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: NookDesign.Spacing.xxs) {
             Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(height: 18)
             Text(title).font(NookDesign.Font.ui(10, .medium))
         }
@@ -245,7 +245,7 @@ private struct RailButton: View {
     var body: some View {
         Button(action: action) { RailLabel(title: title, symbol: symbol) }
             .buttonStyle(.plain)
-            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .background(hovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .onHover { hovering = $0 }
     }
 }
@@ -332,12 +332,12 @@ struct EaselCard: View {
         switch item.kind {
         case .note:
             ZStack(alignment: .topLeading) {
-                if item.text.isEmpty { Text("Write something…").foregroundStyle(.tertiary).padding(.top, 22).padding(.leading, 12).allowsHitTesting(false) }
+                if item.text.isEmpty { Text("Write something…").foregroundStyle(.tertiary).padding(.top, 22).padding(.leading, NookDesign.Spacing.lg).allowsHitTesting(false) }
                 TextEditor(text: Binding(get: { item.text }, set: { text in update { $0.text = text } }))
                     .font(NookDesign.Font.ui(14))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
-                    .padding(.horizontal, 8).padding(.bottom, 8).padding(.top, 14)
+                    .padding(.horizontal, NookDesign.Spacing.md).padding(.bottom, NookDesign.Spacing.md).padding(.top, 14)
             }
         case .todo:
             todoList
@@ -360,16 +360,16 @@ struct EaselCard: View {
             thumbnail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(item.text.isEmpty ? (pageHost.isEmpty ? "Page" : pageHost) : item.text)
                     .font(NookDesign.Font.ui(13, .semibold)).foregroundStyle(.primary).lineLimit(2)
-                HStack(spacing: 4) {
+                HStack(spacing: NookDesign.Spacing.xs) {
                     Image(systemName: "link").font(.system(size: 9, weight: .semibold))
                     Text(pageHost).lineLimit(1)
                 }
                 .font(NookDesign.Font.ui(11, .medium)).foregroundStyle(NookDesign.Surface.accent)
             }
-            .padding(.horizontal, 12).padding(.vertical, 10)
+            .padding(.horizontal, NookDesign.Spacing.lg).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
@@ -386,7 +386,7 @@ struct EaselCard: View {
         } else {
             ZStack {
                 LinearGradient(colors: [NookDesign.Surface.accent.opacity(0.18), NookDesign.Surface.accent.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                VStack(spacing: 6) {
+                VStack(spacing: NookDesign.Spacing.sm) {
                     Image(systemName: "globe").font(.system(size: 24, weight: .light)).foregroundStyle(NookDesign.Surface.accent.opacity(0.8))
                     Text(pageHost).font(NookDesign.Font.ui(11, .medium)).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -398,14 +398,14 @@ struct EaselCard: View {
 
     private var todoList: some View {
         let todos = item.todos ?? []
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
             TextField("To-do list", text: Binding(get: { item.text }, set: { text in update { $0.text = text } }))
                 .textFieldStyle(.plain)
                 .font(NookDesign.Font.ui(14, .semibold))
             ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
                     ForEach(todos) { todo in
-                        HStack(spacing: 7) {
+                        HStack(spacing: NookDesign.Spacing.sm) {
                             Button {
                                 update { change in if let i = change.todos?.firstIndex(where: { $0.id == todo.id }) { change.todos?[i].done.toggle() } }
                             } label: {
@@ -430,12 +430,12 @@ struct EaselCard: View {
                     Button { addTodo(after: todos.last?.id) } label: {
                         Label("Add item", systemImage: "plus").font(NookDesign.Font.ui(12, .medium))
                     }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 2)
+                    .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, NookDesign.Spacing.xxs)
                 }
             }
             .scrollIndicators(.never)
         }
-        .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 18)
+        .padding(.horizontal, NookDesign.Spacing.lg).padding(.bottom, NookDesign.Spacing.lg).padding(.top, 18)
     }
 
     private func addTodo(after id: UUID?) {

@@ -10,13 +10,13 @@ import SwiftUI
 import NookDesign
 
 #Preview {
-    VStack(spacing: 16) {
+    VStack(spacing: NookDesign.Spacing.xl) {
         Text("Expanded State")
             .font(NookDesign.Font.caption)
             .foregroundColor(.secondary)
 
         // Expanded notification view
-        HStack(spacing: 12) {
+        HStack(spacing: NookDesign.Spacing.lg) {
             Image(systemName: "arrow.down.circle.dotted")
                 .font(NookDesign.Font.title)
                 .foregroundColor(.white)
@@ -24,7 +24,7 @@ import NookDesign
                 .background(Color.blue.opacity(0.8))
                 .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text("A new version of Vega is available!")
                     .font(NookDesign.Font.label)
                     .foregroundStyle(.white.opacity(0.9))
@@ -40,8 +40,8 @@ import NookDesign
                 Text("Restart and Update")
                     .font(NookDesign.Font.secondary)
                     .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, NookDesign.Spacing.lg)
+                    .padding(.vertical, NookDesign.Spacing.sm)
                     .background(
                         NookDesign.Radius.shape(NookDesign.Tab.radius)
                             .fill(Color.white.opacity(0.2))
@@ -49,8 +49,8 @@ import NookDesign
             }
             .buttonStyle(PlainButtonStyle())
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, NookDesign.Spacing.lg)
+        .padding(.vertical, NookDesign.Spacing.md)
         .background(
             NookDesign.Radius.shape(NookDesign.Tab.radius)
                 .fill(Color.blue.opacity(0.6))
@@ -63,7 +63,7 @@ import NookDesign
 
         // Collapsed notification view
         Button(action: {}) {
-            HStack(spacing: 8) {
+            HStack(spacing: NookDesign.Spacing.md) {
                 Image(systemName: "arrow.down.circle.dotted")
                     .font(NookDesign.Font.secondary)
                     .foregroundColor(.white)
@@ -71,8 +71,8 @@ import NookDesign
                     .font(NookDesign.Font.secondary)
                     .foregroundColor(.white)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, NookDesign.Spacing.lg)
+            .padding(.vertical, NookDesign.Spacing.sm)
             .background(
                 NookDesign.Radius.shape(NookDesign.Tab.radius)
                     .fill(Color.blue.opacity(0.6))

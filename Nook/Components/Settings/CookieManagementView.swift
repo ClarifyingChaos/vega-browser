@@ -43,10 +43,17 @@ struct CookieManagementView: View {
                 .scrollDisabled(true)
                 .fixedSize(horizontal: false, vertical: true)
 
-                Divider()
-
+                // A box like the groups above: with the 8 a List adds of its own, its rows start where theirs do.
                 entryList
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, NookDesign.Spacing.sm)
+                    .padding(.vertical, 10)
                     .frame(height: entryListHeight)
+                    .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.card))
+                    .padding(.horizontal, VegaFormStyle.pageMargin)
+                    // The form above ends with a page's 40; a section's gap is 16.
+                    .padding(.top, -NookDesign.Spacing.xxxl)
+                    .padding(.bottom, NookDesign.Spacing.xxxl)
             }
         }
         .navigationTitle("Cookies")
@@ -112,7 +119,7 @@ struct CookieManagementView: View {
                 }
             }
         }
-        .listStyle(.sidebar)
+        .listStyle(.plain)
     }
 
     private var flatList: some View {
@@ -126,7 +133,7 @@ struct CookieManagementView: View {
                 }
             }
         }
-        .listStyle(.inset(alternatesRowBackgrounds: true))
+        .listStyle(.plain)
     }
 
     // MARK: - Summary

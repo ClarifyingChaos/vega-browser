@@ -95,8 +95,6 @@ struct CookieDetailsView: View {
             }
             .formStyle(.vega)
 
-            Divider()
-
             footerView
         }
         .frame(
@@ -138,7 +136,8 @@ struct CookieDetailsView: View {
             .buttonStyle(.vega)
             .keyboardShortcut(.escape)
         }
-        .padding(NookDesign.Spacing.xl)
+        .padding(.horizontal, VegaFormStyle.pageMargin)
+        .padding(.vertical, NookDesign.Spacing.xl)
     }
     
     // MARK: - Helper Methods

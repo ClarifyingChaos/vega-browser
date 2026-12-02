@@ -46,13 +46,12 @@ private struct SidebarPopupModifier<Popup: View>: ViewModifier {
             .background(SidebarPopupAnchor(
             isPresented: $isPresented, button: button, tint: tint, staysOpen: staysOpen, takesKeys: takesKeys, arrow: arrow,
             content: isPresented ? AnyView(popup()
-                .darkPanelContent()
+                .panelContent()
                 .environment(\.self, environment)
-                .environment(\.colorScheme, .dark)
                 .environment(\.nookSidebarPalette, nil)
                 .environment(\.nookAboveHoverCover, true)
                 .environment(\.nookHoverAlways, staysOpen)
-                .nookForeground(.white, .white.opacity(0.66), .white.opacity(0.46))) : nil))
+                .foregroundStyle(Color.primary)) : nil, dark: environment.colorScheme == .dark))
     }
 }
 
@@ -126,6 +125,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
     let takesKeys: Bool
     let arrow: Bool
     let content: AnyView?
+    let dark: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSView { SidebarMarkerFreeView() }
@@ -136,6 +136,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
         coordinator.close = { binding.wrappedValue = false }
         coordinator.button = button
         coordinator.arrowed = arrow
+        coordinator.dark = dark
         // After this pass: a window is not opened or resized in the middle of a layout.
         DispatchQueue.main.async { [weak view] in
             guard let content, let view, view.window != nil else { return coordinator.dismiss() }
@@ -160,6 +161,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
         var isGone = false
         var button = CGRect.zero
         var arrowed = true
+        var dark = true
         private var panel: Panel?
         private var host: NSHostingView<AnyView>?
         private weak var anchor: NSView?
@@ -188,6 +190,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             panel.hasShadow = true
             panel.isReleasedWhenClosed = false
             panel.animationBehavior = .utilityWindow
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             self.panel = panel
             // Measured before it is placed.
             size = NSHostingView(rootView: content.fixedSize()).fittingSize
@@ -272,7 +275,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] new in self?.resize(to: new) }
                 .padding(inset)
                 .background(shape.fill(tint))
-                .overlay(shape.stroke(Color.white.opacity(0.14), lineWidth: 0.75))
+                .overlay(shape.stroke(Color.primary.opacity(0.14), lineWidth: 0.75))
                 .clipShape(shape)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .ignoresSafeArea())

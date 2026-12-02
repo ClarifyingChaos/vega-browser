@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The sidebar's colours, drawn from the space's own: white on its colour in light, tints of it in dark.
 public struct SidebarPalette: Equatable, Sendable {
-    /// The space's colour, deep enough for white text.
+    /// The space's colour; everything here is a tone of it.
     public let accent: Color
     public let dark: Bool
 
@@ -13,23 +13,27 @@ public struct SidebarPalette: Equatable, Sendable {
         self.dark = dark
     }
 
-    /// The address bar and favorite tiles.
-    public var field: Color { dark ? .white.opacity(0.07) : .black.opacity(0.18) }
-    public var fieldHover: Color { dark ? .white.opacity(0.12) : .black.opacity(0.26) }
+    /// The address bar.
+    public var field: Color { accent.tone(.surface, dark ? 31 : 100) }
+    public var fieldHover: Color { accent.tone(.surface, dark ? 36 : 92) }
+    /// A favorite's tile.
+    public var tile: Color { accent.tone(.surface, dark ? 24 : 98) }
+    public var tileHover: Color { accent.tone(.surface, dark ? 31 : 92) }
     /// What a folder and the things in it sit on.
-    public var ground: Color { .black.opacity(dark ? 0.28 : 0.22) }
+    public var ground: Color { accent.tone(.surface, dark ? 11 : 90) }
     /// A row under the pointer.
-    public var hover: Color { dark ? .white.opacity(0.07) : .black.opacity(0.14) }
-    public var selection: Color { dark ? accent.mix(with: .white, by: 0.07).opacity(0.67) : accent.mix(with: .black, by: 0.54) }
-    public var line: Color { .white.opacity(dark ? 0.12 : 0.35) }
+    public var hover: Color { base.opacity(0.08) }
+    public var selection: Color { accent.tone(.selection, dark ? 38 : 84) }
+    public var line: Color { base.opacity(0.10) }
+    private var base: Color { dark ? .white : .black }
     /// Text, and the quieter two levels under it.
-    public var ink: Color { .white.opacity(dark ? 0.94 : 1) }
-    public var second: Color { .white.opacity(dark ? 0.66 : 0.95) }
-    public var third: Color { .white.opacity(dark ? 0.44 : 0.88) }
-    /// Dots, drop outlines and folder icons: the colour itself would vanish into a light ground.
+    public var ink: Color { accent.tone(.ink, dark ? 98 : 8) }
+    public var second: Color { ink.opacity(dark ? 0.66 : 0.72) }
+    public var third: Color { ink.opacity(dark ? 0.5 : 0.6) }
     /// A button that cannot be pressed: faint, but still to be seen on the colour.
-    public var disabledOpacity: Double { dark ? 0.3 : 0.45 }
-    public var mark: Color { dark ? accent.mix(with: .white, by: 0.45) : .white }
+    public var disabledOpacity: Double { 0.38 }
+    /// Dots, drop outlines and folder icons, light or dark enough to be seen on the ground.
+    public var mark: Color { accent.tone(.accent, dark ? 75 : 40) }
 }
 
 extension View {

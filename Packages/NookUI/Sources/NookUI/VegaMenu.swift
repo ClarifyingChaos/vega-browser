@@ -56,8 +56,8 @@ public struct VegaMenuDivider: View {
     public var body: some View {
         if voiceOver || switchControl { Divider() }
         else {
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
-                .padding(.horizontal, NookDesign.Spacing.md).padding(.vertical, NookDesign.Spacing.xs)
+            Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
+                .padding(.horizontal, 10).padding(.vertical, NookDesign.Spacing.xxs)
         }
     }
 }
@@ -80,8 +80,8 @@ public struct VegaMenuSection<Content: View>: View {
         else {
             Text(title)
                 .font(NookDesign.Font.caption)
-                .foregroundStyle(.white.opacity(0.55))
-                .padding(.horizontal, NookDesign.Spacing.lg)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
                 .frame(height: 24)
                 .accessibilityAddTraits(.isHeader)
             content
@@ -95,8 +95,8 @@ public struct VegaMenuSection<Content: View>: View {
         self[BrowserWindowState.self]?.spaceID.flatMap { self[TabsController.self]?.space($0) }?.chromeColour
             ?? VegaTheme.shared.accent
     }
-    public var vegaPanelColour: Color { vegaGround ?? .spacePanel(vegaPanelAccent, dark: true) }
-    var vegaPanelSelection: Color { SidebarPalette(accent: vegaPanelAccent, dark: vegaGround == nil).selection }
+    public var vegaPanelColour: Color { .spacePanel(vegaPanelAccent, dark: colorScheme == .dark) }
+    public var vegaPanelSelection: Color { vegaPanelAccent.tone(.selection, colorScheme == .dark ? 38 : 84) }
 }
 
 public extension View {
@@ -397,19 +397,18 @@ final class MenuLevel {
         owner = window
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
         // Everything set for the menu goes inside the inherited environment: nearer the rows wins.
-        let list = VStack(alignment: .leading, spacing: 0) { content }
+        let list = VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) { content }
             .padding(NookDesign.Spacing.md)
-            .frame(minWidth: 210, alignment: .leading)
+            .frame(minWidth: 220, alignment: .leading)
             .fixedSize()
             .buttonStyle(MenuButtonStyle())
             .toggleStyle(MenuToggleStyle())
             .labelStyle(.titleOnly)
             .font(NookDesign.Font.body)
             .controlSize(.regular)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .tint(environment.vegaPanelSelection)
             .environment(\.vegaMenuLevel, self)
-            .environment(\.colorScheme, .dark)
             .environment(\.nookSidebarPalette, nil)
             .environment(\.self, environment)
         var size = NSHostingView(rootView: list).fittingSize
@@ -422,7 +421,8 @@ final class MenuLevel {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .background(shape.fill(environment.vegaPanelColour))
-        .overlay(shape.stroke(Color.white.opacity(0.14), lineWidth: 0.75))
+        .overlay(shape.stroke(Color.primary.opacity(0.14), lineWidth: 0.75))
+        .environment(\.colorScheme, environment.colorScheme)
         .clipShape(shape)
         .ignoresSafeArea()
 
@@ -435,6 +435,7 @@ final class MenuLevel {
         panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .utilityWindow
+        panel.appearance = NSAppearance(named: environment.colorScheme == .dark ? .darkAqua : .aqua)
         let host = NSHostingView(rootView: framed)
         host.sizingOptions = []
         panel.contentView = host
@@ -513,7 +514,9 @@ final class MenuLevel {
 
     private func watch(_ window: NSWindow) {
         let center = NotificationCenter.default
-        for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification, NSWindow.willCloseNotification] {
+        // A dialog or another window taking over closes it too: an assistive app's press opens those without `choose`.
+        for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification, NSWindow.willCloseNotification,
+                     NSWindow.willBeginSheetNotification, NSWindow.didResignKeyNotification] {
             observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.close() }
             })
@@ -658,20 +661,20 @@ private struct MenuRow<Label: View>: View {
     }
 
     private func drawn(_ on: Bool) -> some View {
-        HStack(spacing: NookDesign.Spacing.lg) {
+        HStack(spacing: 10) {
             label.lineLimit(1)
             Spacer(minLength: submenu == nil && checked == nil && hint == nil ? 0 : NookDesign.Spacing.xxl)
             if let checked { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).opacity(checked ? 1 : 0) }
             // Last, so the keys sit at the far right whatever else the row has.
-            if let hint { Text(hint).font(NookDesign.Font.caption).foregroundStyle(.white.opacity(on ? 0.85 : 0.55)) }
+            if let hint { Text(hint).font(NookDesign.Font.caption).foregroundStyle(.primary.opacity(on ? 0.85 : 0.6)) }
             if submenu != nil { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).opacity(0.7) }
         }
-        .foregroundStyle(destructive && !on ? AnyShapeStyle(Color(hex: "#FF6B61")) : AnyShapeStyle(.white))
+        .foregroundStyle(destructive && !on ? AnyShapeStyle(NookDesign.Surface.danger) : AnyShapeStyle(.primary))
         .opacity(isEnabled ? 1 : 0.4)
-        .padding(.horizontal, NookDesign.Spacing.lg)
-        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: NookDesign.Size.menuRow, alignment: .leading)
         .background {
-            if on { NookDesign.Radius.shape(NookDesign.Tab.radius).fill(destructive ? AnyShapeStyle(NookDesign.Surface.danger) : AnyShapeStyle(.tint)) }
+            if on { NookDesign.Radius.shape(NookDesign.Tab.radius).fill(destructive ? AnyShapeStyle(NookDesign.Surface.dangerTint) : AnyShapeStyle(.tint)) }
         }
         .contentShape(Rectangle())
     }

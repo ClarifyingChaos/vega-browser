@@ -185,7 +185,7 @@ public struct ProfileAvatarPicker: View {
     public init(id: UUID) { self.id = id }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 10), count: 6), spacing: 10) {
                 ForEach(ProfileAvatarPreset.all) { preset in
                     Button { store.setPreset(preset, for: id) } label: {
@@ -213,7 +213,7 @@ public struct ProfileAvatarPicker: View {
                 Text("That file isn't a picture Vega can use, or it's over 25 MB.").font(NookDesign.Font.caption).foregroundStyle(.red)
             }
         }
-        .padding(16)
+        .padding(NookDesign.Spacing.xl)
         .frame(width: 320)
     }
 }

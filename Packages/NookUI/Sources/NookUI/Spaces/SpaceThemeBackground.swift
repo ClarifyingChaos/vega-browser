@@ -79,10 +79,9 @@ public struct SpaceChromeBackground: View {
     /// One colour shades from top to bottom; several give a stop each. An inactive window fades a little.
     private func vividStops(_ colours: [ThemeRGB], dark: Bool, lean: Double = 1) -> [Color] {
         let chosen = (dark ? settings.sidebarStrengthDark : settings.sidebarStrengthLight) * lean
-        let strength = min(1, max(dark ? 0 : 0.4, chosen) - (isActive ? 0 : 0.2))
-        let grounds = colours.map { SidebarTone.ground($0, dark: dark, strength: strength) }
-        if grounds.count == 1 { return [Color(grounds[0].top), Color(grounds[0].bottom)] }
-        return grounds.map { Color($0.top) }
+        let strength = min(1, max(0, chosen - (isActive ? 0 : 0.2)))
+        let grounds = colours.map { Color($0).ground(dark: dark, strength: strength) }
+        return grounds.count == 1 ? [grounds[0], grounds[0]] : grounds
     }
 
     /// The desktop, blurred, under a veil as thick as the frost chosen, tinted with the space's colours.
@@ -147,21 +146,6 @@ extension SpaceRecord {
     public var chromeColour: Color {
         theme?.points.first.map { Color(SpaceTheme.puckColor($0, dark: false)) } ?? accentColor
     }
-
-    /// The top of the sidebar as a window paints it (`SpaceChromeBackground`), which what floats over that
-    /// window matches.
-    public func sidebarGround(dark: Bool, strength: Double) -> Color? {
-        let lean = theme.map { 0.7 + 0.5 * $0.intensity } ?? 1
-        let strength = min(1, max(dark ? 0 : 0.4, strength * lean))
-        return ThemeRGB(chromeColour).map { Color(SidebarTone.ground($0, dark: dark, strength: strength).top) }
-    }
-}
-
-extension SidebarPalette {
-    /// The sidebar's colours for a space's colour, deepened as far as its white words need.
-    init(spaceColour: Color, dark: Bool) {
-        self.init(accent: ThemeRGB(spaceColour).map { Color(SidebarTone.base($0)) } ?? spaceColour, dark: dark)
-    }
 }
 
 /// Hands what it wraps the space's sidebar colours and text tints, in the appearance it is shown in.
@@ -174,7 +158,7 @@ private struct SidebarPaletteScope: ViewModifier {
     func body(content: Content) -> some View {
         // Liquid Glass lets the desktop through, so the system's own text colours stay.
         if let accent, !settings.chromeGlass {
-            let palette = SidebarPalette(spaceColour: accent, dark: colorScheme == .dark)
+            let palette = SidebarPalette(accent: accent, dark: colorScheme == .dark)
             content
                 .environment(\.nookSidebarPalette, palette)
                 .nookForeground(palette.ink, palette.second, palette.third)

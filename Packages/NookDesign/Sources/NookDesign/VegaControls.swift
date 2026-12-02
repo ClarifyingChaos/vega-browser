@@ -12,6 +12,11 @@ import SwiftUI
 
 private typealias Look = NookDesign
 
+public extension EnvironmentValues {
+    /// True inside a box, which is the colour a button has outside one.
+    @Entry var vegaOnBox = false
+}
+
 // MARK: - Switch and checkbox
 
 public struct VegaSwitchStyle: ToggleStyle {
@@ -29,24 +34,51 @@ public struct VegaSwitchStyle: ToggleStyle {
                 if labels != .hidden {
                     configuration.label.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Button { configuration.isOn.toggle() } label: {
-                    Look.Radius.shape(Look.Tab.radius * scale)
-                        .fill(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Look.Surface.track))
-                        .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                            Look.Radius.shape((Look.Tab.radius - 2) * scale)
-                                .fill(.white)
-                                .frame(width: 20 * scale, height: 20 * scale)
-                                .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
-                                .padding(2 * scale)
-                        }
-                        .frame(width: 40 * scale, height: 24 * scale)
-                        .contentShape(.focusEffect, Look.Radius.shape(Look.Tab.radius * scale))
-                }
-                .buttonStyle(.plain)
+                Button { configuration.isOn.toggle() } label: { Color.clear.frame(width: 40 * scale, height: 24 * scale) }
+                    .buttonStyle(KnobStyle(on: configuration.isOn, scale: scale))
             }
-            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(isEnabled ? 1 : 0.38)
             .animation(Look.Motion.quick, value: configuration.isOn)
             .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch) }
+        }
+    }
+}
+
+/// The switch itself: Vega's 40 × 24 rounded track and white knob. Hover and press lay a halo round the knob, and a pressed
+/// knob stretches, as Material 3's does.
+private struct KnobStyle: ButtonStyle {
+    let on: Bool
+    let scale: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View { Knob(on: on, scale: scale, pressed: configuration.isPressed) }
+
+    private struct Knob: View {
+        let on: Bool
+        let scale: CGFloat
+        let pressed: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            let track = Look.Radius.shape(Look.Tab.radius * scale)
+            let stretch: CGFloat = pressed && isEnabled ? 4 * scale : 0
+            let halo: Double = isEnabled ? (pressed ? 0.10 : hovering ? 0.08 : 0) : 0
+            track
+                .fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Look.Surface.track))
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Look.Radius.shape((Look.Tab.radius - 2) * scale)
+                        .fill(.white)
+                        .frame(width: 20 * scale + stretch, height: 20 * scale)
+                        .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
+                        .background { Look.Radius.shape(Look.Tab.radius * scale).fill(Color.primary.opacity(halo)).padding(-6 * scale) }
+                        .padding(2 * scale)
+                }
+                .frame(width: 40 * scale, height: 24 * scale)
+                .contentShape(.focusEffect, track)
+                .onHover { hovering = $0 }
+                .animation(Look.Motion.fastSpatial, value: on)
+                .animation(Look.Motion.fastSpatial, value: pressed)
+                .animation(Look.Motion.fastEffects, value: hovering)
         }
     }
 }
@@ -66,18 +98,18 @@ public struct VegaCheckboxStyle: ToggleStyle {
                         .fill(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear))
                         .overlay {
                             if configuration.isOn {
-                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                             } else {
                                 Look.Radius.shape(Look.Radius.xs).strokeBorder(.secondary, lineWidth: 1.5)
                             }
                         }
-                        .frame(width: 18, height: 18)
+                        .frame(width: 16, height: 16)
                     if labels != .hidden { configuration.label }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(isEnabled ? 1 : 0.38)
             .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.checkbox) }
         }
     }
@@ -96,12 +128,16 @@ public extension ToggleStyle where Self == VegaCheckboxStyle {
 /// A quiet fill, or the accent (the view's tint) for the main choice. A destructive one is named in red.
 public struct VegaControlButtonStyle: ButtonStyle {
     let prominent: Bool
+    /// A pop-up button sits in the field colour, as a place to choose.
+    var select = false
 
-    public func makeBody(configuration: Configuration) -> some View { Drawn(configuration: configuration, prominent: prominent) }
+    public func makeBody(configuration: Configuration) -> some View { Drawn(configuration: configuration, prominent: prominent, select: select) }
 
     private struct Drawn: View {
         let configuration: ButtonStyleConfiguration
         let prominent: Bool
+        let select: Bool
+        @Environment(\.vegaOnBox) private var onBox
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.controlSize) private var size
         @State private var hovering = false
@@ -110,21 +146,24 @@ public struct VegaControlButtonStyle: ButtonStyle {
             let small = size == .small || size == .mini
             let large = size == .large || size == .extraLarge
             let destructive = configuration.role == .destructive
-            let shape = Look.Radius.shape(Look.Tab.radius)
+            let shape = Look.Radius.shape(small ? Look.Radius.sm : Look.Tab.radius)
             configuration.label
-                .fontWeight(.semibold)
+                .fontWeight(.medium)
                 .lineLimit(1)
-                .foregroundStyle(prominent ? AnyShapeStyle(.white) : destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-                .padding(.horizontal, small ? Look.Spacing.md : 14)
+                .foregroundStyle(destructive ? AnyShapeStyle(Look.Surface.danger) : prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .padding(.horizontal, select ? 10 : small ? 10 : 14)
                 .frame(minHeight: small ? 24 : large ? 40 : 32)
                 .background {
-                    if prominent { shape.fill(destructive ? AnyShapeStyle(Look.Surface.danger) : AnyShapeStyle(.tint)) }
-                    else { shape.fill(Look.Surface.hover) }
+                    if prominent && !destructive { shape.fill(.tint) }
+                    else { shape.fill(onBox ? Look.Surface.bright : select ? Look.Surface.field : Look.Surface.lift) }
                 }
-                .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.16 : hovering && isEnabled ? 0.06 : 0)) }
+                .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.10 : hovering && isEnabled ? 0.08 : 0)) }
                 .contentShape(shape)
                 .contentShape(.focusEffect, shape)
-                .opacity(isEnabled ? 1 : 0.4)
+                .opacity(isEnabled ? 1 : 0.38)
+                .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
+                .animation(Look.Motion.fastSpatial, value: configuration.isPressed)
+                .animation(Look.Motion.fastEffects, value: hovering)
                 .onHover { hovering = $0 }
         }
     }
@@ -133,6 +172,29 @@ public struct VegaControlButtonStyle: ButtonStyle {
 public extension ButtonStyle where Self == VegaControlButtonStyle {
     static var vega: VegaControlButtonStyle { VegaControlButtonStyle(prominent: false) }
     static var vegaProminent: VegaControlButtonStyle { VegaControlButtonStyle(prominent: true) }
+    static var vegaSelect: VegaControlButtonStyle { VegaControlButtonStyle(prominent: false, select: true) }
+}
+
+/// A chip: one of a few suggestions or filters, 24 high.
+public struct VegaChipStyle: ButtonStyle {
+    let on: Bool
+
+    public init(on: Bool) { self.on = on }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let shape = Look.Radius.shape(Look.Radius.sm)
+        configuration.label
+            .font(Look.Font.ui(12, on ? .semibold : .medium))
+            .foregroundStyle(on ? .primary : .secondary)
+            .padding(.horizontal, Look.Spacing.md)
+            .frame(height: 24)
+            .background(shape.fill(on ? Look.Surface.selection : Look.Surface.lift))
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(Look.Motion.fastSpatial, value: configuration.isPressed)
+            .animation(Look.Motion.fastEffects, value: on)
+            .accessibilityAddTraits(on ? .isSelected : [])
+    }
 }
 
 // MARK: - Text field
@@ -144,6 +206,7 @@ public struct VegaFieldStyle: TextFieldStyle {
     private struct Frame<Field: View>: View {
         let field: Field
         @FocusState private var focused: Bool
+        @Environment(\.vegaOnBox) private var onBox
         @Environment(\.controlSize) private var size
 
         var body: some View {
@@ -153,8 +216,9 @@ public struct VegaFieldStyle: TextFieldStyle {
                 .focused($focused)
                 .padding(.horizontal, Look.Spacing.md + Look.Spacing.xxs)
                 .frame(minHeight: size == .small || size == .mini ? 24 : 32)
-                .background(shape.fill(Look.Surface.fill))
-                .overlay(shape.strokeBorder(focused ? AnyShapeStyle(.tint) : AnyShapeStyle(Look.Surface.hairline), lineWidth: focused ? 2 : 1))
+                .background(shape.fill(onBox ? Look.Surface.bright : Look.Surface.field))
+                .overlay { if focused { shape.strokeBorder(.tint, lineWidth: 2) } }
+                .animation(Look.Motion.fastEffects, value: focused)
         }
     }
 }
@@ -258,11 +322,11 @@ public struct VegaSegments<Value: Hashable, Content: View>: View {
                         Button { selection = tag } label: {
                             choice
                                 .lineLimit(1)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(chosen ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                                .fontWeight(chosen ? .semibold : .medium)
+                                .foregroundStyle(chosen ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                                 .padding(.horizontal, Look.Spacing.lg)
                                 .frame(minWidth: 32, minHeight: 28)
-                                .background { if chosen { Look.Radius.shape(Look.Tab.radius).fill(.tint) } }
+                                .background { if chosen { Look.Radius.shape(Look.Tab.radius).fill(Look.Surface.segment).nookElevation(.raised) } }
                                 .contentShape(Look.Radius.shape(Look.Tab.radius))
                         }
                         .buttonStyle(.plain)
@@ -271,9 +335,10 @@ public struct VegaSegments<Value: Hashable, Content: View>: View {
             }
         }
         .padding(Look.Spacing.xs)
-        .background(Look.Radius.shape(Look.Tab.folderRadius).fill(Look.Surface.fill))
+        .background(Look.Radius.shape(Look.Tab.folderRadius).fill(Look.Surface.well))
         .fixedSize()
-        .opacity(isEnabled ? 1 : 0.4)
+        .opacity(isEnabled ? 1 : 0.38)
+        .animation(Look.Motion.fastSpatial, value: selection)
         .accessibilityRepresentation { Picker(title, selection: $selection) { content }.pickerStyle(.segmented) }
     }
 }
@@ -294,7 +359,7 @@ public struct VegaSlider: View {
         self.step = step
     }
 
-    private static let thumb = CGSize(width: 16, height: 20)
+    private static let thumb = CGSize(width: 20, height: 20)
 
     public var body: some View {
         GeometryReader { box in
@@ -303,7 +368,7 @@ public struct VegaSlider: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Look.Surface.track).frame(height: 6)
                 Capsule().fill(.tint).frame(width: Self.thumb.width / 2 + travel * fraction, height: 6)
-                Look.Radius.shape(Look.Radius.md).fill(.white)
+                Look.Radius.shape(Look.Radius.sm).fill(.white)
                     .frame(width: Self.thumb.width, height: Self.thumb.height)
                     .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                     .offset(x: travel * fraction)
@@ -315,7 +380,7 @@ public struct VegaSlider: View {
             })
         }
         .frame(height: Self.thumb.height)
-        .opacity(isEnabled ? 1 : 0.4)
+        .opacity(isEnabled ? 1 : 0.38)
         // As the system's: focus only with keyboard navigation on, so a page does not open with its first slider ringed.
         .focusable(interactions: .activate)
         .onKeyPress(.leftArrow) { nudge(-1) }

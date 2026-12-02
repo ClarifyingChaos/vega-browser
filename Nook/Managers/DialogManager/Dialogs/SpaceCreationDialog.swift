@@ -75,7 +75,7 @@ struct SpaceCreationContent: View {
     @EnvironmentObject var browserManager: BrowserManager
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxl) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Space Name")
                     .font(NookDesign.Font.label)
@@ -97,7 +97,7 @@ struct SpaceCreationContent: View {
             }
 
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NookDesign.Spacing.xs)
     }
 
 }

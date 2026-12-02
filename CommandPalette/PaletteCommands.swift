@@ -17,6 +17,8 @@ struct PaletteCommand: Identifiable {
     var keywords: [String] = []
     /// Only for a web page in front.
     var needsPage = false
+    /// The `ShortcutAction` that does the same, whose keys the row shows.
+    var shortcut: String? = nil
     let run: @MainActor (BrowserManager, BrowserWindowState) -> Void
 
     func matches(_ words: [Substring]) -> Bool {
@@ -37,11 +39,11 @@ enum PaletteCommands {
             .init(id: "capture", title: "Capture Visible Area", symbol: "camera.viewfinder", keywords: ["screenshot"], needsPage: true) { m, _ in m.capturePage(fullPage: false) },
             .init(id: "capture.full", title: "Capture Full Page", symbol: "camera.viewfinder", keywords: ["screenshot"], needsPage: true) { m, _ in m.capturePage(fullPage: true) },
             .init(id: "cast", title: "Cast Page", symbol: "airplayvideo", keywords: ["airplay", "tv"], needsPage: true) { m, _ in m.castPage() },
-            .init(id: "pip", title: "Picture in Picture", symbol: "pip", keywords: ["video"], needsPage: true) { m, _ in m.tabs.activeWindowSession?.requestPictureInPicture() },
+            .init(id: "pip", title: "Picture in Picture", symbol: "pip", keywords: ["video"], needsPage: true, shortcut: "toggle_pip") { m, _ in m.tabs.activeWindowSession?.requestPictureInPicture() },
             .init(id: "translate", title: "Translate Page", symbol: "character.bubble", needsPage: true) { m, _ in m.tabs.activeWindowSession?.toggleTranslation() },
             .init(id: "reader", title: "Reader View", symbol: "doc.plaintext", keywords: ["read", "article"], needsPage: true) { m, _ in m.tabs.activeWindowSession?.toggleReader() },
-            .init(id: "find", title: "Find in Page", symbol: "magnifyingglass", needsPage: true) { m, _ in m.showFindBar() },
-            .init(id: "print", title: "Print Page", symbol: "printer", needsPage: true) { m, _ in m.printCurrentPage() },
+            .init(id: "find", title: "Find in Page", symbol: "magnifyingglass", needsPage: true, shortcut: "find_in_page") { m, _ in m.showFindBar() },
+            .init(id: "print", title: "Print Page", symbol: "printer", needsPage: true, shortcut: "print_page") { m, _ in m.printCurrentPage() },
             .init(id: "save", title: "Save Page As", symbol: "square.and.arrow.down", needsPage: true) { m, _ in m.savePageAs() },
             .init(id: "boost", title: "Boost This Site", symbol: "wand.and.stars", keywords: ["css", "style"], needsPage: true) { m, _ in m.boostCurrentSite() },
             .init(id: "sitecontrols", title: "Site Controls", symbol: "slider.horizontal.3", keywords: ["site settings", "permissions"]) { m, _ in m.toggleExtensionLibrary() },
@@ -52,8 +54,8 @@ enum PaletteCommands {
             .init(id: "browse", title: "Browse the Web for Me", symbol: "sparkles", keywords: ["ai", "agent"]) { m, _ in m.askVega(nil, task: .browse) },
             .init(id: "clear.today", title: "Clear Today", symbol: "xmark.bin", keywords: ["close tabs"]) { m, _ in m.clearToday() },
             .init(id: "library", title: "Show Library", symbol: "books.vertical") { _, w in LibraryMotion.present(w) },
-            .init(id: "history", title: "Show History", symbol: "clock") { m, _ in m.openLibrary(.history) },
-            .init(id: "downloads", title: "Show Downloads", symbol: "arrow.down.circle") { m, _ in m.openLibrary(.downloads) },
+            .init(id: "history", title: "Show History", symbol: "clock", shortcut: "view_history") { m, _ in m.openLibrary(.history) },
+            .init(id: "downloads", title: "Show Downloads", symbol: "arrow.down.circle", shortcut: "view_downloads") { m, _ in m.openLibrary(.downloads) },
             .init(id: "media", title: "Show Media", symbol: "photo.on.rectangle") { m, _ in m.openLibrary(.media) },
             .init(id: "archive", title: "Show Archive", symbol: "archivebox") { m, _ in m.openLibrary(.archive) },
             .init(id: "taskmanager", title: "Task Manager", symbol: "gauge.with.dots.needle.33percent", keywords: ["memory", "sleep tabs", "performance"]) { m, _ in m.showTaskManager() },
@@ -96,6 +98,10 @@ enum PaletteCommands {
 
     static func run(_ id: String, in m: BrowserManager, window: BrowserWindowState) {
         all(m).first { $0.id == id }?.run(m, window)
+    }
+
+    static func keys(for id: String, in m: BrowserManager) -> String? {
+        all(m).first { $0.id == id }?.shortcut.flatMap(m.shortcutText)
     }
 
     static func symbol(for id: String, in m: BrowserManager) -> String {

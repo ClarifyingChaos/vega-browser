@@ -72,7 +72,7 @@ struct BasicAuthDialog: DialogPresentable {
 
     @ViewBuilder
     func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
             if !model.realm.isEmpty || model.isInsecure {
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
                     if !model.realm.isEmpty {
@@ -88,7 +88,7 @@ struct BasicAuthDialog: DialogPresentable {
                 .font(NookDesign.Font.caption)
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                 Text("User name")
                     .font(NookDesign.Font.label)
                     .foregroundStyle(.primary)
@@ -99,16 +99,12 @@ struct BasicAuthDialog: DialogPresentable {
                 )
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                 Text("Password")
                     .font(NookDesign.Font.label)
                     .foregroundStyle(.primary)
                 SecureField("Enter password", text: $model.password)
-                    .textFieldStyle(PlainTextFieldStyle())
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 16)
-                    .background(Color.primary.opacity(0.05))
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .textFieldStyle(.vega)
             }
 
             if model.canRemember {
@@ -118,7 +114,6 @@ struct BasicAuthDialog: DialogPresentable {
                 .toggleStyle(.vega)
             }
         }
-        .padding(.horizontal, 4)
     }
 
     func dialogFooter() -> DialogFooter {

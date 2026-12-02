@@ -297,7 +297,7 @@ private struct SyncSection: View {
                     .accessibilityElement(children: .combine)
                 }
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                         Text(detail)
                         if sync.progress == nil, let summary = sync.summary { Text(summary) }
                     }
@@ -310,7 +310,7 @@ private struct SyncSection: View {
                 if !sync.devices.isEmpty {
                     ForEach(sync.devices) { device in
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                                 Text(device.name)
                                 Text("Last synced \(device.lastSeen.formatted(.relative(presentation: .named)))")
                                     .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
@@ -496,7 +496,7 @@ public struct SyncPassphraseSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(passphrase.count < 8 || working)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(NookDesign.Spacing.xl)
         }
         .frame(width: 480)

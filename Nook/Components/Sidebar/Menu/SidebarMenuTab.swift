@@ -42,11 +42,11 @@ struct SidebarMenuTab: View {
         VStack(spacing: NookDesign.Spacing.md) {
             Group {
                 if let animation {
-                    AnimatedIcon(animation, fallback: isActive ? activeImage : image, size: 28, ink: isActive ? NookDesign.Surface.accent : palette?.ink)
+                    AnimatedIcon(animation, fallback: isActive ? activeImage : image, size: 20, ink: palette?.ink)
                 } else {
                     Image(systemName: isActive ? activeImage : image)
                         .font(NookDesign.Font.titleLarge)
-                        .foregroundStyle(isActive ? NookDesign.Surface.accent : .primary)
+                        .foregroundStyle(.primary)
                         .symbolRenderingMode(.hierarchical)
                         .symbolEffect(.wiggle, value: shouldWiggle)
                         .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp.byLayer), options: .nonRepeating))
@@ -55,15 +55,12 @@ struct SidebarMenuTab: View {
 
             Text(title)
                 .font(NookDesign.Font.secondary)
-                // The chosen tab is a card of its own, so its name takes the system's label colour.
-                .foregroundStyle(isActive ? AnyShapeStyle(Color(nsColor: .labelColor)) : AnyShapeStyle(.primary))
+                .foregroundStyle(.primary)
         }
         .frame(height: height)
         .frame(maxWidth: .infinity)
-        // The chosen tab takes the selected sidebar row's surface, so it takes no hover fill.
-        .background(!isActive && isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-        .nookRowSelection(isActive, radius: NookDesign.Tab.radius)
+        .background(isActive ? NookDesign.Surface.lift : isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
         .animation(NookDesign.Motion.standard, value: isActive)
     }

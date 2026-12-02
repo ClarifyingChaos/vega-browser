@@ -20,9 +20,9 @@ struct ToastView<Content: View>: View {
 
     var body: some View {
         content
-            .padding(12)
+            .padding(.trailing, NookDesign.Spacing.lg)
             .fixedSize(horizontal: true, vertical: false)
-            .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+            .vegaBar()
     }
 }
 
@@ -50,61 +50,13 @@ private struct ToastTransitionModifier: ViewModifier {
 // MARK: - Toast Content Helpers
 
 /// Standard icon + text toast content with the default icon styling
-struct ToastContent: View {
-    let icon: String
-    let text: String
-    var iconForeground: Color = .primary
-    var textForeground: Color = .primary
+/// A toast's icon, in the 32 pt place a bar's controls take.
+struct ToastIcon: View {
+    let symbol: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(NookDesign.Font.secondary)
-                .foregroundStyle(iconForeground)
-                .frame(width: 14, height: 14)
-                .padding(4)
-                .background(NookDesign.Surface.fill)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                .overlay {
-                    NookDesign.Radius.shape(NookDesign.Radius.sm)
-                        .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                }
-
-            Text(text)
-                .font(NookDesign.Font.secondary)
-                .foregroundStyle(textForeground)
-        }
-    }
-}
-
-/// Multi-line toast content for showing a title with a subtitle
-struct ToastContentWithSubtitle: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(NookDesign.Font.secondary)
-                .foregroundStyle(.primary)
-                .frame(width: 14, height: 14)
-                .padding(4)
-                .background(NookDesign.Surface.fill)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                .overlay {
-                    NookDesign.Radius.shape(NookDesign.Radius.sm)
-                        .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        NookSymbol(symbol, size: 16)
+            .foregroundStyle(.secondary)
+            .frame(width: NookDesign.Size.barControl, height: NookDesign.Size.barControl)
     }
 }

@@ -66,10 +66,10 @@ extension BrowserManager: TabActions {
             SystemAlert.present(SystemAlert.make("You can't delete the last space", "Create another space first.", buttons: ["OK"])) { _ in }
             return
         }
-        let tabs = tabCount == 1 ? "Its 1 tab" : "Its \(tabCount) tabs"
-        let alert = SystemAlert.make("Delete \u{201C}\(spaceName)\u{201D}?", "\(tabs) will be deleted. You can't undo this.",
+        let alert = SystemAlert.make("Delete \u{201C}\(spaceName)\u{201D}?", "You can't undo this.",
                                      style: .warning, buttons: ["Delete", "Cancel"])
         alert.buttons.first?.hasDestructiveAction = true
+        alert.subject = ("square.grid.2x2", spaceName, tabCount == 1 ? "1 tab" : "\(tabCount) tabs")
         SystemAlert.present(alert) { response in
             if response == .alertFirstButtonReturn { onDelete() }
         }

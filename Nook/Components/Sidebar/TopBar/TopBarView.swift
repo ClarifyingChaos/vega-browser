@@ -125,7 +125,7 @@ struct TopBarView: View {
     }
 
     private var navigationControls: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: NookDesign.Spacing.xs) {
             Button("Go Back", nookIcon: "chevron.backward", action: goBack)
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle())
@@ -185,7 +185,7 @@ struct TopBarView: View {
     }
 
     private var urlBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NookDesign.Spacing.md) {
             if browserManager.tabs.selectedSession(in: windowState) != nil {
                 // URL text area — tappable to open command palette
                 // Two texts so a narrow bar cuts the path or title first and then the host's
@@ -252,7 +252,7 @@ struct TopBarView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(6)
+        .padding(NookDesign.Spacing.sm)
         .background(urlBarBackgroundColor)
         .animation(
             shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
@@ -518,14 +518,14 @@ struct ChatButton: View {
         Button {
             browserManager.toggleAISidebar(for: windowState)
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: NookDesign.Spacing.sm) {
                 Image(systemName: "message.fill")
                 Text("Chat")
             }
             .font(NookDesign.Font.body)
             .foregroundStyle(navButtonColor)
             .padding(.horizontal, 9)
-            .padding(.vertical, 6)
+            .padding(.vertical, NookDesign.Spacing.sm)
             .background(backgroundColor)
             .clipShape(
                 NookDesign.Radius.shape(NookDesign.Radius.sm)

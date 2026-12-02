@@ -30,7 +30,7 @@ struct NavigationHistoryContextMenu: View {
                     Button(action: {
                         navigateToHistoryItem(item)
                     }) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: NookDesign.Spacing.md) {
                             // Directional icon
                             Image(systemName: historyType == .back ? "arrow.backward" : "arrow.forward")
                                 .font(NookDesign.Font.caption)

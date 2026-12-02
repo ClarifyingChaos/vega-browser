@@ -48,8 +48,7 @@ struct PDFControlsView: View {
             }
         }
         .nookIconButtons()
-        .padding(NookDesign.Spacing.xxs)
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .vegaBar()
         .opacity(isVisible ? 1 : 0)
         .allowsHitTesting(isVisible)
         .animation(NookDesign.Motion.standard, value: isVisible)

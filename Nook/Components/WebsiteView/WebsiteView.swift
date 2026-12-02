@@ -32,7 +32,7 @@ struct LinkStatusBar: View {
                 .foregroundColor(textColor)
                 .lineLimit(1)
                 .padding(.horizontal, 7)
-                .padding(.vertical, 4)
+                .padding(.vertical, NookDesign.Spacing.xs)
                 .background(.vegaPanel)
                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
                 .overlay(
@@ -985,6 +985,40 @@ private final class SplitDividerView: NSView {
     var onResizeEnded: ((CGFloat) -> Void)?
     private var dragStartX: CGFloat?
     private var dragStartFraction: CGFloat = 0.5
+    private let handle = NSView()
+    private var isHovering = false { didSet { drawHandle() } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        handle.wantsLayer = true
+        handle.layer?.cornerRadius = 2
+        addSubview(handle)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The whole gap is the target; the handle only shows it.
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    override func mouseEntered(with event: NSEvent) { isHovering = true }
+    override func mouseExited(with event: NSEvent) { isHovering = false }
+    override func layout() { super.layout(); drawHandle(animated: false) }
+
+    /// It grows under the pointer, and again in the accent while dragged.
+    private func drawHandle(animated: Bool = true) {
+        let height: CGFloat = min(bounds.height, isDragging ? 56 : isHovering ? 44 : 32)
+        let target = NSRect(x: (bounds.width - 4) / 2, y: (bounds.height - height) / 2, width: 4, height: height)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            handle.layer?.backgroundColor = isDragging ? NSColor(NookDesign.Surface.accent).cgColor
+                : NSColor.labelColor.withAlphaComponent(isHovering ? 0.66 : 0.44).cgColor
+        }
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { handle.frame = target; return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NookDesign.Motion.standardDuration
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
+            handle.animator().frame = target
+        }
+    }
 
     var isDragging: Bool { dragStartX != nil }
 
@@ -1012,6 +1046,7 @@ private final class SplitDividerView: NSView {
         guard let parent = superview else { return }
         dragStartX = parent.convert(event.locationInWindow, from: nil).x
         dragStartFraction = fraction
+        drawHandle()
         holdPages(true)
     }
 
@@ -1028,6 +1063,7 @@ private final class SplitDividerView: NSView {
         guard dragStartX != nil else { return }
         mouseDragged(with: event)
         dragStartX = nil
+        drawHandle()
         holdPages(false)
         onResizeEnded?(fraction)
     }

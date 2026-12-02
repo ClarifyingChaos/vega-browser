@@ -23,6 +23,12 @@ struct TabSwitcherStateCheck {
         precondition(!TabSwitcherState.shouldPresent(elapsed: 0.05))
         precondition(TabSwitcherState.shouldPresent(elapsed: 0.1))
         precondition(!TabSwitcherState.start(items: [a, b], step: 1)!.isPresented)
+        // A tab closed from its card: the highlight keeps its tab, or moves to the one after it.
+        var r = TabSwitcherState.start(items: [a, b, c], step: -1)!
+        precondition(r.remove(a) && r.highlighted == c, "a tab before the highlight closed")
+        var q = TabSwitcherState.start(items: [a, b, c], step: 1)!
+        precondition(q.remove(b) && q.highlighted == c, "the highlighted tab closed")
+        precondition(!q.remove(c) && q.highlighted == a, "one tab left: nothing to switch between")
         print("TabSwitcherStateCheck passed")
     }
 }

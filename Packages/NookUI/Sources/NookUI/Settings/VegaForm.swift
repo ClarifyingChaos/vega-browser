@@ -3,8 +3,7 @@
 //  VegaForm.swift
 //  NookUI
 //
-//  The settings pages' form: roomy rows in a rounded box, with separators the full width of it.
-//  The system's grouped style insets them and fixes the row height.
+//  The settings pages' form: rows of 40 in a raised box, nothing between them.
 //
 
 import SwiftUI
@@ -13,6 +12,8 @@ import NookDesign
 public struct VegaFormStyle: FormStyle {
     /// A dialog's form takes the height of its rows; a page scrolls.
     var inDialog = false
+    /// A page's boxes from its left and right edges.
+    public static let pageMargin: CGFloat = 28
 
     public func makeBody(configuration: Configuration) -> some View {
         Group {
@@ -21,11 +22,13 @@ public struct VegaFormStyle: FormStyle {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) { sections(configuration) }
-                        .padding(.horizontal, 28)
+                        .padding(.horizontal, Self.pageMargin)
                         .padding(.bottom, 40)
                 }
             }
         }
+        // On the whole form: a row's own environment is settled before it is laid out here.
+        .environment(\.vegaOnBox, true)
         .toggleStyle(.vega)
         .buttonStyle(.vega)
         .textFieldStyle(.vega)
@@ -57,41 +60,43 @@ private struct VegaSection: View {
 
     private var rows: some View {
         ForEach(section.content) { row in
-            if row.id != section.content.first?.id { Divider() }
             row
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, compact ? 16 : 20)
-                .padding(.vertical, compact ? 8 : 12)
-                .frame(minHeight: compact ? 48 : 56)
+                .padding(.horizontal, 10)
+                .padding(.vertical, NookDesign.Spacing.xs)
+                .frame(minHeight: NookDesign.Size.bar)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if section.header.isEmpty {
-                Color.clear.frame(height: compact ? 16 : 24)
+                Color.clear.frame(height: 16)
             } else {
                 HStack { ForEach(section.header) { $0 } }
-                    .font(NookDesign.Font.ui(13, .semibold))
+                    .font(NookDesign.Font.captionStrong)
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 14)
-                    .padding(.top, compact ? 16 : 30)
-                    .padding(.bottom, compact ? 8 : 12)
+                    .padding(.top, NookDesign.Spacing.xxl)
+                    .padding(.bottom, NookDesign.Spacing.sm)
             }
             if !section.content.isEmpty {
                 // Lazy on a page: saved passwords can run to hundreds of rows. A dialog needs every row's height at once.
                 Group {
-                    if compact { VStack(spacing: 0) { rows } } else { LazyVStack(spacing: 0) { rows } }
+                    if compact { VStack(spacing: NookDesign.Spacing.xs) { rows } } else { LazyVStack(spacing: NookDesign.Spacing.xs) { rows } }
                 }
-                .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.card))
-                .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline))
-                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                // With each row's own 4 and 10, what a box holds is 14 from all four of its sides.
+                .padding(.horizontal, NookDesign.Spacing.xs)
+                .padding(.vertical, 10)
+                .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.card))
+                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
             }
             if !section.footer.isEmpty {
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) { ForEach(section.footer) { $0 } }
-                    .font(NookDesign.Font.caption)
+                    .font(NookDesign.Font.secondary)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 14)
-                    .padding(.top, 10)
+                    .padding(.top, NookDesign.Spacing.md)
             }
         }
     }
@@ -99,7 +104,7 @@ private struct VegaSection: View {
 
 private struct VegaRowStyle: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 24) {
+        HStack(spacing: NookDesign.Spacing.xxxl) {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading)
             configuration.content
         }
@@ -117,10 +122,10 @@ public struct VegaLabel: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 1) {
             Text(title)
             if let note {
-                Text(note).font(NookDesign.Font.caption).foregroundStyle(.secondary)
+                Text(note).font(NookDesign.Font.secondary).foregroundStyle(.secondary)
             }
         }
     }

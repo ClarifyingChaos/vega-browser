@@ -133,14 +133,13 @@ private struct SpaceColumn: View {
         .padding(NookDesign.Spacing.lg)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
-            // Each column on its own space's color, darkened like Arc's so the library reads as one.
+            // Each column on its own space's colour.
             SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: true, blursBehind: false, vivid: true)
-                .overlay(Color.black.opacity(0.12))
                 .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         }
         .overlay {
             NookDesign.Radius.shape(NookDesign.Tab.folderRadius)
-                .strokeBorder(isCurrent ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1.5)
+                .strokeBorder(isCurrent ? Color.primary.opacity(0.35) : Color.clear, lineWidth: 1.5)
         }
         .sidebarPalette(for: space)
         .spaceThemeAppearance(space.theme)

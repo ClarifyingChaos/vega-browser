@@ -19,7 +19,7 @@ struct BlockedPopupButton: View {
 
     var body: some View {
         let button = Button("Pop-up Blocked", nookIcon: "macwindow.badge.plus") {
-            withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) {
+            withAnimation(NookDesign.Motion.spring) {
                 windowState.isExtensionLibraryVisible.toggle()
             }
         }
@@ -27,7 +27,7 @@ struct BlockedPopupButton: View {
         .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
         .foregroundStyle(Color.primary)
         .overlay(alignment: .topTrailing) {
-            Circle().fill(.orange).frame(width: 6, height: 6).padding(NookDesign.Spacing.xs).allowsHitTesting(false)
+            Circle().fill(NookDesign.Surface.danger).frame(width: 8, height: 8).padding(NookDesign.Spacing.xs).allowsHitTesting(false)
         }
         .vegaHelp("Pop-up blocked")
         .anchorPreference(key: PopupFlagAnchorKey.self, value: .bounds) { $0 }

@@ -71,7 +71,7 @@ struct SidebarAIChat: View {
             // Messages area
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 12) {
+                    LazyVStack(spacing: NookDesign.Spacing.lg) {
                         if !aiService.hasApiKey {
                             apiKeyRequiredView
                         } else if aiService.messages.isEmpty {
@@ -92,8 +92,8 @@ struct SidebarAIChat: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, NookDesign.Spacing.xl)
+                    .padding(.vertical, NookDesign.Spacing.md)
                 }
                 .onChange(of: aiService.streamingText) {
                     proxy.scrollTo(streamingBubbleID, anchor: .bottom)
@@ -143,27 +143,31 @@ struct SidebarAIChat: View {
 
     private var headerView: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 10) {
+                NookSymbol("sparkle", size: 14)
+                    .frame(width: 28, height: 28)
+                    .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                     Text("Ask Vega")
-                        .font(NookDesign.Font.heading)
+                        .font(NookDesign.Font.title)
                         .foregroundStyle(.primary)
                     // One quiet line: the page this chat is about, then where its text goes.
                     if let host = pageHost {
-                        HStack(spacing: 6) {
+                        HStack(spacing: NookDesign.Spacing.sm) {
                             Text(host)
                                 .font(NookDesign.Font.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             if let status = sharingStatus {
-                                HStack(spacing: 3) {
+                                HStack(spacing: NookDesign.Spacing.xxs) {
                                     Image(systemName: status.symbol).font(.system(size: 9, weight: .semibold))
                                     Text(status.label).font(NookDesign.Font.caption).lineLimit(1)
                                 }
                                 .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
+                                .padding(.horizontal, NookDesign.Spacing.sm)
+                                .padding(.vertical, NookDesign.Spacing.xxs)
                                 .background(Color.primary.opacity(0.08), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                                 .fixedSize()
                                 .vegaHelp(status.detail)
@@ -210,9 +214,8 @@ struct SidebarAIChat: View {
                 }
                 .nookIconButtons()
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
+            .padding(.horizontal, NookDesign.Spacing.xl)
+            .padding(.vertical, NookDesign.Spacing.lg)
 
             // The floating card has no line under its header; the docked sidebar keeps it.
             if !nookSettings.aiChatFloating { Divider().opacity(0.5) }
@@ -243,7 +246,7 @@ struct SidebarAIChat: View {
     private var inputAreaView: some View {
         VStack(alignment: .leading, spacing: 10) {
             if aiService.pendingTask == .browse {
-                HStack(spacing: 6) {
+                HStack(spacing: NookDesign.Spacing.sm) {
                     NookSymbol("globe", size: 16)
                     Text("Browsing for you").font(NookDesign.Font.caption)
                     Spacer(minLength: 0)
@@ -260,7 +263,7 @@ struct SidebarAIChat: View {
                 .focused($isTextFieldFocused)
                 .onSubmit { sendMessage() }
 
-            HStack(spacing: 8) {
+            HStack(spacing: NookDesign.Spacing.md) {
                 // Dynamic model selector
                 modelSelectorMenu
 
@@ -290,8 +293,8 @@ struct SidebarAIChat: View {
         }
         .padding(14)
         // Solid under the composer, so replies scrolling behind it do not show through the text.
-        .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
-        .chatSurface(radius: NookDesign.Tab.panelRadius)
+        .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
+        .chatSurface(radius: NookDesign.Tab.folderRadius)
         .overlay(alignment: .topLeading) {
             if showModelMenu {
                 // A zero-size frame pinned at the composer's top-left corner; the card hangs from its bottom-left,
@@ -306,7 +309,7 @@ struct SidebarAIChat: View {
         .zIndex(1)
         .onChange(of: isTextFieldFocused) { _, focused in if focused { showModelMenu = false } }
         .onExitCommand { showModelMenu = false }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, NookDesign.Spacing.lg)
     }
 
     private var canSend: Bool {
@@ -320,7 +323,7 @@ struct SidebarAIChat: View {
             withAnimation(NookDesign.Motion.quick) { showModelMenu.toggle() }
         } label: {
             // A pill with its own edge, so its left side lines up with the text above it.
-            HStack(spacing: 5) {
+            HStack(spacing: NookDesign.Spacing.xs) {
                 Text(configService.activeModel?.displayName ?? "Add Model")
                     .font(NookDesign.Font.secondary)
                     .foregroundStyle(.primary)
@@ -336,7 +339,7 @@ struct SidebarAIChat: View {
         }
         .buttonStyle(.plain)
         .vegaPopover(isPresented: $showAddModelPopover, arrowEdge: .top) {
-            VStack(spacing: 8) {
+            VStack(spacing: NookDesign.Spacing.md) {
                 Text("Add Model by ID")
                     .font(NookDesign.Font.secondary)
                 TextField("Model ID (e.g. gpt-4o)", text: $newModelId)
@@ -390,7 +393,7 @@ struct SidebarAIChat: View {
                     .disabled(newModelId.isEmpty || checkingModel || configService.config.activeProviderId == nil)
                 }
             }
-            .padding(12)
+            .padding(NookDesign.Spacing.lg)
         }
     }
 
@@ -400,15 +403,15 @@ struct SidebarAIChat: View {
     private var modelMenuCard: some View {
         let close = { withAnimation(NookDesign.Motion.quick) { showModelMenu = false } }
         let active = configService.config.activeModelId
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
             // FORK: every usable provider, each with its models; picking one switches the chat to that provider.
             ForEach(Array(configService.usableProviders.enumerated()), id: \.element.id) { index, provider in
-                if index > 0 { Divider().padding(.vertical, 4) }
+                if index > 0 { Divider().padding(.vertical, NookDesign.Spacing.xs) }
                 if configService.usableProviders.count > 1 {
                     Text(provider.displayName)
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, NookDesign.Spacing.md)
                         .padding(.top, index == 0 ? 2 : 0)
                 }
                 let saved = configService.modelsForProvider(provider.id)
@@ -423,10 +426,10 @@ struct SidebarAIChat: View {
                     TextField("Search \(all.count) models", text: $modelFilter)
                         .textFieldStyle(.vega)
                         .font(NookDesign.Font.secondary)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, NookDesign.Spacing.sm)
                 }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                         ForEach(models.prefix(80)) { model in
                             ModelMenuRow(title: model.displayName, checked: active == model.id && configService.config.activeProviderId == provider.id) {
                                 configService.addModel(model); configService.selectModel(model); close()
@@ -439,11 +442,11 @@ struct SidebarAIChat: View {
                     Text("No models yet")
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 2)
+                        .padding(.horizontal, NookDesign.Spacing.md)
+                        .padding(.bottom, NookDesign.Spacing.xxs)
                 }
             }
-            Divider().padding(.vertical, 4)
+            Divider().padding(.vertical, NookDesign.Spacing.xs)
             if configService.activeProviderType != .appleIntelligence {
                 ModelMenuRow(title: "Add Model…", icon: "plus.circle") { close(); showAddModelPopover = true }
             }
@@ -455,12 +458,12 @@ struct SidebarAIChat: View {
                 Task { _ = await configService.fetchModels(for: provider) }
             }
         }
-        .padding(6)
+        .padding(NookDesign.Spacing.md)
         .frame(width: 250, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-        .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+        .overlay(NookDesign.Radius.shape(NookDesign.Tab.panelRadius).strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
+        .nookElevation(.floating)
     }
 
     // MARK: - Web Search Toggle
@@ -483,7 +486,7 @@ struct SidebarAIChat: View {
     // MARK: - Empty/Loading States
 
     private var apiKeyRequiredView: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: NookDesign.Spacing.lg) {
             AnimatedIcon("key", fallback: "key", size: 40, ink: .secondary)
 
             Text("API Key Required")
@@ -504,19 +507,19 @@ struct SidebarAIChat: View {
     }
 
     private var emptyStateView: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: NookDesign.Spacing.xxl) {
             let webSearchEnabled = configService.generationConfig.webSearchEnabled
             let supportsWebSearch = configService.activeProviderType == .openRouter || configService.activeProviderType == .gemini
 
             VStack(spacing: 10) {
-                Image(systemName: "sparkle")
-                    .font(NookDesign.Font.display)
-                    .foregroundStyle(.tertiary)
+                NookSymbol("sparkle", size: 20)
+                    .frame(width: 48, height: 48)
+                    .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
                 Text("What can I help with?")
-                    .font(NookDesign.Font.heading)
+                    .font(NookDesign.Font.title)
                     .foregroundStyle(.primary)
                 Text("Ask about this page, or anything else.")
-                    .font(NookDesign.Font.bodyRegular)
+                    .font(NookDesign.Font.secondary)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 if webSearchEnabled && supportsWebSearch {
@@ -524,48 +527,50 @@ struct SidebarAIChat: View {
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(NookDesign.Surface.accent)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, NookDesign.Spacing.xs)
                         .background(NookDesign.Surface.accent.opacity(0.12), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                 }
             }
 
-            VStack(spacing: 8) {
-                suggestion("Summarize this page")
-                suggestion("Key points")
-                suggestion("Summarize my tabs", task: .summarizeTabs)
+            VStack(spacing: NookDesign.Spacing.xs) {
+                suggestion("Summarize this page", symbol: "doc.text")
+                suggestion("Key points", symbol: "list.bullet")
+                suggestion("Summarize my tabs", symbol: "square.grid.2x2", task: .summarizeTabs)
                 // Fills the box and waits: the next message is a request to browse, answered with a page.
-                suggestion("Browse for me…") {
+                suggestion("Browse for me…", symbol: "globe") {
                     aiService.pendingTask = .browse
                     isTextFieldFocused = true
                 }
             }
+            .padding(NookDesign.Spacing.xs)
+            .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 48)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NookDesign.Spacing.xs)
     }
 
     /// What a short starter sends, so the model gets a clear request.
     private let prompts = ["Key points": "List the key points of this page as a short bulleted list."]
 
     /// A starter prompt: one click sends it.
-    private func suggestion(_ text: String, task: AIService.ChatTask = .chat, action: (() -> Void)? = nil) -> some View {
+    private func suggestion(_ text: String, symbol: String, task: AIService.ChatTask = .chat, action: (() -> Void)? = nil) -> some View {
         Button {
             if let action { action(); return }
             messageText = prompts[text] ?? text
             sendMessage(task: task)
         } label: {
             HStack(spacing: 10) {
+                NookSymbol(symbol, size: 16).foregroundStyle(.secondary).frame(width: 16)
                 Text(text)
                     .font(NookDesign.Font.body)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 0)
                 AnimatedIcon("arrow-up-right", fallback: "arrow.up.right", size: 16, ink: .secondary)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 40)
+            .padding(.horizontal, 10)
+            .frame(height: 36)
             .frame(maxWidth: .infinity)
-            .chatSurface(radius: NookDesign.Tab.radius)
             .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)
@@ -573,10 +578,10 @@ struct SidebarAIChat: View {
     }
 
     private var loadingView: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NookDesign.Spacing.md) {
             ProgressView()
                 .scaleEffect(0.7)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 if let toolName = aiService.currentToolName {
                     Text("Using \(toolName)...")
                         .font(NookDesign.Font.secondary)
@@ -594,7 +599,7 @@ struct SidebarAIChat: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, NookDesign.Spacing.lg)
     }
 
     // MARK: - Actions
@@ -678,16 +683,16 @@ struct MessageBubble: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: NookDesign.Spacing.md) {
             if message.role == .user {
                 Spacer(minLength: 40)
             }
 
-            VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
+            VStack(alignment: message.role == .user ? .trailing : .leading, spacing: NookDesign.Spacing.xs) {
                 if message.role == .assistant {
                     VStack(alignment: .leading, spacing: 0) {
                         if message.usedWebSearch {
-                            HStack(spacing: 4) {
+                            HStack(spacing: NookDesign.Spacing.xs) {
                                 AnimatedIcon("globe", fallback: "globe", size: 16, ink: .secondary)
                                 Text("Web Search")
                                     .font(NookDesign.Font.caption)
@@ -697,42 +702,42 @@ struct MessageBubble: View {
                                 }
                             }
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, NookDesign.Spacing.md)
+                            .padding(.vertical, NookDesign.Spacing.xs)
                             .background(.green.opacity(0.15))
                             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, NookDesign.Spacing.lg)
                             .padding(.top, 10)
-                            .padding(.bottom, 6)
+                            .padding(.bottom, NookDesign.Spacing.sm)
                         }
 
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                             ForEach(Array(parseMarkdown(message.content).enumerated()), id: \.offset) { _, block in
                                 block
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, NookDesign.Spacing.lg)
                         .padding(.top, message.usedWebSearch ? 6 : 10)
                         .padding(.bottom, message.citations.isEmpty ? 10 : 6)
 
                         if !message.citations.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
                                 Divider()
-                                    .padding(.horizontal, 12)
+                                    .padding(.horizontal, NookDesign.Spacing.lg)
 
                                 Text("Sources")
                                     .font(NookDesign.Font.caption)
                                     .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 12)
+                                    .padding(.horizontal, NookDesign.Spacing.lg)
 
-                                VStack(spacing: 4) {
+                                VStack(spacing: NookDesign.Spacing.xs) {
                                     ForEach(message.citations) { citation in
                                         CitationView(citation: citation)
                                     }
                                 }
-                                .padding(.horizontal, 12)
+                                .padding(.horizontal, NookDesign.Spacing.lg)
                             }
                             .padding(.bottom, 10)
                         }
@@ -745,9 +750,9 @@ struct MessageBubble: View {
                         .font(NookDesign.Font.bodyRegular)
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .nookControlSurface(tint: accent, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                        .padding(.horizontal, NookDesign.Spacing.lg)
+                        .padding(.vertical, NookDesign.Spacing.md)
+                        .background(NookDesign.Surface.selection, in: UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14, bottomTrailingRadius: 4, topTrailingRadius: 14, style: .continuous))
                 }
             }
 
@@ -770,14 +775,14 @@ struct MessageBubble: View {
                 showCopied = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showCopied = false }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: NookDesign.Spacing.xs) {
                     if showCopied { Image(systemName: "checkmark").frame(width: 16, height: 16) }
                     else { AnimatedIcon("copy", fallback: "doc.on.doc", size: 16, ink: .secondary) }
                     Text(showCopied ? "Copied" : "Copy")
                 }
                 .font(NookDesign.Font.caption)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, NookDesign.Spacing.md)
                 .frame(height: 22)
             }
             .buttonStyle(.plain)
@@ -848,7 +853,7 @@ struct MessageBubble: View {
             .font(NookDesign.Font.ui(fontSize, weight))
             .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 2)
+            .padding(.vertical, NookDesign.Spacing.xxs)
     }
 
     private func paragraphView(_ text: String) -> some View {
@@ -860,7 +865,7 @@ struct MessageBubble: View {
     }
 
     private func bulletView(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .top, spacing: NookDesign.Spacing.sm) {
             Text("•")
                 .font(NookDesign.Font.body)
                 .foregroundStyle(.secondary)
@@ -874,7 +879,7 @@ struct MessageBubble: View {
     }
 
     private func numberedView(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .top, spacing: NookDesign.Spacing.sm) {
             Text("•")
                 .font(NookDesign.Font.body)
                 .foregroundStyle(.secondary)
@@ -888,13 +893,13 @@ struct MessageBubble: View {
     }
 
     private func codeBlockView(_ code: String, language: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
             if !language.isEmpty {
                 Text(language)
                     .font(NookDesign.Font.caption)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, NookDesign.Spacing.md)
+                    .padding(.vertical, NookDesign.Spacing.xxs)
                     .background(NookDesign.Surface.fill)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
             }
@@ -930,12 +935,12 @@ struct CitationView: View {
                 openURL(url)
             }
         }) {
-            HStack(spacing: 6) {
+            HStack(spacing: NookDesign.Spacing.sm) {
                 AnimatedIcon("link", fallback: "link", size: 16, ink: .secondary)
                     .font(NookDesign.Font.caption)
                     .foregroundStyle(.tertiary)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                     Text(citation.domain)
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(isHovered ? .primary : .secondary)
@@ -955,8 +960,8 @@ struct CitationView: View {
                     .font(NookDesign.Font.caption)
                     .foregroundStyle(isHovered ? .secondary : .tertiary)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, NookDesign.Spacing.md)
+            .padding(.vertical, NookDesign.Spacing.sm)
             .background(
                 NookDesign.Radius.shape(NookDesign.Radius.sm)
                     .fill(isHovered ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill)
@@ -996,7 +1001,7 @@ private struct ModelMenuRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: NookDesign.Spacing.md) {
                 Group {
                     if checked { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
                     else if let icon { NookSymbol(icon, size: 16) }
@@ -1006,9 +1011,9 @@ private struct ModelMenuRow: View {
                 Text(title).font(NookDesign.Font.body).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 12)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, NookDesign.Spacing.md)
             .frame(height: 28)
-            .background(hovering ? Color.primary.opacity(0.1) : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+            .background(hovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

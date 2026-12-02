@@ -20,24 +20,14 @@ private struct PaletteKeyHint: View {
     let key: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: NookDesign.Spacing.sm) {
             Text(label)
-                .font(NookDesign.Font.body)
+                .font(NookDesign.Font.ui(12, .semibold))
                 .foregroundStyle(Color.secondary)
 
             Text(key)
-                .font(NookDesign.Font.caption)
-                .foregroundStyle(Color.secondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(
-                    NookDesign.Radius.shape(NookDesign.Radius.xs)
-                        .fill(NookDesign.Surface.fill)
-                )
-                .overlay(
-                    NookDesign.Radius.shape(NookDesign.Radius.xs)
-                        .stroke(NookDesign.Surface.hairline, lineWidth: 0.5)
-                )
+                .font(NookDesign.Font.captionStrong)
+                .foregroundStyle(.primary.opacity(0.8))
         }
         .allowsHitTesting(false)
         .transition(
@@ -48,7 +38,6 @@ private struct PaletteKeyHint: View {
 }
 
 struct CommandPaletteView: View {
-    @Environment(\.vegaGround) private var vegaGround
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
@@ -88,7 +77,9 @@ struct CommandPaletteView: View {
 
     /// Open tabs that match first, then the row for what was typed, then the rest. Index -1 is
     /// the top row, which Return takes: a matching tab is switched to rather than opened again.
-    private var visibleSuggestions: [SearchManager.SearchSuggestion] {
+    private var visibleSuggestions: [SearchManager.SearchSuggestion] { Array(allSuggestions.prefix(Self.rowLimit)) }
+
+    private var allSuggestions: [SearchManager.SearchSuggestion] {
         var found = searchManager.suggestions
         if activeSiteSearch != nil {
             found = found.filter {
@@ -106,7 +97,7 @@ struct CommandPaletteView: View {
         let commands = activeSiteSearch == nil
             ? PaletteCommands.matching(typed, in: browserManager, hasPage: hasPage).map { SearchManager.SearchSuggestion(text: $0.title, type: .command($0.id)) }
             : []
-        if typed.hasPrefix(">") { return Array(commands.prefix(12)) }
+        if typed.hasPrefix(">") { return commands }
         guard let primary = primarySuggestion else { return found }
         let rest = found.filter { row in
             switch row.type {
@@ -166,7 +157,9 @@ struct CommandPaletteView: View {
 
     private static let shiftHoldDelay: Duration = .milliseconds(180)
 
-    let commandPaletteWidth: CGFloat = 765
+    let commandPaletteWidth: CGFloat = 500
+    /// At most this many rows, so the list is read at a glance.
+    private static let rowLimit = 6
     let commandPaletteHorizontalPadding: CGFloat = 10
     
     /// Active window width
@@ -210,21 +203,21 @@ struct CommandPaletteView: View {
                 HStack {
                     Spacer()
                     VStack {
-                        VStack(alignment: .center,spacing: 6) {
-                            HStack(spacing: 15) {
+                        VStack(alignment: .center, spacing: NookDesign.Spacing.xs) {
+                            HStack(spacing: 10) {
                                 Image(systemName: leadingIconName)
                                 .id(leadingIconName)
                                 .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
                                 .font(NookDesign.Font.bodyRegular)
                                 .foregroundStyle(Color.primary)
-                                .frame(width: 15)
+                                .frame(width: 16)
 
                                 if let site = activeSiteSearch {
                                     Text(site.name)
                                         .font(NookDesign.Font.label)
                                         .foregroundStyle(Garnish.contrastingShade(of: site.color, targetRatio: 4.5, blendStyle: .strong) ?? .white)
                                         .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
+                                        .padding(.vertical, NookDesign.Spacing.xs)
                                         .background(site.color)
                                         .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
                                         .transition(
@@ -237,17 +230,17 @@ struct CommandPaletteView: View {
                                     TextField(
                                         activeSiteSearch != nil
                                             ? "Search \(activeSiteSearch!.name)..."
-                                            : "Search or enter URL...",
+                                            : "Search or type a command",
                                         text: $text
                                     )
                                     .textFieldStyle(.plain)
-                                    .font(NookDesign.Font.ui(17, .regular)) // FORK: Arc's input, measured from its screenshot (17 pt regular; was 17 semibold)
+                                    .font(NookDesign.Font.ui(15, .medium))
                                     .foregroundColor(textFieldColor)
                                     .tint(gradientColorManager.accentColor)
                                     .overlay(alignment: .leading) {
                                         if let suffix = inlineCompletionSuffix {
                                             (Text(text).foregroundColor(.clear) + Text(suffix).foregroundColor(.secondary))
-                                                .font(NookDesign.Font.ui(17, .regular))
+                                                .font(NookDesign.Font.ui(15, .medium))
                                                 .lineLimit(1)
                                                 .allowsHitTesting(false)
                                         }
@@ -359,14 +352,22 @@ struct CommandPaletteView: View {
                                 }
                             }
                             .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
-                            .padding(.vertical, 8)
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 10)
+                            .frame(height: 40)
 
                             if !visibleSuggestions.isEmpty {
-                                Capsule()
+                                Rectangle()
                                     .fill(NookDesign.Surface.hairline)
-                                    .frame(height: 0.5)
+                                    .frame(height: 1)
                                     .frame(maxWidth: .infinity)
+                                if userTypedText.isEmpty, activeSiteSearch == nil {
+                                    Text("Recent")
+                                        .font(NookDesign.Font.captionStrong)
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 10)
+                                        .padding(.top, NookDesign.Spacing.xs)
+                                }
                             }
 
                             if !visibleSuggestions.isEmpty {
@@ -381,13 +382,10 @@ struct CommandPaletteView: View {
                                 )
                             }
                         }
-                        .padding(10)
+                        .padding(NookDesign.Spacing.md)
                         .frame(maxWidth: .infinity)
                         .frame(width: effectiveCommandPaletteWidth)
-                        // FORK: dark glass in any theme, as Arc's command bar is.
-                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius + 10), tint: vegaGround == nil ? .black.opacity(0.25) : nil) // FORK: its rows' corner plus the 10 pt around them
-                        // After the surface, so that is dark too.
-                        .environment(\.colorScheme, .dark)
+                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius), elevation: .dialog) // FORK: a panel like every other: 18
                         .animation(
                             NookDesign.Motion.quick,
                             value: searchManager.suggestions.count
@@ -476,31 +474,30 @@ struct CommandPaletteView: View {
         let lookupIndex: Int?
         @Binding var hoveredIndex: Int?
         let onSelect: (Int) -> Void
-        @EnvironmentObject var gradientColorManager: GradientColorManager
         @EnvironmentObject var browserManager: BrowserManager
 
         private func commandSymbol(_ id: String) -> String { PaletteCommands.symbol(for: id, in: browserManager) }
 
         var body: some View {
-            LazyVStack(spacing: 5) {
+            LazyVStack(spacing: NookDesign.Spacing.xxs) {
                 ForEach(suggestions.indices, id: \.self) { index in
                     let suggestion = suggestions[index]
                     let isHovered = hoveredIndex == index
                     // Rows keep the text roles on a neutral fill, so the chosen row reads on any accent.
                     row(for: suggestion, isSelected: selectedIndex == index, isLookup: index == lookupIndex)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 11)
+                        .frame(height: 36)
                         .background(
                             selectedIndex == index
-                                ? gradientColorManager.accentColor
+                                ? NookDesign.Surface.selection
                                 : isHovered
-                                    ? NookDesign.Surface.fill
+                                    ? Color.primary.opacity(0.08)
                                     : .clear
                         )
                         .clipShape(
                             NookDesign.Radius.shape(NookDesign.Tab.radius)
                         )
-                        .font(NookDesign.Font.label)
+                        .font(NookDesign.Font.body)
                         .foregroundStyle(.primary)
                         .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                         .onHoverTracking { hovering in
@@ -513,6 +510,9 @@ struct CommandPaletteView: View {
                             }
                         }
                         .onTapGesture { onSelect(index) }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(selectedIndex == index ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { onSelect(index) }
                 }
             }
         }
@@ -531,7 +531,7 @@ struct CommandPaletteView: View {
                         text: suggestion.text,
                         isSelected: isSelected
                     )
-                    PaletteKeyHint(label: "Look It Up", key: "⇧⏎")
+                    if isSelected { PaletteKeyHint(label: "Look It Up", key: "⇧⏎") }
                 }
             case .tab(let tab):
                 TabSuggestionItem(tab: tab, isSelected: isSelected)
@@ -541,18 +541,22 @@ struct CommandPaletteView: View {
                 GenericSuggestionItem(
                     icon: Image(systemName: "link"),
                     text: suggestion.text,
+                    hint: "Open  \u{21A9}",
                     isSelected: isSelected
                 )
             case .search:
                 GenericSuggestionItem(
                     icon: Image(systemName: "magnifyingglass"),
                     text: suggestion.text,
+                    hint: "Search  \u{21A9}",
                     isSelected: isSelected
                 )
             case .command(let id):
                 GenericSuggestionItem(
                     icon: Image(systemName: commandSymbol(id)),
                     text: suggestion.text,
+                    end: PaletteCommands.keys(for: id, in: browserManager),
+                    hint: PaletteCommands.keys(for: id, in: browserManager) ?? "\u{21A9}",
                     isSelected: isSelected
                 )
             }

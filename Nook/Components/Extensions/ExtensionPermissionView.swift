@@ -29,9 +29,9 @@ struct ExtensionPermissionView: View {
     
     var body: some View {
         // Centred, as Vega's dialogs are. Add stays a quiet button: Return never installs.
-        VStack(spacing: 20) {
-            VStack(spacing: 8) {
-                HStack(spacing: 24) {
+        VStack(spacing: NookDesign.Spacing.xxl) {
+            VStack(spacing: NookDesign.Spacing.md) {
+                HStack(spacing: NookDesign.Spacing.xxxl) {
                     Image("nook-logo-1024")
                         .resizable()
                         .scaledToFit()

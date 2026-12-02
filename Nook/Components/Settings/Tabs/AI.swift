@@ -688,11 +688,11 @@ struct SettingsAITab: View {
                             .controlSize(.small)
                             .disabled(checkingModels.contains(key))
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, NookDesign.Spacing.xs)
                     }
                     if shown.count > 200 {
                         Text("Showing 200 of \(shown.count). Search to narrow the list.")
-                            .font(NookDesign.Font.caption).foregroundStyle(.secondary).padding(.vertical, 4)
+                            .font(NookDesign.Font.caption).foregroundStyle(.secondary).padding(.vertical, NookDesign.Spacing.xs)
                     }
                 }
             }

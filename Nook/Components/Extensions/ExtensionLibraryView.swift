@@ -114,6 +114,8 @@ struct ExtensionLibraryView: View {
             Text("Extensions")
                 .font(NookDesign.Font.label)
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, NookDesign.Spacing.md)
+                .padding(.top, NookDesign.Spacing.xs)
 
             let extensions = browserManager.extensionManager(for: windowState)?.installedExtensions.filter { $0.isEnabled } ?? []
             LazyVGrid(columns: columns, spacing: NookDesign.Spacing.sm) {
@@ -133,9 +135,10 @@ struct ExtensionLibraryView: View {
                 .vegaHelp("Add Extension…")
             }
         }
-        .padding(NookDesign.Spacing.lg)
+        // The same box as the settings above it: its tiles' corners share its centre.
+        .padding(NookDesign.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
     }
 
     // MARK: - Settings
@@ -158,7 +161,7 @@ struct ExtensionLibraryView: View {
             }
             .padding(NookDesign.Spacing.lg)
             .frame(maxWidth: .infinity)
-            .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
     }
 
@@ -267,8 +270,8 @@ struct ExtensionLibraryView: View {
         Text(text)
             .font(NookDesign.Font.secondary)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, NookDesign.Spacing.lg)
-            .padding(.vertical, NookDesign.Spacing.md)
+            .padding(.horizontal, NookDesign.Spacing.md)
+            .padding(.vertical, NookDesign.Spacing.xs)
     }
 
     // MARK: - Footer
@@ -280,7 +283,7 @@ struct ExtensionLibraryView: View {
                 .font(NookDesign.Font.body)
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .frame(height: NookDesign.Size.row)
-                .background(Color.black.opacity(0.28), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .background(NookDesign.Surface.field, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .vegaHelp(currentHost ?? "")
 
             Spacer()
@@ -313,7 +316,7 @@ struct ExtensionLibraryView: View {
                     .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
                     .frame(width: NookDesign.Size.iconButton + NookDesign.Spacing.xs,
                            height: NookDesign.Size.iconButton + NookDesign.Spacing.xs)
-                    .background(Color.white.opacity(0.2), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             }
             .buttonStyle(.plain)
@@ -343,9 +346,9 @@ struct ExtensionLibraryView: View {
 
 // MARK: - Tiles
 
-/// Arc's square action tile: a raised dark key with a soft top light, pressing in a touch.
+/// A square action tile, pressing in a touch.
 private struct ActionTileStyle: ButtonStyle {
-    /// FORK: Arc's top row is near-black keys; the extension tiles stay translucent.
+    /// Outside a box, so a box's colour itself.
     var solid = false
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
@@ -355,13 +358,8 @@ private struct ActionTileStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
             .background {
                 NookDesign.Radius.shape(NookDesign.Tab.radius)
-                    .fill(solid ? Color.black.opacity(configuration.isPressed || (isHovering && isEnabled) ? 0.78 : 0.62)
-                          : Color.white.opacity(configuration.isPressed || (isHovering && isEnabled) ? 0.2 : 0.13))
-                    .overlay(alignment: .top) {
-                        // The light catching the key's top edge.
-                        NookDesign.Radius.shape(NookDesign.Tab.radius)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .top, endPoint: .center))
-                    }
+                    .fill(solid ? NookDesign.Surface.lift : NookDesign.Surface.bright)
+                    .overlay { NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.primary.opacity(configuration.isPressed ? 0.10 : isHovering && isEnabled ? 0.08 : 0)) }
             }
             .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
@@ -492,21 +490,17 @@ private struct ExtensionGridItem: View {
 
 // MARK: - Rows
 
-/// Rows in one rounded box, with lines the full width of it, as in Settings.
+/// Rows in one rounded box, drawn as in Vega's menus: no lines, and the row under the pointer filled. The box is a
+/// folder's, 4 pt around its rows, so their corners share a centre.
 private struct PanelBox<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
-            Group(subviews: content()) { rows in
-                ForEach(rows) { row in
-                    if row.id != rows.first?.id { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
-                    row.frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
+            content().frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color.white.opacity(0.1), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-        .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .padding(NookDesign.Spacing.xs)
+        .background(NookDesign.Surface.lift, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
     }
 }
 
@@ -533,12 +527,16 @@ private struct SiteRowLabel: View {
 /// The height and hover fill of a compact row; the whole of it answers the pointer.
 private struct SiteRowSurface: ViewModifier {
     @State private var isHovering = false
+    @Environment(\.self) private var environment
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, NookDesign.Spacing.lg)
-            .frame(height: 46)
-            .background(isHovering ? NookDesign.Surface.hover : .clear)
+            // On the filled row a switch in the same colour would vanish.
+            .tint(NookDesign.Surface.accent)
+            .padding(.horizontal, NookDesign.Spacing.md)
+            .frame(height: NookDesign.Size.row)
+            .background(isHovering ? environment.vegaPanelSelection : .clear,
+                        in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .contentShape(Rectangle())
             .onHoverTracking { isHovering = $0 }
     }

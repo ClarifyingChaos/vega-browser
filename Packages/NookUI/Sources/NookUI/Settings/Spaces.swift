@@ -59,12 +59,11 @@ public struct SpacesSettingsView: View {
                         row(space)
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                            // A soft highlight under the pointer, edge to edge of the card (its rounded corners trim
-                            // the first and last row). It fades in at once and out a little slower, so passing over rows
+                            // A soft highlight under the pointer, in a row's own shape. It fades in at once and out a little slower, so passing over rows
                             // does not flicker.
                             .listRowBackground(
-                                Color.primary.opacity(hoveredSpace == space.id ? 0.06 : 0)
-                                    .animation(reduceMotion ? nil : .easeOut(duration: hoveredSpace == space.id ? 0.1 : 0.22), value: hoveredSpace)
+                                NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.primary.opacity(hoveredSpace == space.id ? 0.08 : 0))
+                                    .animation(reduceMotion ? nil : (hoveredSpace == space.id ? NookDesign.Motion.fastEffects : NookDesign.Motion.defaultEffects), value: hoveredSpace)
                             )
                     }
                     .onMove(perform: reorder)
@@ -74,16 +73,9 @@ public struct SpacesSettingsView: View {
                 .scrollDisabled(true)
                 .frame(height: CGFloat(spaces.count) * spaceRowHeight)
                 .animation(rowSpring, value: spaces.map(\.id))
-                // Drawn over the list, not by it: a list insets its rows, and these run the box's full width.
-                .overlay(alignment: .top) {
-                    ZStack(alignment: .top) {
-                        ForEach(1..<max(spaces.count, 1), id: \.self) { Divider().offset(y: CGFloat($0) * spaceRowHeight) }
-                    }
-                    .allowsHitTesting(false)
-                }
-                // The list runs to the box's edges, so a row's highlight does too; each row pads its own content.
-                .padding(.horizontal, -20)
-                .padding(.vertical, -12)
+                // Each row pads its own content, so its highlight has a row's width.
+                .padding(.horizontal, -10)
+                .padding(.vertical, -NookDesign.Spacing.xs)
                 Button("New Space…", nookIcon: "plus", action: showCreateDialog)
             } header: {
                 Text("Spaces")
@@ -159,7 +151,7 @@ public struct SpacesSettingsView: View {
             }
         }
         .vegaDialog("Add Profile", message: "A new profile starts with one space, signed out of every website. Or bring one from a Google account.",
-                    text: $newProfileName, placeholder: "Name", isPresented: $addingProfile) {
+                    text: $newProfileName, placeholder: "Name", symbol: "person", isPresented: $addingProfile) {
             [VegaDialogButton("Add") {
                 let name = newProfileName.trimmingCharacters(in: .whitespaces)
                 guard !name.isEmpty else { return }
@@ -190,7 +182,7 @@ public struct SpacesSettingsView: View {
             [VegaDialogButton("OK")]
         }
         .vegaDialog("Rename Space", text: Binding(get: { renamingSpace?.name ?? "" }, set: { renamingSpace?.name = $0 }),
-                    placeholder: "Name", isPresented: Binding(get: { renamingSpace != nil }, set: { if !$0 { renamingSpace = nil } })) {
+                    placeholder: "Name", symbol: "pencil", isPresented: Binding(get: { renamingSpace != nil }, set: { if !$0 { renamingSpace = nil } })) {
             [VegaDialogButton("Rename") {
                 if let renamingSpace, !renamingSpace.name.trimmingCharacters(in: .whitespaces).isEmpty {
                     tabs.updateSpace(renamingSpace.id, name: renamingSpace.name, icon: nil, accentHex: nil)
@@ -287,10 +279,10 @@ public struct SpacesSettingsView: View {
         }
     }
 
-    private let spaceRowHeight: CGFloat = 56
+    private let spaceRowHeight: CGFloat = 42
 
     /// Rows slide with a critically damped spring (no overshoot), and stay interruptible; Reduce Motion cuts it short.
-    private var rowSpring: Animation? { reduceMotion ? nil : .spring(duration: 0.34, bounce: 0) }
+    private var rowSpring: Animation? { reduceMotion ? nil : NookDesign.Motion.defaultSpatial }
 
     @ViewBuilder
     private func row(_ space: SpaceRecord) -> some View {
@@ -382,9 +374,10 @@ public struct SpacesSettingsView: View {
             .fixedSize()
             .accessibilityLabel("More for \(space.name)")
         }
-        .padding(.horizontal, 20)
+        // 10 in all, as every other row: a List insets its rows by 8 of its own on macOS.
+        .padding(.horizontal, NookDesign.Spacing.xxs)
         .frame(height: spaceRowHeight)
-        .animation(reduceMotion ? nil : .easeOut(duration: hovered ? 0.1 : 0.22), value: hovered)
+        .animation(reduceMotion ? nil : (hovered ? NookDesign.Motion.fastEffects : NookDesign.Motion.defaultEffects), value: hovered)
         .onHover { inside in
             if inside { hoveredSpace = space.id } else if hoveredSpace == space.id { hoveredSpace = nil }
         }
@@ -502,7 +495,7 @@ private struct ProfileDetailsSheet: View {
                 }
             }
             .formStyle(.vegaDialog)
-            .padding(.horizontal, NookDesign.Spacing.xxl)
+            .padding(.horizontal, NookDesign.Spacing.xl)
 
             HStack {
                 if !others.isEmpty {
@@ -511,7 +504,7 @@ private struct ProfileDetailsSheet: View {
                 Button("Done") { commit(); done() }
                     .keyboardShortcut(.defaultAction)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(NookDesign.Spacing.xl)
         }
         .frame(width: 460)
@@ -526,12 +519,11 @@ private struct ProfileDetailsSheet: View {
             #endif
         }
         .vegaSheet(isPresented: $confirmingDelete) {
-            VStack(spacing: NookDesign.Spacing.lg) {
-                Text("Delete \u{201C}\(profile.name)\u{201D}?").font(NookDesign.Font.label)
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
+                Text("Delete \u{201C}\(profile.name)\u{201D}?").font(NookDesign.Font.title)
                 Text("Its \(spaceNames.count == 1 ? "space moves" : "\(spaceNames.count) spaces move") to the profile you pick, with their tabs. Its sign-ins, cookies and history are deleted. You can't undo this.")
                     .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
                 VegaPicker("Move spaces to", selection: $moveTo) {
                     ForEach(others) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
@@ -542,7 +534,7 @@ private struct ProfileDetailsSheet: View {
                         if let moveTo { confirmingDelete = false; delete(moveTo) }
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(NookDesign.Spacing.xl)
             .frame(width: 400)

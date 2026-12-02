@@ -92,9 +92,8 @@ struct URLBarView: View {
         .clipShape(RoundedRectangle(cornerRadius: NookDesign.Tab.radius, style: .continuous))
         .background {
             RoundedRectangle(cornerRadius: NookDesign.Tab.radius, style: .continuous)
-                .fill(colorScheme == .dark
-                      ? Color.white.opacity(splitItemID == nil ? (isHovering ? 0.10 : 0.15) : 0)
-                      : splitItemID == nil ? palette?.field ?? Color.black.opacity(0.08) : .clear)
+                .fill(splitItemID != nil ? .clear
+                      : isHovering ? palette?.fieldHover ?? NookDesign.Surface.fieldHover : palette?.field ?? NookDesign.Surface.field)
         }
         // FORK: the load tint, in the space's colour (see PageLoadingProgressBar).
         .background(alignment: .leading) {
@@ -159,7 +158,7 @@ struct URLBarView: View {
                     beginEditing(addressText(for: session) ?? item.url?.absoluteString ?? "")
                 })
                 .vegaHelp("Search or Enter URL...")
-                .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
             } else {
                 sidebarAddress(session: session)
             }
@@ -392,13 +391,13 @@ struct URLBarView: View {
 
     private var expandedAddressPanel: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: NookDesign.Spacing.lg) {
                 NookSymbol("magnifyingglass", size: 20)
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.secondary)
                 inlineAddressField
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, NookDesign.Spacing.xl)
             .frame(height: 50)
             if !inlineSuggestions.isEmpty {
                 Divider().padding(.horizontal, 10)
@@ -406,7 +405,7 @@ struct URLBarView: View {
             }
         }
         // FORK: glass with a lit edge; the solid #181818 card vanished over dark pages.
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius + 6))
+        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
     }
 
     private var inlineSuggestionList: some View {
@@ -415,10 +414,10 @@ struct URLBarView: View {
                 Button {
                     submitAddress(suggestion)
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: NookDesign.Spacing.lg) {
                         AddressSuggestionFavicon(suggestion: suggestion)
                             .frame(width: 20, height: 20)
-                        HStack(spacing: 6) {
+                        HStack(spacing: NookDesign.Spacing.sm) {
                             Text(suggestionTitle(suggestion))
                                 .font(NookDesign.Font.secondary)
                                 .lineLimit(1)
@@ -435,7 +434,7 @@ struct URLBarView: View {
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, NookDesign.Spacing.lg)
                     .frame(maxWidth: .infinity, minHeight: 45, maxHeight: 45, alignment: .leading)
                     .background(index == selectedSuggestionIndex ? NookDesign.Surface.fillPressed : .clear)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
@@ -445,7 +444,7 @@ struct URLBarView: View {
                 .focusable(false)
             }
         }
-        .padding(6)
+        .padding(NookDesign.Spacing.sm)
     }
 
     private func suggestionURL(_ suggestion: SearchManager.SearchSuggestion) -> URL? {

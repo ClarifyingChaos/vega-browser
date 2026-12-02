@@ -93,8 +93,8 @@ struct CustomSearchEngineEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             Text("Add Search Engine")
-                .font(NookDesign.Font.heading)
-                .frame(maxWidth: .infinity)
+                .font(NookDesign.Font.title)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             Text("Popular").font(NookDesign.Font.caption).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: NookDesign.Spacing.md)], alignment: .leading, spacing: NookDesign.Spacing.md) {
@@ -152,9 +152,9 @@ struct CustomSearchEngineEditor: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || (try? template.get()) == nil)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(NookDesign.Spacing.xxl)
+        .padding(NookDesign.Spacing.xl)
         .frame(width: NookDesign.Size.sheetSmallWidth)
     }
 

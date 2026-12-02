@@ -14,10 +14,14 @@ struct FindBarView: View {
     @ObservedObject var findManager: FindManager
     @FocusState private var isTextFieldFocused: Bool
 
-    // Hover states for buttons
-    @State private var isUpButtonHovered = false
-    @State private var isDownButtonHovered = false
-    @State private var isCloseButtonHovered = false
+    private var nothingFound: Bool { findManager.matchCount == 0 && !findManager.searchText.isEmpty }
+    private var matches: String {
+        if findManager.matchCount > 0 { return "\(findManager.currentMatchIndex) of \(findManager.matchCount)" }
+        return nothingFound ? "No matches" : ""
+    }
+    private var barLine: some View {
+        Rectangle().fill(NookDesign.Surface.hairline).frame(width: 1, height: 16).padding(.horizontal, NookDesign.Spacing.xxs)
+    }
 
     var body: some View {
         // Transparent background for tap-outside-to-dismiss
@@ -29,112 +33,43 @@ struct FindBarView: View {
             VStack {
                 HStack {
                     Spacer()
-                    HStack(spacing: 8) {
-                        // Search icon + text field - integrated without sub-box
-                        HStack(spacing: 6) {
-                            NookSymbol("magnifyingglass", size: 16)
-                                .foregroundColor(.secondary)
-                                .font(NookDesign.Font.body)
-                                .fontWeight(.medium)
+                    HStack(spacing: NookDesign.Spacing.xs) {
+                        NookSymbol("magnifyingglass", size: 14)
+                            .foregroundStyle(.secondary)
+                            .frame(width: NookDesign.Size.barControl, height: NookDesign.Size.barControl)
 
-                            TextField("Find in page", text: $findManager.searchText)
-                                .textFieldStyle(.plain)
-                                .font(NookDesign.Font.body)
-                                .frame(width: 160)
-                                .focused($isTextFieldFocused)
-                                .onSubmit {
-                                    findManager.findNext()
-                                }
-                                .onChange(of: findManager.searchText) { _, newValue in
-                                    findManager.search(for: newValue, in: findManager.currentSession)
-                                }
-                        }
-
-                        // Match count - always present to maintain consistent width
-                        Group {
-                            if findManager.matchCount > 0 {
-                                Text("\(findManager.currentMatchIndex) of \(findManager.matchCount)")
-                                    .font(NookDesign.Font.caption)
-                                    .foregroundColor(.secondary)
-                            } else if !findManager.searchText.isEmpty {
-                                Text("0/0")
-                                    .font(NookDesign.Font.caption)
-                                    .foregroundColor(.secondary)
-                            } else {
-                                // Placeholder to maintain width when empty
-                                Text("0/0")
-                                    .font(NookDesign.Font.caption)
-                                    .foregroundColor(.clear)
+                        TextField("Find in page", text: $findManager.searchText)
+                            .textFieldStyle(.plain)
+                            .font(NookDesign.Font.body)
+                            .frame(width: 160)
+                            .focused($isTextFieldFocused)
+                            .onSubmit { findManager.findNext() }
+                            .onChange(of: findManager.searchText) { _, newValue in
+                                findManager.search(for: newValue, in: findManager.currentSession)
                             }
-                        }
-                        .frame(minWidth: 40)
 
-                        Divider()
-                            .frame(height: 16)
+                        Text(matches)
+                            .font(NookDesign.Font.secondary.monospacedDigit())
+                            .foregroundStyle(nothingFound ? NookDesign.Surface.danger : .secondary)
+                            .padding(.horizontal, NookDesign.Spacing.sm)
+                            .frame(minWidth: 72)
 
-                        // Navigation buttons - with hover reactivity
-                        HStack(spacing: 2) {
-                            Button(action: {
-                                findManager.findPrevious()
-                            }) {
-                                AnimatedIcon("chevron-up", fallback: "chevron.up", size: 16)
-                                    .environment(\.nookIconHovering, isUpButtonHovered)
-                                    .frame(width: 22, height: 22)
-                                    .background(isUpButtonHovered ? Color.secondary.opacity(0.2) : Color.clear)
-                                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
-                            }
-                            .buttonStyle(.plain)
+                        barLine
+                        Button { findManager.findPrevious() } label: { AnimatedIcon("chevron-up", fallback: "chevron.up", size: 16) }
+                            .accessibilityLabel("Previous Match")
                             .disabled(findManager.searchText.isEmpty)
-                            .onHoverTracking { hovering in
-                                withAnimation(NookDesign.Motion.hover(hovering)) {
-                                    isUpButtonHovered = hovering
-                                }
-                            }
-
-                            Button(action: {
-                                findManager.findNext()
-                            }) {
-                                AnimatedIcon("chevron-down", fallback: "chevron.down", size: 16)
-                                    .environment(\.nookIconHovering, isDownButtonHovered)
-                                    .frame(width: 22, height: 22)
-                                    .background(isDownButtonHovered ? Color.secondary.opacity(0.2) : Color.clear)
-                                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
-                            }
-                            .buttonStyle(.plain)
+                        Button { findManager.findNext() } label: { AnimatedIcon("chevron-down", fallback: "chevron.down", size: 16) }
+                            .accessibilityLabel("Next Match")
                             .disabled(findManager.searchText.isEmpty)
-                            .onHoverTracking { hovering in
-                                withAnimation(NookDesign.Motion.hover(hovering)) {
-                                    isDownButtonHovered = hovering
-                                }
-                            }
-                        }
-
-                        Divider()
-                            .frame(height: 16)
-
-                        // Close button - with hover reactivity
-                        Button(action: {
-                            findManager.hideFindBar()
-                        }) {
-                            AnimatedIcon("error", fallback: "xmark", size: 16)
-                                .environment(\.nookIconHovering, isCloseButtonHovered)
-                                .frame(width: 22, height: 22)
-                                .background(isCloseButtonHovered ? Color.secondary.opacity(0.2) : Color.clear)
-                                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
-                        }
-                        .buttonStyle(.plain)
-                        .onHoverTracking { hovering in
-                            withAnimation(NookDesign.Motion.hover(hovering)) {
-                                isCloseButtonHovered = hovering
-                            }
-                        }
+                        barLine
+                        Button { findManager.hideFindBar() } label: { AnimatedIcon("error", fallback: "xmark", size: 16) }
+                            .accessibilityLabel("Close")
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
-                    .padding(.trailing, 16)
+                    .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.barControl))
+                    .vegaBar()
+                    .padding(.trailing, NookDesign.Spacing.xl)
                 }
-                .padding(.top, 12)
+                .padding(.top, NookDesign.Spacing.lg)
 
                 Spacer()
                     .contentShape(Rectangle())

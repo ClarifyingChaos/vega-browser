@@ -18,28 +18,10 @@ public struct TabClosureToast: View {
 
     public var body: some View {
         ToastView {
-            HStack(spacing: 8) {
-                NookSymbol("arrow.counterclockwise", size: 15)
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.primary)
-                    .frame(width: 14, height: 14)
-                    .padding(4)
-                    .background(NookDesign.Surface.fill)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                    .overlay {
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                    }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(count) tab\(count > 1 ? "s" : "") closed")
-                        .font(NookDesign.Font.secondary)
-                        .foregroundStyle(.primary)
-
-                    Text("Press ⌘Z to undo")
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(.secondary)
-                }
+            HStack(spacing: NookDesign.Spacing.xs) {
+                ToastIcon(symbol: "arrow.counterclockwise")
+                Text("\(count) tab\(count > 1 ? "s" : "") closed").font(NookDesign.Font.body)
+                Text("\u{2318}Z to undo").font(NookDesign.Font.secondary).foregroundStyle(.secondary).padding(.leading, NookDesign.Spacing.xs)
             }
         }
         .transition(.toast)

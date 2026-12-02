@@ -19,8 +19,8 @@ private struct MediaControlsTabTitle: View {
     var body: some View {
         Text(tab.title)
             .font(NookDesign.Font.secondary)
-            .foregroundStyle(Color.white)
-            .padding(.top, 4)
+            .foregroundStyle(Color.primary)
+            .padding(.top, NookDesign.Spacing.xs)
             .lineLimit(1)
             .truncationMode(.tail)
             .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
@@ -84,16 +84,16 @@ struct MediaControlsView: View {
         Group {
             // The tab just returned to is in view; its bar would pop back for one debounce.
             if hasActiveMedia, !isVideoShowing, let tab = activeMediaTab, tab.itemID != windowState.selectedItemID, tab.itemID != dismissedItemID {
-                VStack(spacing: 8) {
+                VStack(spacing: NookDesign.Spacing.md) {
                     // Tab name (shows on hover)
                     if isHovering {
-                        HStack(spacing: 6) {
+                        HStack(spacing: NookDesign.Spacing.sm) {
                             MediaControlsTabTitle(tab: tab)
                             Spacer(minLength: 0)
                             Button("Close", nookIcon: "xmark") { close(tab) }
                                 .labelStyle(.iconOnly)
                                 .buttonStyle(NookIconButtonStyle(size: 20))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(Color.primary)
                                 .vegaHelp("Stop and close")
                         }
                     }
@@ -125,7 +125,7 @@ struct MediaControlsView: View {
                             }
                             .labelStyle(.iconOnly)
                             .buttonStyle(NookIconButtonStyle(size: 24))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Color.primary)
                             .vegaHelp("Previous")
                             .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
@@ -149,7 +149,7 @@ struct MediaControlsView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.primary)
                         .vegaHelp(isPlaying ? "Pause" : "Play")
 
                         Spacer(minLength: 0)
@@ -166,7 +166,7 @@ struct MediaControlsView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.primary)
                         .vegaHelp("Next")
 
                         Spacer(minLength: 0)
@@ -176,7 +176,7 @@ struct MediaControlsView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.primary)
                         .vegaHelp("Return to Tab")
 
                         Spacer(minLength: 0)
@@ -196,9 +196,9 @@ struct MediaControlsView: View {
                             Text(Self.speedLabel(playbackRate))
                                 .font(NookDesign.Font.ui(11, .semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(Color.primary)
                                 .frame(minWidth: 30, minHeight: 20)
-                                .background(Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+                                .background(NookDesign.Surface.bright, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
                         }
                         .buttonStyle(.plain)
                         .fixedSize()
@@ -222,7 +222,7 @@ struct MediaControlsView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Color.primary)
                         .vegaHelp(isMuted ? "Unmute" : "Mute")
 
                         // Bring the video itself back into the sidebar above this bar.
@@ -234,7 +234,7 @@ struct MediaControlsView: View {
                             }
                             .labelStyle(.iconOnly)
                             .buttonStyle(NookIconButtonStyle(size: 24))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Color.primary)
                             .vegaHelp("Show video in the sidebar")
                         }
                     }
@@ -243,8 +243,8 @@ struct MediaControlsView: View {
                 .padding(.horizontal, 10)
                 // In a panel of its own the space around it is the same on every side.
                 .padding(.vertical, isBare ? 10 : 4)
-                .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
-                .padding(.horizontal, 8)
+                .sidebarBoxSurface(in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius), bare: isBare)
+                .padding(.horizontal, NookDesign.Spacing.md)
                 .frame(maxWidth: .infinity)
                 .onHoverTracking { hovering in
                     withAnimation(NookDesign.Motion.quick) {

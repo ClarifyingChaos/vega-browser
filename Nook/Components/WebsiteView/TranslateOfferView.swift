@@ -23,20 +23,18 @@ struct TranslateOfferView: View {
     }
 
     var body: some View {
-        HStack(spacing: NookDesign.Spacing.md) {
+        HStack(spacing: NookDesign.Spacing.xs) {
+            NookSymbol("globe", size: 14)
+                .foregroundStyle(.secondary)
+                .frame(width: NookDesign.Size.barControl, height: NookDesign.Size.barControl)
             Text("Translate from \(languageName)?")
                 .font(NookDesign.Font.body)
                 .foregroundStyle(.primary)
-                .padding(.leading, NookDesign.Spacing.sm)
-            HStack(spacing: NookDesign.Spacing.xxs) {
-                Button("Not Now") { session.declineTranslationOffer() }
-                Button("Translate") { session.toggleTranslation() }
-            }
-            .buttonStyle(RectNavButtonStyle())
-            .controlSize(.small)
+                .padding(.trailing, NookDesign.Spacing.sm)
+            Button("Not Now") { session.declineTranslationOffer() }.buttonStyle(.vega)
+            Button("Translate") { session.toggleTranslation() }.buttonStyle(.vegaProminent)
         }
-        .padding(NookDesign.Spacing.xxs)
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+        .vegaBar()
     }
 }
 

@@ -23,23 +23,23 @@ struct CastBar: View {
         HStack(spacing: NookDesign.Spacing.md) {
             NookSymbol("airplayvideo", size: 19)
                 .font(NookDesign.Font.title)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
             Text("Cast to…")
                 .font(NookDesign.Font.secondary)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
             Spacer(minLength: 0)
             RoutePicker { close() }
                 .frame(width: 28, height: 28)
             Button("Close", nookIcon: "xmark", action: close)
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle(size: 24))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
                 .vegaHelp("Close")
         }
         .padding(.horizontal, 10)
         // In a panel of its own the space around it is the same on every side.
         .padding(.vertical, isBare ? 10 : 4)
-        .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
+        .sidebarBoxSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
         .padding(.horizontal, NookDesign.Spacing.sidebarInset)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Cast")
@@ -66,8 +66,8 @@ private struct RoutePicker: NSViewRepresentable {
         let picker = AVRoutePickerView()
         picker.delegate = context.coordinator
         picker.isRoutePickerButtonBordered = false
-        picker.setRoutePickerButtonColor(.white, for: .normal)
-        picker.setRoutePickerButtonColor(.white, for: .normalHighlighted)
+        picker.setRoutePickerButtonColor(.labelColor, for: .normal)
+        picker.setRoutePickerButtonColor(.labelColor, for: .normalHighlighted)
         // The button is built lazily inside the picker, and the window must be up first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak picker] in
             (picker?.subviews.first { $0 is NSButton } as? NSButton)?.performClick(nil)

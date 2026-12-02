@@ -42,12 +42,12 @@ struct EditPinnedURLDialog: DialogPresentable {
 
     @ViewBuilder
     func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
             Text("The page this tab opens after you close it or reset it.")
                 .font(NookDesign.Font.body)
                 .foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                 Text("URL")
                     .font(NookDesign.Font.body)
 

@@ -24,9 +24,10 @@ public struct BackgroundTabToast: View {
 
     public var body: some View {
         ToastView {
-            HStack(spacing: NookDesign.Spacing.md) {
+            HStack(spacing: NookDesign.Spacing.xs) {
                 ItemFavicon(item: item, session: nil)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+                    .frame(width: NookDesign.Size.barControl, height: NookDesign.Size.barControl)
                 VStack(alignment: .leading, spacing: 0) {
                     if count == 1 {
                         Text(title.prefix(40))

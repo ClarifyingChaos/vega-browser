@@ -152,7 +152,7 @@ struct ThemeCanvas: View {
             .frame(width: puckSize, height: puckSize)
             .shadow(color: .black.opacity(0.25), radius: active ? 10 : 4, y: active ? 4 : 1)
             .scaleEffect((active ? 1.1 : 1) * (isKey ? 1 : 0.7))
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: active)
+            .animation(NookDesign.Motion.fastSpatial, value: active)
             .allowsHitTesting(false)
     }
 
@@ -186,7 +186,7 @@ struct ThemeCanvas: View {
                         : .zero
                     dragging = true
                     if !onPuck {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+                        withAnimation(NookDesign.Motion.fastSpatial) {
                             theme.points[0] = point(at: value.location, in: area)
                         }
                         theme.tone = nil
@@ -206,7 +206,7 @@ struct ThemeCanvas: View {
     private var pointButtons: some View {
         HStack(spacing: NookDesign.Spacing.xl) {
             Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 1)) { theme.colorCount -= 1 }
+                withAnimation(NookDesign.Motion.fastSpatial) { theme.colorCount -= 1 }
             } label: {
                 Image(systemName: "minus")
             }
@@ -214,7 +214,7 @@ struct ThemeCanvas: View {
             .vegaHelp("Remove color")
 
             Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+                withAnimation(NookDesign.Motion.fastSpatial) {
                     theme.wheel = theme.wheel == .analogous ? .complementary : .analogous
                 }
             } label: {
@@ -224,7 +224,7 @@ struct ThemeCanvas: View {
             .vegaHelp(theme.wheel == .analogous ? "Analogous colors" : "Complementary colors")
 
             Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { theme.colorCount += 1 }
+                withAnimation(NookDesign.Motion.fastSpatial) { theme.colorCount += 1 }
             } label: {
                 Image(systemName: "plus")
             }
@@ -335,7 +335,7 @@ private struct ThemeSwatches: View {
 
     private func swatch(_ preset: ThemePresets.Preset) -> some View {
         Button {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
+            withAnimation(NookDesign.Motion.fastSpatial) {
                 theme.points[0] = preset.point
                 theme.tone = preset.tone
             }

@@ -152,14 +152,14 @@ private struct SettingsSidebar: View {
         let on = selection == tab
         return Button { selection = tab } label: {
             HStack(spacing: NookDesign.Spacing.lg) {
-                AnimatedIcon(tab.animatedIcon, fallback: tab.icon, size: 18, ink: on ? .white : nil)
+                AnimatedIcon(tab.animatedIcon, fallback: tab.icon, size: 18)
                 Text(tab.name)
                 Spacer(minLength: 0)
             }
             .font(NookDesign.Font.body)
-            .foregroundStyle(on ? Color.white : Color.primary)
+            .foregroundStyle(on ? NookDesign.Surface.onChosen : Color.primary)
             .padding(.horizontal, NookDesign.Spacing.lg)
-            .frame(height: 34)
+            .frame(height: NookDesign.Tab.height)
             .background { if on { NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.chosen) } }
             .contentShape(Rectangle())
         }
@@ -208,7 +208,7 @@ private struct SettingsDetailPane: View {
                             .vegaHelp("Back")
                             .accessibilityLabel("Back")
                             .keyboardShortcut("[", modifiers: .command)
-                            .padding(.leading, 28)
+                            .padding(.leading, VegaFormStyle.pageMargin)
                             .padding(.top, NookDesign.Spacing.xl)
                         pane.view(browserManager)
                     }

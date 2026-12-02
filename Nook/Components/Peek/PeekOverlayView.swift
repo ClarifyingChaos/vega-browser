@@ -104,7 +104,7 @@ struct PeekOverlayView: View {
     private func panel<Content: View>(_ content: Content) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
         return content
-            .background(environment.vegaPanelColour, in: shape)
+            .background(.vegaPanel, in: shape)
             .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
             .nookElevation(.floating)
     }

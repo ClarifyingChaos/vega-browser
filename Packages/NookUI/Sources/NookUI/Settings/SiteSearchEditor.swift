@@ -23,8 +23,8 @@ struct SiteSearchEntryEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
             Text(entry == nil ? "Add Site Search" : "Edit Site Search")
-                .font(NookDesign.Font.heading)
-                .frame(maxWidth: .infinity)
+                .font(NookDesign.Font.title)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             Form {
                 Section {
@@ -53,9 +53,9 @@ struct SiteSearchEntryEditor: View {
                 .buttonStyle(.vegaProminent)
                 .disabled(name.isEmpty || domain.isEmpty || searchURLTemplate.isEmpty)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(NookDesign.Spacing.xxl)
+        .padding(NookDesign.Spacing.xl)
         .frame(width: NookDesign.Size.sheetSmallWidth)
         .onAppear {
             if let entry {

@@ -53,7 +53,7 @@ public struct SettingsAppearanceTab: View {
                     .environment(\.colorScheme, shown)
                     .accessibilityHidden(true)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, NookDesign.Spacing.md)
             }
             #endif
 

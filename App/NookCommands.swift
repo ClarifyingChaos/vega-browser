@@ -450,7 +450,7 @@ struct NookCommands: Commands {
 
                 Button("New Folder…") {
                     if let spaceID = windowRegistry.activeWindow?.spaceID {
-                        browserManager.tabs.createFolderForRename(in: .tabs(spaceID: spaceID), after: nil)
+                        browserManager.newFolder(in: spaceID)
                     }
                 }
                 .keyboardShortcut("n", modifiers: [.command, .option, .shift])

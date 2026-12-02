@@ -170,10 +170,10 @@ struct PopupChoiceButtons: View {
         } label: {
             Text(title)
                 .font(NookDesign.Font.label)
-                .foregroundStyle(.white)
+                .foregroundStyle(prominent ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 32)
-                .background(prominent ? NookDesign.Surface.accent : Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .background(prominent ? NookDesign.Surface.accent : NookDesign.Surface.bright, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                 .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
         }
         .buttonStyle(.plain)

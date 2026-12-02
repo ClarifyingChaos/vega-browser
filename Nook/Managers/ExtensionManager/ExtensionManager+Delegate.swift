@@ -137,11 +137,8 @@ extension ExtensionManager {
                     ?? self.browserManagerRef?.windowRegistry?.activeWindow
                 let space = state?.spaceID.flatMap { self.browserManagerRef?.tabs.space($0) }
                 let dark = state?.window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                let settings = self.browserManagerRef?.nookSettings
-                let ground = space?.sidebarGround(
-                    dark: dark, strength: (dark ? settings?.sidebarStrengthDark : settings?.sidebarStrengthLight) ?? 1)
                 ExtensionPopupLook.apply(to: popover, webView: webView, anchor: button,
-                                         fill: ground ?? .spacePanel(space?.chromeColour ?? .gray, dark: true))
+                                         fill: .spacePanel(space?.chromeColour ?? .gray, dark: dark))
             }
             // First responder so Cmd+C and other shortcuts reach the popup.
             if let webView = popupWebView { webView.window?.makeFirstResponder(webView) }

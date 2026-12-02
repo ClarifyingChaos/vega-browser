@@ -22,74 +22,28 @@ struct ZoomPopupView: View {
 
     var body: some View {
         // Just the three controls: - button, percentage, + button
-        HStack(spacing: 8) {
-            // Zoom out button
-            Button(action: {
-                onZoomOut()
-                resetHideTimer()
-            }) {
-                NookSymbol("minus", size: 15)
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.primary)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(NookDesign.Surface.fill)
-                    )
-                    .overlay(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                    )
-            }
-            .buttonStyle(PlainButtonStyle())
-            .disabled(zoomManager.isAtMinimumZoom)
+        HStack(spacing: NookDesign.Spacing.xs) {
+            Button { onZoomOut(); resetHideTimer() } label: { NookSymbol("minus", size: 14) }
+                .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.barControl))
+                .accessibilityLabel("Zoom Out")
+                .disabled(zoomManager.isAtMinimumZoom)
 
-            // Current zoom percentage (clickable for reset)
-            Button(action: {
-                onZoomReset()
-                resetHideTimer()
-            }) {
+            // Clicked, it goes back to 100%.
+            Button { onZoomReset(); resetHideTimer() } label: {
                 Text(zoomManager.getZoomPercentageDisplay())
-                    .font(NookDesign.Font.label)
-                    .foregroundStyle(.primary)
-                    .frame(minWidth: 50, maxHeight: 28)
-                    .padding(.horizontal, 8)
-                    .background(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(NookDesign.Surface.fillPressed)
-                    )
-                    .overlay(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                    )
+                    .font(NookDesign.Font.label.monospacedDigit())
+                    .frame(minWidth: 56, minHeight: NookDesign.Size.barControl)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(PlainButtonStyle())
+            .buttonStyle(.plain)
 
-            // Zoom in button
-            Button(action: {
-                onZoomIn()
-                resetHideTimer()
-            }) {
-                NookSymbol("plus", size: 15)
-                    .font(NookDesign.Font.secondary)
-                    .foregroundStyle(.primary)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(NookDesign.Surface.fill)
-                    )
-                    .overlay(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                    )
-            }
-            .buttonStyle(PlainButtonStyle())
-            .disabled(zoomManager.isAtMaximumZoom)
+            Button { onZoomIn(); resetHideTimer() } label: { NookSymbol("plus", size: 14) }
+                .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.barControl))
+                .accessibilityLabel("Zoom In")
+                .disabled(zoomManager.isAtMaximumZoom)
         }
-        .padding(12)
-        .frame(maxWidth: 160)
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
-        .scaleEffect(isVisible ? 1.0 : 0.8)
+        .vegaBar()
+        .scaleEffect(isVisible ? 1.0 : 0.96)
         .opacity(isVisible ? 1.0 : 0.0)
         .animation(NookDesign.Motion.spring, value: isVisible)
         .onAppear {

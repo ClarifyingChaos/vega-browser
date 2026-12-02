@@ -32,23 +32,12 @@ public struct ShortcutConflictToast: View {
 
     public var body: some View {
         ToastView {
-            HStack(spacing: 10) {
-                // Keyboard icon
-                NookSymbol("keyboard", size: 16)
-                    .font(NookDesign.Font.body)
-                    .foregroundStyle(.primary)
-                    .frame(width: 18, height: 18)
-                    .padding(5)
-                    .background(NookDesign.Surface.fill)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-                    .overlay {
-                        NookDesign.Radius.shape(NookDesign.Tab.radius)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
-                    }
-                
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: NookDesign.Spacing.xs) {
+                ToastIcon(symbol: "keyboard")
+
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                     // Title: shortcut key used by website
-                    HStack(spacing: 4) {
+                    HStack(spacing: NookDesign.Spacing.xs) {
                         Text(shortcut)
                             .font(NookDesign.Font.secondary)
                             .foregroundStyle(.primary)
@@ -61,7 +50,7 @@ public struct ShortcutConflictToast: View {
                     }
                     
                     // Subtitle: press again for Nook
-                    HStack(spacing: 4) {
+                    HStack(spacing: NookDesign.Spacing.xs) {
                         Text("Press again for")
                             .font(NookDesign.Font.caption)
                             .foregroundStyle(.secondary)

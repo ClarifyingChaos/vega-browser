@@ -13,7 +13,6 @@ import NookUI
 
 struct CaptureToast: View {
     let capture: Download
-    let accent: Color
     let onOpen: () -> Void
 
     private let visibleFor: Duration = .seconds(7)
@@ -36,7 +35,7 @@ struct CaptureToast: View {
                     .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text("Saved to Library")
                     .font(NookDesign.Font.label)
                 Text("Copied to the clipboard")
@@ -57,8 +56,7 @@ struct CaptureToast: View {
         }
         .padding(NookDesign.Spacing.md)
         .frame(width: 300)
-        .captureSurface(accent)
-        .environment(\.colorScheme, .dark)
+        .captureSurface()
         .onHoverTracking { isHovering = $0 }
         // It leaves on its own, but waits while the pointer is on it.
         .task(id: Wait(capture: capture.id, isHovering: isHovering)) {

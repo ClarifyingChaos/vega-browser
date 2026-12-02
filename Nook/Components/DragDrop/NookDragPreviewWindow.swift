@@ -138,7 +138,7 @@ private struct NookDragPreviewContent: View {
             }
             .frame(width: size.width, height: size.height)
             .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-            .shadow(color: .black.opacity(NookDesign.Tab.liftShadowOpacity), radius: NookDesign.Tab.liftShadowRadius, y: NookDesign.Tab.liftShadowY)
+            .nookElevation(.dialog)
             .padding(inset)
         }
         .environment(\.colorScheme, manager.draggedColorScheme)

@@ -11,7 +11,7 @@
 import Foundation
 
 public struct TabSwitcherState: Equatable, Sendable {
-    public let items: [UUID]
+    public private(set) var items: [UUID]
     public private(set) var index: Int
     /// Whether the card is drawn; it waits `presentDelay` so a quick tap switches with no flash.
     public var isPresented = false
@@ -29,6 +29,16 @@ public struct TabSwitcherState: Equatable, Sendable {
 
     public mutating func advance(by step: Int) {
         index = ((index + step) % items.count + items.count) % items.count
+    }
+
+    /// Takes a closed tab out, the highlight staying on its tab or, when that closed, the one after it. False when
+    /// fewer than two are left, so there is nothing to switch between.
+    public mutating func remove(_ id: UUID) -> Bool {
+        guard let gone = items.firstIndex(of: id) else { return items.count > 1 }
+        items.remove(at: gone)
+        if gone < index { index -= 1 }
+        index = max(0, min(index, items.count - 1))
+        return items.count > 1
     }
 
     public var highlighted: UUID { items[index] }

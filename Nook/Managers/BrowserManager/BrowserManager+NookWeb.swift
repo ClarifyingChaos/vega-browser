@@ -352,7 +352,7 @@ extension BrowserManager: AlertPresenter {
         let alert = pageDialog(
             host: host, fallbackTitle: "JavaScript Prompt", message: prompt, suppressible: onSuppress != nil)
         alert.addButton(withTitle: "Cancel")
-        let textField = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        let textField = VegaDialogField(frame: NSRect(x: 0, y: 0, width: 328, height: 32))
         textField.stringValue = defaultText ?? ""
         alert.accessoryView = textField
         guard let window = webView.window else { return completion(nil) }

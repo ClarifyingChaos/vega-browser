@@ -149,7 +149,7 @@ struct PrivacySettingsView: View {
         }
         .formStyle(.vega)
         .vegaDialog("Keep a Site Signed In", message: "Its cookies and data stay when Vega quits.",
-                    text: $newKeptSite, placeholder: "example.com", isPresented: $addingKeptSite) {
+                    text: $newKeptSite, placeholder: "example.com", symbol: "plus", isPresented: $addingKeptSite) {
             [VegaDialogButton("Add") {
                 if let site = KeepSignedIn.normalize(newKeptSite), !nookSettings.keepSignedInSites.contains(site) {
                     nookSettings.keepSignedInSites.append(site)
@@ -269,7 +269,9 @@ struct PrivacySettingsView: View {
     ) -> some View {
         HStack(alignment: .center, spacing: NookDesign.Spacing.lg) {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                Text(title)
+                // A real button, so the keyboard and VoiceOver open it too.
+                Button(title) { showSettingsSubPane(manage) }.buttonStyle(.plain)
+                    .accessibilityHint("Shows \(title.lowercased()) by site")
                 Text(summary)
                     .font(NookDesign.Font.secondary)
                     .foregroundStyle(.secondary)
@@ -286,8 +288,6 @@ struct PrivacySettingsView: View {
         .padding(.vertical, NookDesign.Spacing.xxs)
         .contentShape(Rectangle())
         .onTapGesture { showSettingsSubPane(manage) }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Shows \(title.lowercased()) by site")
     }
 
     private func clearExpiredCookies() {

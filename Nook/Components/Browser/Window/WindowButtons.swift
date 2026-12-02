@@ -56,7 +56,7 @@ struct WindowButtons: View {
             }
         }
         // The whole group answers the pointer, with room around it, so hidden buttons are easy to find.
-        .padding(6)
+        .padding(NookDesign.Spacing.sm)
         .contentShape(Rectangle())
         .opacity(style == .onHover && !isHovering ? 0.001 : 1)
         .onHover { isHovering = $0 }

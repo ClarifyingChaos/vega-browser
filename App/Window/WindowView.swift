@@ -127,8 +127,8 @@ struct WindowView: View {
                 .environment(windowState)
                 .zIndex(6900)
         }
-        // System notification toasts - top trailing corner
-        .overlay(alignment: .topTrailing) {
+        // Messages, at the top centre of the page
+        .overlay(alignment: .top) {
             VStack(spacing: 8) {
                 // Tab closure toast
                 if browserManager.showTabClosureToast && browserManager.tabClosureToastCount > 0 {
@@ -139,20 +139,19 @@ struct WindowView: View {
                 if let tidied = browserManager.downloadManager.lastTidied,
                    windowRegistry.activeWindowId == windowState.id {
                     TidyDownloadToast(download: tidied, downloads: browserManager.downloadManager)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                 }
 
                 // A capture just taken
                 if let capture = CaptureLibrary.shared.latest, windowRegistry.activeWindowId == windowState.id {
                     CaptureToast(
                         capture: capture,
-                        accent: browserManager.accentColor,
                         onOpen: {
                             CaptureLibrary.shared.dismissLatest()
                             browserManager.openLibrary(.media)
                         }
                     )
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                 }
 
                 // Copy URL toast
@@ -186,12 +185,14 @@ struct WindowView: View {
                 }
             }
             .padding(10)
+            .padding(.leading, windowState.isSidebarVisible && nookSettings.sidebarPosition == .left ? windowState.sidebarWidth : 0)
+            .padding(.trailing, windowState.isSidebarVisible && nookSettings.sidebarPosition == .right ? windowState.sidebarWidth : chatOnRight)
             // Animate toast insertions/removals
-            .animation(.smooth(duration: 0.25), value: browserManager.showTabClosureToast)
-            .animation(.smooth(duration: 0.25), value: windowState.isShowingCopyURLToast)
-            .animation(.smooth(duration: 0.25), value: browserManager.downloadManager.lastTidied?.id)
-            .animation(.smooth(duration: 0.25), value: windowState.isShowingShortcutConflictToast)
-            .animation(.smooth(duration: 0.25), value: windowState.backgroundOpened.isEmpty)
+            .animation(NookDesign.Motion.defaultEffects, value: browserManager.showTabClosureToast)
+            .animation(NookDesign.Motion.defaultEffects, value: windowState.isShowingCopyURLToast)
+            .animation(NookDesign.Motion.defaultEffects, value: browserManager.downloadManager.lastTidied?.id)
+            .animation(NookDesign.Motion.defaultEffects, value: windowState.isShowingShortcutConflictToast)
+            .animation(NookDesign.Motion.defaultEffects, value: windowState.backgroundOpened.isEmpty)
         }
         // Zoom control popup - separate from system toasts
         .overlay(alignment: .topTrailing) {
@@ -203,8 +204,8 @@ struct WindowView: View {
                     onZoomReset: { browserManager.resetZoomCurrentTab() },
                     onDismiss: { browserManager.shouldShowZoomPopup = false }
                 )
-                .transition(.scale(scale: 0.0, anchor: .top))
-                .animation(.spring(response: 0.5, dampingFraction: 0.8), value: browserManager.shouldShowZoomPopup)
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                .animation(NookDesign.Motion.spring, value: browserManager.shouldShowZoomPopup)
                 .onTapGesture {
                     browserManager.shouldShowZoomPopup = false
                 }
@@ -270,7 +271,6 @@ struct WindowView: View {
         .preferredColorScheme(resolvedColorScheme)
         .environment(\.nookUsesDefaultSpaceTheme, spaceTheme == nil)
         .environment(\.vegaSpaceAccent, windowAccent)
-        .environment(\.vegaGround, sidebarGround)
     }
 
     /// Accent of the space this window shows; nil for private windows, which keep their own look.
@@ -314,15 +314,6 @@ struct WindowView: View {
     /// The colour the sidebar is painted from. A private window has its own neutral one.
     private var windowAccent: Color {
         chromeSpace?.chromeColour ?? (windowState.isIncognito ? NookDesign.Surface.incognitoAccent : VegaTheme.shared.accent)
-    }
-
-    /// The sidebar's colour, which what floats over the window takes too. Liquid Glass has none.
-    private var sidebarGround: Color? {
-        let mode = spaceTheme?.mode
-        let dark = mode == .dark || (mode != .light && colorScheme == .dark)
-        guard !nookSettings.chromeGlass else { return nil }
-        return chromeSpace?.sidebarGround(
-            dark: dark, strength: dark ? nookSettings.sidebarStrengthDark : nookSettings.sidebarStrengthLight)
     }
 
     private var resolvedColorScheme: ColorScheme? {
@@ -427,11 +418,10 @@ struct WindowView: View {
         // As tall as 560 pt, less when the window is shorter.
         .frame(width: min(max(windowState.aiSidebarWidth, 320), 440))
         .frame(maxHeight: 560)
-        .vegaOnPanel()
         .background(.vegaPanel, in: shape)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
-        .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
+        .nookElevation(.dialog)
         // The header is the handle: a drag that starts in the top 56 pt moves the card. Buttons and text below keep working.
         .simultaneousGesture(DragGesture(coordinateSpace: .global)
             .onChanged { value in
@@ -571,7 +561,6 @@ struct WindowView: View {
                     .environmentObject(browserManager)
                     .environment(windowState)
             }
-            .vegaOnPanel()
             .background(.vegaPanel, ignoresSafeAreaEdges: .vertical)
             .transition(.move(edge: .trailing).combined(with: .opacity))
             .environmentObject(browserManager)

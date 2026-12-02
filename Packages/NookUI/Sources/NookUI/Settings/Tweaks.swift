@@ -63,7 +63,7 @@ public struct SettingsTweaksTab: View {
             YouTubeSettingsSections()
         }
         .formStyle(.vega)
-        .vegaDialog("Add Site", text: $newSite, placeholder: "instagram.com", isPresented: $showingAddSite) {
+        .vegaDialog("Add Site", text: $newSite, placeholder: "instagram.com", symbol: "plus", isPresented: $showingAddSite) {
             [VegaDialogButton("Add", action: add), VegaDialogButton("Cancel") { newSite = "" }]
         }
     }

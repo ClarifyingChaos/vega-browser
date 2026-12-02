@@ -142,7 +142,7 @@ public struct RectNavButtonStyle: ButtonStyle {
 }
 
 #Preview("Square Buttons") {
-    VStack(spacing: 20) {
+    VStack(spacing: NookDesign.Spacing.xxl) {
         // Default
         Button {
         } label: {
@@ -191,7 +191,7 @@ public struct RectNavButtonStyle: ButtonStyle {
 }
 
 #Preview("Rectangular Buttons") {
-    VStack(spacing: 20) {
+    VStack(spacing: NookDesign.Spacing.xxl) {
         // Icon with text
         Button {
         } label: {
@@ -209,7 +209,7 @@ public struct RectNavButtonStyle: ButtonStyle {
         .foregroundStyle(Color.primary)
 
         // Different sizes
-        VStack(spacing: 12) {
+        VStack(spacing: NookDesign.Spacing.lg) {
             Button { } label: { Label("Mini", nookIcon: "star") }
                 .buttonStyle(RectNavButtonStyle())
                 .foregroundStyle(Color.pink)

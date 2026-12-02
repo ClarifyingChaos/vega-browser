@@ -98,8 +98,6 @@ struct CacheDetailsView: View {
             }
             .formStyle(.vega)
 
-            Divider()
-
             footerView
         }
         .frame(
@@ -142,7 +140,8 @@ struct CacheDetailsView: View {
             .buttonStyle(.vega)
             .keyboardShortcut(.escape)
         }
-        .padding(NookDesign.Spacing.xl)
+        .padding(.horizontal, VegaFormStyle.pageMargin)
+        .padding(.vertical, NookDesign.Spacing.xl)
     }
     
     // MARK: - Helper Methods

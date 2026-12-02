@@ -76,7 +76,6 @@ struct OnboardingView: View {
         // Setup keeps its own blue, whatever space it is opened from.
         .tint(NookDesign.Surface.onboardingAccent)
         .environment(\.vegaSpaceAccent, NookDesign.Surface.onboardingAccent)
-        .environment(\.vegaGround, nil)
         .onAppear(perform: readChoices)
         .focusable()
         .focusEffectDisabled()

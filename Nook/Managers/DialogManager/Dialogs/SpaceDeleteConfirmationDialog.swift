@@ -27,12 +27,12 @@ struct SpaceDeleteConfirmationDialog: DialogPresentable {
 
     @ViewBuilder
     func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             Text(spaceName)
                 .font(NookDesign.Font.title)
-                .padding(.bottom, 4)
+                .padding(.bottom, NookDesign.Spacing.xs)
 
-            HStack(spacing: 8) {
+            HStack(spacing: NookDesign.Spacing.md) {
                 Label("\(tabsCount) tabs", nookIcon: "rectangle.stack")
             }
             .font(NookDesign.Font.caption)
@@ -40,7 +40,7 @@ struct SpaceDeleteConfirmationDialog: DialogPresentable {
 
             Divider().opacity(0.4)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
                 Label("All tabs in this space will be permanently deleted.", nookIcon: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .font(NookDesign.Font.caption)

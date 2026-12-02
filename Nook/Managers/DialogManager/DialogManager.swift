@@ -10,6 +10,7 @@ import Observation
 import SwiftUI
 import Garnish
 import NookDesign
+import NookUI
 
 @MainActor
 @Observable
@@ -84,7 +85,7 @@ class DialogManager {
                     EmptyView()
                 },
                 content: {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxl) {
                         Image("nook-logo-1024")
                             .resizable()
                             .scaledToFit()
@@ -132,6 +133,9 @@ class DialogManager {
 protocol DialogPresentable: View {
     associatedtype DialogContent: View
 
+    /// Narrower than the widest a dialog may be, for one with little in it.
+    var dialogWidth: CGFloat? { get }
+
     @ViewBuilder func dialogHeader() -> DialogHeader
     @ViewBuilder func dialogContent() -> DialogContent
     @ViewBuilder func dialogFooter() -> DialogFooter
@@ -143,6 +147,8 @@ protocol DialogPresentable: View {
 }
 
 extension DialogPresentable {
+    var dialogWidth: CGFloat? { nil }
+
     @ViewBuilder
     func dialogChrome(
         header: DialogHeader,
@@ -155,6 +161,7 @@ extension DialogPresentable {
                 content: { content },
                 footer: { footer }
             )
+            .frame(maxWidth: dialogWidth)
         )
     }
 
@@ -180,10 +187,9 @@ struct DialogCard<Content: View>: View {
             .padding(NookDesign.Spacing.xl)
             .frame(maxWidth: NookDesign.Size.dialogMaxWidth, alignment: .leading)
             // Solid, not glass: over a busy page the clear surface left the words and buttons unreadable.
-            .vegaOnPanel()
             .background(.vegaPanel, in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
             .overlay(NookDesign.Radius.shape(NookDesign.Tab.panelRadius).strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
-            .shadow(color: .black.opacity(0.28), radius: 24, y: 8)
+            .nookElevation(.dialog)
     }
 }
 
@@ -209,7 +215,7 @@ struct StandardDialog<Header: View, Content: View, Footer: View>: View {
 
     var body: some View {
         DialogCard {
-            VStack(alignment: .leading, spacing: 25) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
                 if let header {
 
                     header
@@ -218,7 +224,7 @@ struct StandardDialog<Header: View, Content: View, Footer: View>: View {
                 content
 
                 if let footer {
-                    VStack(alignment: .leading, spacing: 15) {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
                         //                        Divider()
                         footer
                     }
@@ -231,27 +237,33 @@ struct StandardDialog<Header: View, Content: View, Footer: View>: View {
 }
 
 struct DialogHeader: View {
+    let icon: String
     let title: String
     let subtitle: String?
+    let destructive: Bool
 
-    /// `icon` is taken for the callers' sake and not drawn: Vega's dialogs open with their words.
-    init(icon: String, title: String, subtitle: String? = nil) {
+    init(icon: String, title: String, subtitle: String? = nil, destructive: Bool = false) {
+        self.destructive = destructive
+        self.icon = icon
         self.title = title
         self.subtitle = subtitle
     }
     var body: some View {
-        VStack(spacing: NookDesign.Spacing.md + NookDesign.Spacing.xxs) {
-            Text(title)
-                .font(NookDesign.Font.heading)
-                .foregroundStyle(.primary)
-            if let subtitle {
-                Text(subtitle)
-                    .font(NookDesign.Font.body)
-                    .foregroundStyle(.secondary)
+        HStack(spacing: NookDesign.Spacing.lg) {
+            DialogTile(symbol: icon, destructive: destructive)
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
+                Text(title)
+                    .font(NookDesign.Font.title)
+                    .foregroundStyle(.primary)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(NookDesign.Font.bodyRegular)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -291,7 +303,8 @@ struct DialogFooter: View {
                     )
             }
 
-            HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            HStack(spacing: NookDesign.Spacing.md) {
                 ForEach(Array(rightButtons.indices), id: \.self) { index in
                     let button = rightButtons[index]
 
@@ -383,9 +396,9 @@ struct DialogButtonStyle: ButtonStyle {
     }
 
     private let padding = EdgeInsets(
-        top: 10,
+        top: 0,
         leading: 16,
-        bottom: 10,
+        bottom: 0,
         trailing: 16
     )
     private let cornerRadius: CGFloat = NookDesign.Tab.radius
@@ -395,7 +408,7 @@ struct DialogButtonStyle: ButtonStyle {
         switch variant {
         case .primary: return isEnabled ? NookDesign.Surface.accent : NookDesign.Surface.fill
         case .secondary: return NookDesign.Surface.fill
-        case .danger: return NookDesign.Surface.danger
+        case .danger: return NookDesign.Surface.fill
         }
     }
 
@@ -403,12 +416,12 @@ struct DialogButtonStyle: ButtonStyle {
         switch variant {
         case .primary: return isEnabled ? .white : .primary
         case .secondary: return .primary
-        case .danger: return .white
+        case .danger: return NookDesign.Surface.danger   // red words on the normal button, never a red fill
         }
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NookDesign.Spacing.md) {
             if iconPosition == .leading, let icon = icon {
                 icon
             }
@@ -421,17 +434,17 @@ struct DialogButtonStyle: ButtonStyle {
             }
         }
         .padding(padding)
+        .frame(minHeight: 32)
         .background(backgroundColor)
         .foregroundColor(foregroundColor)
         .clipShape(NookDesign.Radius.shape(cornerRadius))
         .opacity(isEnabled ? 1 : 0.4)
-        .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
-        .opacity(configuration.isPressed ? 0.8 : 1.0)
-        .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+        .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+        .animation(NookDesign.Motion.fastSpatial, value: configuration.isPressed)
     }
 }
 
-/// A small rounded badge for displaying keyboard shortcut hints (e.g. "esc", "tab")
+/// A keyboard shortcut hint (e.g. "esc", "tab"): plain text in a strong ink, with no box.
 struct KeycapLabel: View {
     let text: String
 
@@ -441,10 +454,7 @@ struct KeycapLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(NookDesign.Font.caption)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(NookDesign.Surface.fill)
-            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
+            .font(NookDesign.Font.captionStrong)
+            .foregroundStyle(.primary.opacity(0.8))
     }
 }

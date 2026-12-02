@@ -16,84 +16,59 @@ struct SavePasswordBar: View {
     @Environment(\.nookBareCard) private var isBare
     @Environment(BrowserWindowState.self) private var windowState
     @State private var prompter = PasswordPrompter.shared
+    @State private var never = false
 
     var body: some View {
         if let pending = prompter.pending, pending.itemID == windowState.selectedItemID {
-            VStack(alignment: .leading, spacing: 14) {
-                // What is being asked.
-                HStack(alignment: .center, spacing: 10) {
-                    Image(systemName: "key.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .background(NookDesign.Surface.accent.gradient, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-                        .accessibilityHidden(true)
-                    Text(pending.isUpdate ? "Update Password?" : "Save Password?")
-                        .font(NookDesign.Font.title)
-                        .foregroundStyle(.white)
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
+                HStack(spacing: 10) {
+                    DialogTile(symbol: "key.fill")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(pending.isUpdate ? "Update password?" : "Save password?").font(NookDesign.Font.title)
+                        Text("Vega can fill it in next time.").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
+                    }
                 }
 
                 // What it is about: the site and the user name, so it can be told at a glance.
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(pending.host)
-                        .font(NookDesign.Font.label)
-                        .foregroundStyle(.white)
+                        .font(NookDesign.Font.body)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(pending.username.isEmpty ? (pending.isUpdate ? "Replaces the saved password" : "No user name") : pending.username)
                         .font(NookDesign.Font.secondary)
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(Color.white.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .padding(NookDesign.Spacing.xs)
+                .background(NookDesign.Surface.bright, in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
 
-                // What can be done: the main answer first and widest, the other two quieter.
-                VStack(spacing: 8) {
-                    Button { prompter.savePending() } label: {
-                        Text(pending.isUpdate ? "Update Password" : "Save Password")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.vegaProminent)
-                    .keyboardShortcut(.defaultAction)
-
-                    Button("Not Now") { prompter.dismiss() }
-                        .buttonStyle(OnDarkSecondaryButtonStyle())
-
-                    if !pending.isUpdate {
-                        Button("Never for This Website") { prompter.neverSavePending() }
-                            .buttonStyle(.plain)
-                            .font(NookDesign.Font.secondary)
-                            .foregroundStyle(.white.opacity(0.78))
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 2)
-                    }
+                if !pending.isUpdate {
+                    Toggle("Never for this site", isOn: $never).toggleStyle(.vegaCheckbox).font(NookDesign.Font.secondary)
                 }
-                .controlSize(.large)
+
+                HStack(spacing: NookDesign.Spacing.md) {
+                    Spacer(minLength: 0)
+                    // Never is kept when the question is put away, and nothing can be saved with it.
+                    Button(never ? "Done" : "Not Now") { never ? prompter.neverSavePending() : prompter.dismiss() }
+                        .buttonStyle(.vega)
+                    Button(pending.isUpdate ? "Update" : "Save") { prompter.savePending() }
+                        .buttonStyle(.vegaProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(never)
+                }
             }
-            .padding(14)
-            .sidebarDarkSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), bare: isBare)
+            .foregroundStyle(Color.primary)
+            .padding(NookDesign.Spacing.lg)
+            .onChange(of: pending.host) { never = false }
+            .sidebarBoxSurface(in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius), bare: isBare)
             .padding(.horizontal, NookDesign.Spacing.sidebarInset)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .accessibilityElement(children: .contain)
         }
-    }
-}
-
-/// A second button on the prompt's dark card: a light, clearly visible fill that matches the primary button's shape,
-/// since the system "bordered" look is dark grey on it and hardly reads as a button there.
-private struct OnDarkSecondaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(NookDesign.Font.ui(13, .medium))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 28)
-            .padding(.vertical, 2)
-            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.white.opacity(configuration.isPressed ? 0.28 : 0.15)))
-            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }

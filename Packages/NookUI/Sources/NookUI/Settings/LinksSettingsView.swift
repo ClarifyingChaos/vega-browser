@@ -210,7 +210,7 @@ private struct RuleEditSheet: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(domain.trimmingCharacters(in: .whitespaces).isEmpty || selectedSpaceId == nil)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(NookDesign.Spacing.xl)
         }
         .frame(width: NookDesign.Size.sheetSmallWidth)

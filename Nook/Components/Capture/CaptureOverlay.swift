@@ -160,7 +160,6 @@ private struct CaptureOverlayView: View {
                 }
             }
         }
-        .environment(\.colorScheme, .dark)
     }
 
     // MARK: - Picking
@@ -211,16 +210,17 @@ private struct CaptureOverlayView: View {
     }
 
     private var hint: some View {
-        HStack(spacing: NookDesign.Spacing.md) {
+        HStack(spacing: NookDesign.Spacing.xs) {
+            NookSymbol("camera.viewfinder", size: 14)
+                .foregroundStyle(.secondary)
+                .frame(width: NookDesign.Size.barControl, height: NookDesign.Size.barControl)
             Text("Click a part or drag an area")
                 .font(NookDesign.Font.body)
-            Button("Full Page", action: takeFullPage)
-            Button("Cancel") { session.end() }
+                .padding(.trailing, NookDesign.Spacing.sm)
+            Button("Full Page", action: takeFullPage).buttonStyle(.vegaProminent)
+            Button("Cancel") { session.end() }.buttonStyle(.vega)
         }
-        .buttonStyle(CaptureChip())
-        .padding(.leading, NookDesign.Spacing.lg)
-        .padding(NookDesign.Spacing.md)
-        .captureSurface(accent)
+        .vegaBar()
     }
 
     // MARK: - Menu
@@ -294,7 +294,7 @@ private struct CaptureOverlayView: View {
             }
         }
         .padding(NookDesign.Spacing.md)
-        .captureSurface(accent)
+        .captureSurface()
     }
 
     /// Right of the frame if there is room, else left of it, else inside the page's right edge.
@@ -337,13 +337,9 @@ private struct CaptureOverlayView: View {
 }
 
 extension View {
-    /// Vega's glass in the space's colour, darkened: over a light page the glass alone leaves white text faint.
-    func captureSurface(_ accent: Color) -> some View {
-        let shape = NookDesign.Radius.shape(NookDesign.Tab.panelRadius)
-        // The shade goes under the words and over the glass.
-        return background(Color.black.opacity(0.55), in: shape)
-            .nookGlassSurface(in: shape, tint: accent.opacity(0.35))
-            .nookElevation(.floating)
+    /// The panel every capture surface is.
+    func captureSurface() -> some View {
+        nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
     }
 }
 
@@ -364,22 +360,11 @@ private struct CaptureRow: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, NookDesign.Spacing.md)
-            .frame(height: NookDesign.Tab.height)
+            .frame(height: NookDesign.Size.menuRow)
             .background(isHovering ? NookDesign.Surface.hover : .clear, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-    }
-}
-
-private struct CaptureChip: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(NookDesign.Font.secondary)
-            .padding(.horizontal, NookDesign.Spacing.lg)
-            .padding(.vertical, NookDesign.Spacing.sm)
-            .background(configuration.isPressed ? NookDesign.Surface.fillPressed : NookDesign.Surface.hover,
-                        in: NookDesign.Radius.shape(NookDesign.Tab.radius))
     }
 }

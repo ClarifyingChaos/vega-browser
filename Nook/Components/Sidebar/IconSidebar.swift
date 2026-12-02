@@ -142,8 +142,8 @@ struct IconSidebar: View {
                                                    zoneID: .favorites(spaceID: spaceID), manager: drag) {
                                     FlyoutButton(selected: shown?.id == item.id, action: { choose(item.id) }) {
                                         favicon(item).frame(maxWidth: .infinity).frame(height: NookDesign.Size.favoriteTile)
-                                            .background(Color.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Tab.radius))
-                                            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.white.opacity(0.12)))
+                                            .background(NookDesign.Surface.bright, in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                                            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(NookDesign.Surface.hairline))
                                     }
                                     .vegaHelp(tabs.title(for: item))
                                     .accessibilityLabel(tabs.title(for: item))
@@ -568,13 +568,13 @@ extension View {
     /// The translucent card the full sidebar's notices sit on.
     @ViewBuilder
     func sidebarCardSurface(bare: Bool) -> some View {
-        if bare { self } else { nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius)) }
+        if bare { self } else { nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius)) }
     }
 
-    /// The same for the cards with white text (media, cast, passwords): the site menu's dark glass.
+    /// The same for the cards in the sidebar itself (media, cast, passwords): a box raised off its ground.
     @ViewBuilder
-    func sidebarDarkSurface<S: InsettableShape>(in shape: S, bare: Bool) -> some View {
-        if bare { self } else { darkPanelContent().environment(\.colorScheme, .dark).nookGlassSurface(in: shape, tint: .black.opacity(0.22)) }
+    func sidebarBoxSurface<S: InsettableShape>(in shape: S, bare: Bool) -> some View {
+        if bare { self } else { background(shape.fill(NookDesign.Surface.lift)).environment(\.vegaOnBox, true) }
     }
 }
 
@@ -633,9 +633,7 @@ struct IconSidebarLabelOverlay: View {
                         .fixedSize()
                         .padding(.horizontal, NookDesign.Spacing.md)
                         .padding(.vertical, NookDesign.Spacing.sm)
-                        .environment(\.colorScheme, .dark)
-                        .foregroundStyle(.white)
-                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius), tint: .black.opacity(0.35))
+                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
                         .alignmentGuide(.leading) { size in onRight ? size.width - cell.minX + NookDesign.Spacing.md : -(cell.maxX + NookDesign.Spacing.md) }
                         .alignmentGuide(.top) { size in size.height / 2 - cell.midY }
                 }

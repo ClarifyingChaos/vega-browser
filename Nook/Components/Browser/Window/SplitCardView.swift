@@ -16,12 +16,12 @@ struct SplitCardView: View {
     var accentColor: Color = .blue
     
     private var currentTextColor: Color {
-        isTabHovered ? accentColor : .white
+        isTabHovered ? accentColor : .primary
     }
     
     var body: some View {
         ZStack {
-            VStack(spacing: 12) {
+            VStack(spacing: NookDesign.Spacing.lg) {
                 Image(systemName: icon)
                     .font(NookDesign.Font.heading)
                     .foregroundStyle(currentTextColor)
@@ -39,7 +39,7 @@ struct SplitCardView: View {
                 .opacity(0.3)
         }
         .frame(width: 237, height: 394)
-        .padding(8)
+        .padding(NookDesign.Spacing.md)
         .background(
             Color(currentTextColor)
                 .opacity(0.1)

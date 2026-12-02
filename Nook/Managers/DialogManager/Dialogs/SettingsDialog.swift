@@ -45,8 +45,8 @@ struct SettingsDialog: DialogPresentable {
 
     @ViewBuilder
     func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxl) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                 Text("Theme")
                     .font(NookDesign.Font.body)
                 VegaPicker("Theme", selection: $theme) {
@@ -57,7 +57,7 @@ struct SettingsDialog: DialogPresentable {
                 .vegaSegmented()
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                 Text("Font Size")
                     .font(NookDesign.Font.body)
                 HStack {
@@ -68,7 +68,7 @@ struct SettingsDialog: DialogPresentable {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
                 Toggle("Auto-save tabs", isOn: $autoSave)
                 Toggle("Enable notifications", isOn: $notifications)
             }

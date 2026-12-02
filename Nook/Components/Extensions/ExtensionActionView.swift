@@ -20,7 +20,7 @@ struct ExtensionActionView: View {
     @EnvironmentObject var browserManager: BrowserManager
     
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: NookDesign.Spacing.xs) {
             ForEach(extensions.filter { $0.isEnabled }, id: \.id) { ext in
                 ExtensionActionButton(ext: ext)
                     .environmentObject(browserManager)
