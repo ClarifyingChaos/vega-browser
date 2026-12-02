@@ -44,7 +44,7 @@ public struct TabFolderView: View {
         Button(action: {
             // Nothing stays selected out of sight.
             if isOpen { windowState.multiSelection.clear() }
-            withAnimation(NookDesign.Motion.spring) {
+            withAnimation(NookDesign.Motion.tabClose) {
                 tabs.toggleFolder(item.id)
             }
         }) {
@@ -53,7 +53,7 @@ public struct TabFolderView: View {
                     .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .semibold))
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .animation(NookDesign.Motion.standard, value: isOpen)
+                    .animation(NookDesign.Motion.tabClose, value: isOpen)
 
                 Image(systemName: isOpen ? "folder.fill" : "folder")
                     .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))

@@ -44,12 +44,6 @@ final class SidebarPiPController: PictureInPictureHolder {
         get { UserDefaults.standard.string(forKey: "sidebarPiP.floatOrigin").map(NSPointFromString) }
         set { UserDefaults.standard.set(newValue.map(NSStringFromPoint), forKey: "sidebarPiP.floatOrigin") }
     }
-    /// FORK: where a video goes when picture-in-picture starts: afloat (the default) or in the
-    /// sidebar. Docking it sets the sidebar, pulling it out sets afloat again.
-    private static var prefersFloat: Bool {
-        get { UserDefaults.standard.object(forKey: "sidebarPiP.prefersFloat") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "sidebarPiP.prefersFloat") }
-    }
     /// Bumped on every enter and exit, so a late script reply for an earlier video is dropped.
     @ObservationIgnored private var generation = 0
     /// Only the newest `next()` wait may act.
@@ -220,11 +214,10 @@ final class SidebarPiPController: PictureInPictureHolder {
         guard !isReady else { return followAll(webView) }
         Self.afterNextPresentation(of: webView) { [weak self] in
             guard let self, self.generation == generation else { return }
-            withAnimation(NookDesign.Motion.spring) { self.isReady = true }
+            // It always starts afloat, without showing in the sidebar first; docking one is for that one.
+            self.isReady = true
+            self.popOut(fromSidebar: false)
             self.followAll(webView)
-            // Starts afloat unless the person last put the video in the sidebar, and always with no sidebar to be in.
-            if self.windowState?.isSidebarVisible != true { self.popOut(remember: false) }
-            else if Self.prefersFloat, !self.isFloating { self.popOut() }
         }
     }
 
@@ -355,10 +348,9 @@ final class SidebarPiPController: PictureInPictureHolder {
     // MARK: - Floating
 
     /// Called mid-drag from the sidebar: the panel appears under the pointer and keeps following.
-    /// `remember` is false where the sidebar's going, not the person, floats it.
-    func popOut(remember: Bool = true) {
+    /// `fromSidebar` where it was seen docked: it moves from there.
+    func popOut(fromSidebar: Bool = true) {
         guard let webView, isReady, !isFloating else { return }
-        if remember { Self.prefersFloat = true }
         let size = CGSize(width: Self.lastFloatWidth, height: floatHeight(Self.lastFloatWidth))
         let mouse = NSEvent.mouseLocation
         var free = CGRect(origin: CGPoint(x: mouse.x - size.width / 2, y: mouse.y - size.height / 2), size: size)
@@ -380,9 +372,10 @@ final class SidebarPiPController: PictureInPictureHolder {
         // The icon sidebar's pop-up, where the video is leaving one. It goes at once: SwiftUI closes it only after the
         // drag, and until then its emptied box stayed on screen.
         let popup = webView.window.flatMap { $0 === windowState?.window ? nil : $0 }
-        let panel = SidebarPiPFloatPanel(contentRect: docked)
+        let start = fromSidebar || dragging ? docked : free
+        let panel = SidebarPiPFloatPanel(contentRect: start)
         panel.keepShape(of: call.isCall ? nil : aspect)
-        let root = FloatRootView(controller: self, frame: CGRect(origin: .zero, size: docked.size))
+        let root = FloatRootView(controller: self, frame: CGRect(origin: .zero, size: start.size))
         root.container.crop = videoRect
         root.isCall = call.isCall
         panel.contentView = root
@@ -414,7 +407,6 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// `remember` is false when the panel sits snapped in the dock box, which is not its place.
     func dock(remember: Bool = true) {
         guard isFloating, windowState?.isSidebarVisible == true else { return }
-        Self.prefersFloat = false
         closeFloat(remember: remember)
         isFloating = false
     }

@@ -28,7 +28,7 @@ public struct SettingsAppearanceTab: View {
             ?? spaces.first
     }
 
-    private var spaces: [SpaceRecord] { tabs.orderedSpaces.filter { !$0.isAgent } }
+    private var spaces: [SpaceRecord] { tabs.openSpaces.filter { !$0.isAgent } }
 
     /// Light or dark as the theme choice has it; System follows the Mac.
     private var shown: ColorScheme {
@@ -68,11 +68,6 @@ public struct SettingsAppearanceTab: View {
             // preview. None has a touch meaning.
             #if os(macOS)
             Section(dark ? "Dark sidebar" : "Light sidebar") {
-                if !settings.chromeGlass {
-                    // Below 0.4 the light ground is too pale for its white text.
-                    slider("Colour strength", dark ? $settings.sidebarStrengthDark : $settings.sidebarStrengthLight,
-                           in: dark ? 0...1 : 0.4...1)
-                }
                 VegaPicker("Material", selection: $settings.chromeGlass) {
                     Text("Standard").tag(false)
                     Text("Liquid Glass").tag(true)
@@ -81,8 +76,12 @@ public struct SettingsAppearanceTab: View {
                 if settings.chromeGlass {
                     slider("Frost", $settings.glassFrost)
                     slider("Glass colour", $settings.glassColour)
+                } else {
+                    // Below 0.4 the light ground is too pale for its white text.
+                    slider("Colour strength", dark ? $settings.sidebarStrengthDark : $settings.sidebarStrengthLight,
+                           in: dark ? 0...1 : 0.4...1)
+                    Toggle("Translucent space themes", isOn: $settings.themeTranslucency)
                 }
-                Toggle("Translucent space themes", isOn: $settings.themeTranslucency)
             }
 
             if let space {
@@ -124,7 +123,6 @@ public struct SettingsAppearanceTab: View {
         }
         .vegaSegmented()
         .formStyle(.vega)
-        .animation(NookDesign.Motion.standard, value: settings.chromeGlass)
     }
 
     private func slider(_ title: String, _ value: Binding<Double>, in range: ClosedRange<Double> = 0...1) -> some View {

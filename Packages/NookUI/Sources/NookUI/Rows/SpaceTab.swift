@@ -63,7 +63,7 @@ public struct SpaceTab: View {
     private var trailChevron: some View {
         let isOpen = tabs.isOpen(folder: item.id)
         return Button(action: {
-            withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) }
+            withAnimation(NookDesign.Motion.tabClose) { tabs.toggleFolder(item.id) }
         }) {
             NookSymbol("chevron.right", size: 15)
                 .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .medium))
@@ -228,7 +228,7 @@ public struct SpaceTab: View {
                 if compact, hasChildren {
                     let isOpen = tabs.isOpen(folder: item.id)
                     badge(isOpen ? "Hide Child Tabs" : "Show Child Tabs",
-                          action: { withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) } }) {
+                          action: { withAnimation(NookDesign.Motion.tabClose) { tabs.toggleFolder(item.id) } }) {
                         NookSymbol("chevron.right", size: 11).rotationEffect(.degrees(isOpen ? 90 : 0))
                     }
                 }

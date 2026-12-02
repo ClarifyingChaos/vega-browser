@@ -26,7 +26,7 @@ public struct SettingsGeneralTab: View {
 
     /// The profile of the window in front, else the first one.
     private var currentProfileID: UUID? {
-        tabs.windowRegistry.activeWindow.flatMap { tabs.profileID(of: $0) } ?? tabs.profiles.first?.id
+        tabs.windowRegistry.activeWindow.flatMap { tabs.profileID(of: $0) } ?? tabs.openProfiles.first?.id
     }
 
     public init() {}
@@ -47,22 +47,25 @@ public struct SettingsGeneralTab: View {
             #if os(macOS)
             // Each profile has its own Google account and sync, so these sections follow the profile picked here
             // (the window in front to begin with).
-            if tabs.profiles.count > 1 {
+            if tabs.openProfiles.count > 1 {
                 Section {
                     VegaPicker("Profile", selection: Binding(get: { accountProfile ?? currentProfileID }, set: { accountProfile = $0 })) {
-                        ForEach(tabs.profiles) { Text($0.name).tag(UUID?.some($0.id)) }
+                        ForEach(tabs.openProfiles) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
                     .vegaRow("Profile")
                 }
             }
-            Section {
-                GoogleAccountRow(profileID: accountProfile ?? currentProfileID)
-                    .id(accountProfile ?? currentProfileID)
-            } header: {
-                Text("Account")
+            // None with every profile locked; one picked earlier may have locked since.
+            if let shown = accountProfile.flatMap({ ProfileLock.shared.isLocked($0) ? nil : $0 }) ?? currentProfileID {
+                Section {
+                    GoogleAccountRow(profileID: shown)
+                        .id(shown)
+                } header: {
+                    Text("Account")
+                }
+                SyncSection(profileID: shown)
+                    .id(shown)
             }
-            SyncSection(profileID: accountProfile ?? currentProfileID)
-                .id(accountProfile ?? currentProfileID)
             #endif
 
             // FORK: grouped by what they are about, most-used first: search, tabs, startup, performance.

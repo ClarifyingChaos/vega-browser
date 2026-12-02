@@ -48,39 +48,42 @@ public struct SpaceChromeBackground: View {
             let twoTone = theme.points.count > 1
             LinearGradient(
                 colors: vivid ? vividStops(theme.points.map { SpaceTheme.puckColor($0, dark: false) }, dark: resolved.isDark,
-                                           // A space's intensity leans the chosen strength; 0.6, the default, leaves it.
-                                           lean: 0.7 + 0.5 * theme.intensity)
+                                           intensity: theme.intensity)
                     : resolved.stops.map(Color.init),
                 startPoint: twoTone ? .topLeading : .top,
                 endPoint: twoTone ? .bottomTrailing : .bottom)
                 // Intensity is how much of the desktop shows through, as in Arc.
-                // White text needs most of the light ground kept.
-                .opacity(!translucent ? 1 : max(vivid && !resolved.isDark ? 0.9 : 0,
-                                               NookDesign.Surface.themeTintOpacity(intensity: theme.intensity)))
-                .background {
-                    #if os(macOS)
-                    if translucent { BehindWindowBlur(isDark: resolved.isDark) }
-                    #endif
-                }
+                .modifier(Translucent(on: translucent, opacity: tintOpacity(theme.intensity, dark: resolved.isDark), isDark: resolved.isDark))
                 .overlay {
                     // Only when there is grain: an overlay blend is its own compositing pass every
                     // frame the window redraws, invisible or not.
                     if resolved.grain > 0.001 {
-                        FilmGrain(opacity: resolved.grain * NookDesign.Surface.themeGrainOpacity, overlay: resolved.overlay, blend: .normal)
+                        FilmGrain(opacity: resolved.grain * NookDesign.Surface.themeGrainOpacity(dark: resolved.isDark), overlay: resolved.overlay, blend: .normal)
                     }
                 }
         } else if vivid, let rgb = ThemeRGB(accent) {
             LinearGradient(colors: vividStops([rgb], dark: colorScheme == .dark), startPoint: .top, endPoint: .bottom)
+                .modifier(Translucent(on: translucent, opacity: tintOpacity(0.6, dark: colorScheme == .dark), isDark: colorScheme == .dark))
         } else {
             NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
         }
     }
 
+    /// How much of the sidebar's own colour stays over the desktop. The light ground keeps more, for its text.
+    private func tintOpacity(_ intensity: Double, dark: Bool) -> Double {
+        guard vivid else { return NookDesign.Surface.themeTintOpacity(intensity: intensity) }
+        return dark ? 0.25 + 0.35 * intensity : 0.55 + 0.25 * intensity
+    }
+
     /// One colour shades from top to bottom; several give a stop each. An inactive window fades a little.
-    private func vividStops(_ colours: [ThemeRGB], dark: Bool, lean: Double = 1) -> [Color] {
-        let chosen = (dark ? settings.sidebarStrengthDark : settings.sidebarStrengthLight) * lean
+    /// A space's intensity runs from no colour, through the chosen strength at its default of 0.6, to all of it. It takes the
+    /// ground lighter or darker too: a grey space has no colour to add.
+    private func vividStops(_ colours: [ThemeRGB], dark: Bool, intensity: Double = 0.6) -> [Color] {
+        let base = dark ? settings.sidebarStrengthDark : settings.sidebarStrengthLight
+        let lean = (intensity - 0.6) / (intensity < 0.6 ? 0.6 : 0.4)
+        let chosen = lean < 0 ? base * (1 + lean) : base + (1 - base) * lean
         let strength = min(1, max(0, chosen - (isActive ? 0 : 0.2)))
-        let grounds = colours.map { Color($0).ground(dark: dark, strength: strength) }
+        let grounds = colours.map { Color($0).ground(dark: dark, strength: strength, depth: lean) }
         return grounds.count == 1 ? [grounds[0], grounds[0]] : grounds
     }
 
@@ -90,13 +93,30 @@ public struct SpaceChromeBackground: View {
         let colors = resolved?.stops.map(Color.init) ?? [accent, accent.opacity(0.6)]
         let isDark = resolved?.isDark ?? (colorScheme == .dark)
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            .opacity(0.08 + 0.62 * settings.glassColour)
+            // 0.6, the default intensity, leaves the strength chosen in Settings.
+            .opacity(min(1, (0.08 + 0.62 * settings.glassColour) * (0.4 + (theme?.intensity ?? 0.6))))
             .background {
                 #if os(macOS)
                 ZStack {
                     BehindWindowBlur(isDark: isDark)
                     (isDark ? Color.black : Color.white).opacity(0.05 + 0.55 * settings.glassFrost)
                 }
+                #endif
+            }
+    }
+}
+
+/// The desktop, blurred, showing through.
+private struct Translucent: ViewModifier {
+    let on: Bool
+    let opacity: Double
+    let isDark: Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(on ? opacity : 1)
+            .background {
+                #if os(macOS)
+                if on { BehindWindowBlur(isDark: isDark) }
                 #endif
             }
     }

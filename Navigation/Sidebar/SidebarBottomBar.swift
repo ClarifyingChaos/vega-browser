@@ -42,6 +42,13 @@ struct SidebarBottomBar: View {
                 .nookSidebarIconButtons()
                 .accessibilityLabel("Toggle AI Assistant")
                 .vegaHelp(browserManager.named("Toggle AI Assistant", .toggleAIAssistant))
+                .vegaContextMenu {
+                    Button(windowState.isSidebarAIChatVisible ? "Hide Chat" : "Show Chat") { browserManager.toggleAISidebar(for: windowState) }
+                        .vegaShortcut("toggle_ai_assistant")
+                    Button(nookSettings.aiChatFloating ? "Dock as a Sidebar" : "Float over the Page") { nookSettings.aiChatFloating.toggle() }
+                    VegaMenuDivider()
+                    Button("AI Settings…") { browserManager.openSettings(tab: .ai) }
+                }
             }
 
             if windowState.isIncognito {
@@ -75,6 +82,7 @@ struct SidebarBottomBar: View {
                 isMenuButtonHovered = isHovered
                 onMenuHover(isHovered)
             }
+            .vegaContextMenu { LibraryMenu().environmentObject(browserManager).environment(windowState) }
             // Arc's hint beside the button: where it leads.
             .overlay(alignment: .leading) {
                 if isMenuButtonHovered {
@@ -108,6 +116,26 @@ struct SidebarBottomBar: View {
             AnimatedIcon("plus-to-x", fallback: "plus", holdWhileHovered: true)
         }
         .nookSidebarIconButtons()
+    }
+}
+
+/// The Library button's right-click menu: straight to one of its pages.
+struct LibraryMenu: View {
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+
+    private static let pages: [(title: String, page: NookWeb.SidebarMenuTab)] = [
+        ("Media", .media), ("Downloads", .downloads), ("Easels", .easels), ("Spaces", .spaces),
+        ("Archived Tabs", .archive), ("History", .history),
+    ]
+
+    var body: some View {
+        ForEach(Self.pages, id: \.page) { entry in
+            Button(entry.title) {
+                windowState.sidebarMenuSelectedTab = entry.page
+                LibraryMotion.present(windowState)
+            }
+        }
     }
 }
 

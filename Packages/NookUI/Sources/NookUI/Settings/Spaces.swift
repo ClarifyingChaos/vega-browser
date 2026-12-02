@@ -46,7 +46,7 @@ public struct SpacesSettingsView: View {
 
     public init() {}
 
-    private var spaces: [SpaceRecord] { tabs.orderedSpaces.filter { !$0.isAgent } }
+    private var spaces: [SpaceRecord] { tabs.openSpaces.filter { !$0.isAgent } }
 
     public var body: some View {
         Form {
@@ -88,7 +88,7 @@ public struct SpacesSettingsView: View {
                 ForEach(tabs.profiles, id: \.rowKey) { profile in
                     profileRow(profile)
                     // A row of its own: beside the name it squeezed the field into a column.
-                    if tabs.profiles.count > 1 { ExtensionSetPicker(profile: profile.id) }
+                    if tabs.profiles.count > 1 { ExtensionSetPicker(profile: profile.id).disabled(ProfileLock.shared.isLocked(profile.id)) }
                 }
                 Button("Add Profile\u{2026}", nookIcon: "plus") { newProfileName = ""; addingProfile = true }
             } header: {
@@ -103,7 +103,7 @@ public struct SpacesSettingsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                             Text(Self.title(for: backup))
-                            Text("\(backup.spaceNames.count) \(backup.spaceNames.count == 1 ? "space" : "spaces") · \(backup.tabCount) tabs · \(backup.spaceNames.prefix(4).joined(separator: ", "))\(backup.spaceNames.count > 4 ? "…" : "")")
+                            Text(ProfileLock.shared.anyLocked ? "\(backup.tabCount) tabs" : "\(backup.spaceNames.count) \(backup.spaceNames.count == 1 ? "space" : "spaces") · \(backup.tabCount) tabs · \(backup.spaceNames.prefix(4).joined(separator: ", "))\(backup.spaceNames.count > 4 ? "…" : "")")
                                 .font(NookDesign.Font.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -141,7 +141,7 @@ public struct SpacesSettingsView: View {
                     dataSize: stats[profile.id],
                     rename: { tabs.renameProfile(profile.id, to: $0) },
                     clearData: { Task { await clearData(profile) } },
-                    others: tabs.profiles.filter { $0.id != profile.id },
+                    others: tabs.openProfiles.filter { $0.id != profile.id },
                     delete: { target in
                         // Its spaces join `target`; moving the last one out deletes this profile's data.
                         for space in profile.spaceIDs { tabs.setProfile(space, to: target) }
@@ -207,7 +207,7 @@ public struct SpacesSettingsView: View {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(profile.name)
                     .font(NookDesign.Font.body)
-                Text("\(count) \(count == 1 ? "space" : "spaces")")
+                Text(ProfileLock.shared.isLocked(profile.id) ? "Locked" : "\(count) \(count == 1 ? "space" : "spaces")")
                     .font(NookDesign.Font.secondary)
                     .foregroundStyle(.secondary)
             }
@@ -222,6 +222,8 @@ public struct SpacesSettingsView: View {
             .foregroundStyle(.secondary)
             .vegaHelp("Profile Details")
             .accessibilityLabel("Details for \(profile.name)")
+            // Locked: its window asks for the password first.
+            .disabled(ProfileLock.shared.isLocked(profile.id))
         }
     }
 
@@ -232,7 +234,7 @@ public struct SpacesSettingsView: View {
             get: { current?.id },
             set: { move(space.id, to: $0, from: current) }
         )) {
-            ForEach(tabs.profiles) { profile in
+            ForEach(tabs.openProfiles) { profile in
                 Text(profile.name).tag(UUID?.some(profile.id))
             }
             Divider()
@@ -388,7 +390,7 @@ public struct SpacesSettingsView: View {
     // MARK: - Data
 
     private func refreshStats() async {
-        for summary in tabs.profiles {
+        for summary in tabs.openProfiles {
             guard let space = summary.spaceIDs.first, let profile = tabs.profile(forSpace: space) else { continue }
             await profile.refreshDataStoreStats()
             stats[summary.id] = profile.estimatedDataSize
@@ -444,10 +446,13 @@ private struct ProfileDetailsSheet: View {
     @State private var choosingPicture = false
     @State private var moveTo: UUID?
 
+    @State private var settingPassword = false
+    @State private var turningOff = false
+    private var lock: ProfileLock { .shared }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Header: the avatar over the name and a quiet summary, centred as every dialog is.
-            VStack(spacing: NookDesign.Spacing.sm) {
+            HStack(spacing: NookDesign.Spacing.lg) {
                 // The picture is the button that changes it, as in Chrome and System Settings.
                 Button { choosingPicture = true } label: {
                     ProfileAvatarView(id: profile.id, size: 48)
@@ -465,19 +470,14 @@ private struct ProfileDetailsSheet: View {
                 #if os(macOS)
                 .vegaPopover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
                 #endif
-                VStack(spacing: NookDesign.Spacing.xxs) {
-                    Text(name.isEmpty ? profile.name : name)
-                        .font(NookDesign.Font.ui(15, .semibold))
-                    Text("Profile")
-                        .font(NookDesign.Font.secondary)
-                        .foregroundStyle(.secondary)
-                }
+                TextField("Name", text: $name)
+                    .font(NookDesign.Font.ui(15, .semibold))
+                    .textFieldStyle(.vega)
             }
-            .padding(.top, NookDesign.Spacing.xxl)
+            .padding([.top, .horizontal], NookDesign.Spacing.xl)
 
             Form {
                 Section {
-                    TextField("Name", text: $name)
                     LabeledContent("Used by") {
                         Text("\(spaceNames.count) \(spaceNames.count == 1 ? "space" : "spaces")")
                             .vegaHelp(spaceNames.joined(separator: ", "))
@@ -493,7 +493,18 @@ private struct ProfileDetailsSheet: View {
                         Spacer(minLength: NookDesign.Spacing.lg)
                         Button("Clear…") { confirmingClear = true }
                     }
-                    .padding(.vertical, NookDesign.Spacing.xxs)
+                }
+                Section("Password") {
+                    Toggle("Ask for a password", isOn: Binding(get: { lock.hasPassword(profile.id) }, set: {
+                        if $0 { settingPassword = true } else { turningOff = true }
+                    }))
+                    if lock.hasPassword(profile.id) {
+                        VegaPicker("Lock again", selection: Binding(get: { lock.relock(profile.id) }, set: { lock.setRelock($0, for: profile.id) })) {
+                            ForEach(ProfileLock.Relock.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .vegaRow("Lock again")
+                        LabeledContent("Password") { Button("Change…") { settingPassword = true } }
+                    }
                 }
             }
             .formStyle(.vegaDialog)
@@ -503,12 +514,14 @@ private struct ProfileDetailsSheet: View {
                 if !others.isEmpty {
                     Button("Delete Profile\u{2026}", role: .destructive) { moveTo = others.first?.id; confirmingDelete = true }
                 }
+                Spacer(minLength: NookDesign.Spacing.md)
                 Button("Done") { commit(); done() }
                     .keyboardShortcut(.defaultAction)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(NookDesign.Spacing.xl)
         }
+        .vegaSheet(isPresented: $settingPassword) { ProfilePasswordSheet(profile: profile, turningOff: false) { settingPassword = false } }
+        .vegaSheet(isPresented: $turningOff) { ProfilePasswordSheet(profile: profile, turningOff: true) { turningOff = false } }
         .frame(width: 460)
         .onAppear {
             name = profile.name
@@ -551,6 +564,76 @@ private struct ProfileDetailsSheet: View {
     }
 }
 
+
+/// Sets, changes or turns off a profile's password; the current one is asked for first.
+private struct ProfilePasswordSheet: View {
+    let profile: ProfileSummary
+    let turningOff: Bool
+    let done: () -> Void
+    @State private var current = ""
+    @State private var new = ""
+    @State private var again = ""
+    @State private var message = ""
+    @State private var working = false
+
+    private var hasOne: Bool { ProfileLock.shared.hasPassword(profile.id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(turningOff ? "Turn Off Password" : hasOne ? "Change Password" : "Set a Password").font(NookDesign.Font.title)
+            Text(turningOff ? "Anyone using this Mac account can then open \u{201C}\(profile.name)\u{201D}."
+                 : "If you forget it, your Mac password can remove it. It does not encrypt files on this Mac.")
+                .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, NookDesign.Spacing.xs)
+            Form {
+                Section {
+                    if hasOne { field("Current", $current) }
+                    if !turningOff {
+                        field("New", $new)
+                        field("New again", $again)
+                    }
+                }
+            }
+            .formStyle(.vegaDialog)
+            Text(message).font(NookDesign.Font.secondary).foregroundStyle(.red).frame(height: 16).padding(.top, NookDesign.Spacing.md)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: done).keyboardShortcut(.cancelAction)
+                Button(turningOff ? "Turn Off" : "Save", action: save).keyboardShortcut(.defaultAction).disabled(working)
+            }
+            .padding(.top, NookDesign.Spacing.md)
+        }
+        .padding(NookDesign.Spacing.xl)
+        .frame(width: 420)
+    }
+
+    private func field(_ title: String, _ text: Binding<String>) -> some View {
+        LabeledContent(title) { SecureField(title, text: text).labelsHidden().frame(width: 220) }
+    }
+
+    private func save() {
+        guard !working else { return }
+        if !turningOff {
+            guard new.count >= ProfileLock.minimumLength else { message = "Use at least \(ProfileLock.minimumLength) characters"; return }
+            guard new == again else { message = "The two do not match"; return }
+        }
+        working = true
+        Task {
+            defer { working = false }
+            let lock = ProfileLock.shared
+            if hasOne {
+                switch await lock.check(current, for: profile.id) {
+                case .ok: break
+                case .wrong: message = "Wrong current password"; return
+                case .wait(let seconds): message = "Too many tries. Wait \(seconds) seconds."; return
+                }
+            }
+            if turningOff { lock.remove(profile.id); done(); return }
+            if await lock.setPassword(new, for: profile.id) { done() } else { message = "The Keychain did not save it. Try again." }
+        }
+    }
+}
 
 /// A press shrinks the control a little at once and lets go with a spring: feedback on touch-down, not on release.
 private struct PressScaleStyle: ButtonStyle {

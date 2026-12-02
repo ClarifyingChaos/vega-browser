@@ -29,11 +29,16 @@ public class WindowRegistry {
     /// ID of the currently focused window (the only thing we actually observe)
     public var activeWindowId: UUID?
 
-    /// The currently focused window state (computed, not observed)
+    /// The currently focused window state (computed, not observed). None while that window is locked, so no menu
+    /// command or shortcut reaches what is in it.
     public var activeWindow: BrowserWindowState? {
-        guard let id = activeWindowId else { return nil }
-        return _windows[id]
+        guard let id = activeWindowId, let window = _windows[id], !isLocked(window) else { return nil }
+        return window
     }
+
+    /// Whether a window's profile is locked (set by whoever knows the profiles).
+    @ObservationIgnored
+    public var isLocked: (BrowserWindowState) -> Bool = { _ in false }
 
     /// The last-used regular window. Private-window activation never replaces this choice.
     public var mostRecentRegularWindow: BrowserWindowState? {

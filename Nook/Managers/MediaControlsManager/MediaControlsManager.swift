@@ -59,7 +59,7 @@ final class MediaControlsManager {
         guard let browserManager = browserManager else {
             return nil
         }
-        let allTabs = browserManager.tabs.sessions
+        let allTabs = browserManager.tabs.sessions.filter { !browserManager.tabs.isLocked(item: $0.itemID) }
 
         for tab in allTabs {
             let isMediaHost = Self.isMediaHostURL(tab.url)

@@ -103,7 +103,7 @@ struct TaskManagerView: View {
 
     private func refresh() {
         let tabs = browserManager.tabs
-        let sessions = tabs.sessions
+        let sessions = tabs.sessions.filter { !tabs.isLocked(item: $0.itemID) }
         let pids = sessions.map(\.webProcessID)
         var perPID: [Int32: Int] = [:]
         for pid in pids where pid > 0 { perPID[pid, default: 0] += 1 }

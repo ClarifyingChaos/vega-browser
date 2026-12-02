@@ -142,7 +142,7 @@ struct SpaceCreationSidebar: View {
             Text("Profile")
             Spacer(minLength: 0)
             VegaMenu {
-                ForEach(tabs.profiles) { profile in
+                ForEach(tabs.openProfiles) { profile in
                     Button(profile.name) { loginsFrom = profile.spaceIDs.first }
                 }
                 VegaMenuDivider()

@@ -18,6 +18,8 @@ import NookWeb
 struct IconSidebar: View {
     @Environment(\.self) private var environment
     let onNewSpace: () -> Void
+    /// The menu on the list's empty part.
+    let listMenu: () -> AnyView
 
     @EnvironmentObject private var browserManager: BrowserManager
     @EnvironmentObject private var hoverManager: HoverSidebarManager
@@ -32,7 +34,7 @@ struct IconSidebar: View {
 
     /// Room for the three window buttons stacked at the top (14 pt each, 11 pt apart, from 16 pt down).
     private static let buttonsHeight: CGFloat = 82
-    fileprivate static let flyoutWidth: CGFloat = 247   // the full sidebar's default width, for its rows
+    static let flyoutWidth: CGFloat = 247   // the full sidebar's default width, for its rows
     private static let flyoutHeight: CGFloat = 420
     private static let favoriteWidth: CGFloat = 48
 
@@ -44,11 +46,6 @@ struct IconSidebar: View {
     /// The last background page heard playing, so its controls stay after a pause.
     @State private var mediaID: UUID?
     @State private var swipe = SwipeWatch()
-    /// Where the pointer is while recent downloads hang off the Library cell.
-    @State private var isOverLibrary = false
-    @State private var isOverDownloads = false
-    @State private var isOverFavorites = false
-    @State private var isOverFavoritesList = false
     @ObservedObject private var drag = NookDragSessionManager.shared
 
     var body: some View {
@@ -118,12 +115,13 @@ struct IconSidebar: View {
             dropCell("Favorites", zone: .favorites(spaceID: spaceID), drop: { id in
                 dropGroup(id) { tabs.dropOnFavorites(id, spaceID: spaceID, index: items.count) }
             }) {
-                // The pointer opens and closes the list; the click is for the keyboard and VoiceOver.
+                // The pointer opens the list and its pop-up follows it; the click is for the keyboard and VoiceOver.
                 IconCell(title: "Favorites", selected: shown != nil, labelled: false, action: { flyout = .favorites }) {
                     FourSparkles().frame(width: FourSparkles.side, height: FourSparkles.side)
                 }
             }
-            .onHoverTracking { isOverFavorites = $0; showFavorites() }
+            .onHoverTracking { if $0, flyout == nil { flyout = .favorites } }
+            .vegaContextMenu { AddToFavoritesItem(spaceID: spaceID).environment(windowState).environment(tabs) }
             .sidebarPopup(isPresented: presenting(.favorites), tint: panel, staysOpen: true) {
                 // As wide as its tiles, so the space around them is the same on both sides.
                 let columns = items.isEmpty ? 4 : min(4, max(items.count, 2))
@@ -157,14 +155,7 @@ struct IconSidebar: View {
                         .environment(tabs)
                     }
                 }
-                .onHoverTracking(always: true) { isOverFavoritesList = $0; showFavorites() }
             }
-        }
-    }
-
-    private func showFavorites() {
-        showOnHover(.favorites, over: isOverFavorites || isOverFavoritesList, allowed: true, closesAfter: .milliseconds(150)) {
-            isOverFavorites || isOverFavoritesList
         }
     }
 
@@ -173,6 +164,7 @@ struct IconSidebar: View {
     /// The full sidebar's own list, so order, selecting, dragging and its menus are the same.
     private func list(of spaceID: UUID) -> some View {
         SpaceView(spaceID: spaceID, isActive: true, isSidebarHovered: .constant(false), isCompact: true, onNewSpace: onNewSpace)
+            .vegaContextMenu { listMenu() }
             // Soft ends, so a cut-off icon reads as more to scroll.
             .mask {
                 VStack(spacing: 0) {
@@ -219,6 +211,7 @@ struct IconSidebar: View {
         // The controls show for the media sites alone, as in the full sidebar.
         tabs.sessions.first {
             ($0.hasPlayingAudio || $0.hasPlayingVideo) && $0.itemID != windowState.selectedItemID && MediaControlsManager.isMediaHostURL($0.url)
+                && !tabs.isLocked(item: $0.itemID)
         }?.itemID
     }
 
@@ -308,7 +301,7 @@ struct IconSidebar: View {
         }
     }
 
-    /// The Library, with the full bottom bar's menu on a right click, its download ring, and recent downloads and media on hover.
+    /// The Library, its pages on a right click, its download ring, and recent downloads and media on hover.
     private var library: some View {
         let downloading = !browserManager.downloadManager.activeDownloads.isEmpty
         let hasDownloads = !browserManager.downloadManager.recentDownloads.isEmpty
@@ -321,54 +314,19 @@ struct IconSidebar: View {
         }
         .anchorPreference(key: DownloadsButtonAnchorKey.self, value: .bounds) { $0 }
         .onHoverTracking {
-            isOverLibrary = $0
-            if $0 { CaptureLibrary.shared.prepareRecent() }
-            showDownloads()
+            guard $0 else { return }
+            CaptureLibrary.shared.prepareRecent()
+            // Not over the Library itself: a click opens it with the pointer still on the cell.
+            if flyout == nil, hasDownloads, !windowState.isSidebarMenuVisible { flyout = .downloads }
         }
         .sidebarPopup(isPresented: Binding(get: { flyout == .downloads }, set: { if !$0, flyout == .downloads { flyout = nil } }),
                       tint: panel, staysOpen: true) {
             SidebarMenuHoverDownloads(isVisible: true)
                 .padding(.vertical, NookDesign.Spacing.md)
                 .frame(width: Self.flyoutWidth)
-                .onHoverTracking(always: true) { isOverDownloads = $0; showDownloads() }
                 .environmentObject(browserManager)
         }
-        .vegaContextMenu {
-            Group {
-                if settings.showAIAssistant {
-                    Button("Toggle AI Assistant", nookIcon: "message") { browserManager.toggleAISidebar(for: windowState) }
-                        .vegaShortcut("toggle_ai_assistant")
-                    VegaMenuDivider()
-                }
-                CreateMenuItems(onNewSpace: onNewSpace)
-            }
-            .environmentObject(browserManager)
-            .environment(windowState)
-            .environment(tabs)
-            .environment(commandPalette)
-        }
-    }
-
-    private func showDownloads() {
-        // Not over the Library itself: a click opens it with the pointer still on the cell.
-        showOnHover(.downloads, over: isOverLibrary || isOverDownloads,
-                    allowed: !windowState.isSidebarMenuVisible && !browserManager.downloadManager.recentDownloads.isEmpty) {
-            isOverLibrary || isOverDownloads
-        }
-    }
-
-    /// Open while the pointer is on the cell or its list, and a moment after, to cross between them. A held button
-    /// keeps it, as something is being dragged out, and so does a menu opened from it.
-    private func showOnHover(_ which: Flyout, over: Bool, allowed: Bool, closesAfter: Duration = .milliseconds(400),
-                             still: @escaping @MainActor () -> Bool) {
-        if over {
-            if flyout == nil, allowed { flyout = which }
-            return
-        }
-        Task { @MainActor in
-            repeat { try? await Task.sleep(for: closesAfter) } while NSEvent.pressedMouseButtons != 0 || VegaAppKitMenu.isOpen
-            if !still(), flyout == which { flyout = nil }
-        }
+        .vegaContextMenu { LibraryMenu().environmentObject(browserManager).environment(windowState) }
     }
 
     /// The next space (or the one before); pulling back past the first opens the Library.
@@ -395,13 +353,21 @@ struct IconSidebar: View {
             }
             .spaceMenu(space)
             .beside(tint: panel, isPresented: presenting(.spaces), onRight: onRight) {
-                flyoutList(title: "Spaces") {
+                flyoutList {
+                    if !windowState.isIncognito, tabs.profiles.count > 1 {
+                        ProfileRows(done: { flyout = nil })
+                            .environmentObject(browserManager)
+                            .environment(windowState)
+                            .environment(tabs)
+                        VegaMenuDivider()
+                    }
+                    FlyoutTitle("Spaces")
                     ForEach(tabs.switchableSpaces(for: windowState), id: \.id) { other in
                         FlyoutButton(selected: other.id == space.id, action: {
                             flyout = nil
                             withAnimation(NookDesign.Motion.standard) { tabs.setSpace(other.id, in: windowState) }
                         }) {
-                            flyoutRow(other.name) { SpaceIcon(other.icon).foregroundStyle(other.accentColor) }
+                            FlyoutRow(other.name) { SpaceIcon(other.icon).foregroundStyle(other.accentColor) }
                         }
                         .spaceMenu(other)
                         .environment(windowState)
@@ -409,7 +375,7 @@ struct IconSidebar: View {
                     }
                     if !windowState.isIncognito {
                         FlyoutButton(action: { flyout = nil; onNewSpace() }) {
-                            flyoutRow("New Space") { NookSymbol("plus.circle", size: NookDesign.Size.favicon) }
+                            FlyoutRow("New Space") { NookSymbol("plus.circle", size: NookDesign.Size.favicon) }
                         }
                     }
                 }
@@ -439,26 +405,9 @@ struct IconSidebar: View {
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
     }
 
-    private func flyoutRow<Icon: View>(_ title: String, @ViewBuilder icon: () -> Icon) -> some View {
-        HStack(spacing: NookDesign.Tab.iconInset) {
-            icon().frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
-            Text(title).font(NookDesign.Font.body).lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, NookDesign.Tab.iconInset)
-        .padding(.trailing, NookDesign.Tab.textInset)
-        .frame(height: NookDesign.Tab.height)
-    }
-
-    /// A list, titled where its rows need it, that scrolls only when it is taller than its limit.
-    private func flyoutList<Rows: View>(title: String? = nil, width: CGFloat = IconSidebar.flyoutWidth, @ViewBuilder rows: () -> Rows) -> some View {
+    /// A list that scrolls only when it is taller than its limit.
+    private func flyoutList<Rows: View>(width: CGFloat = IconSidebar.flyoutWidth, @ViewBuilder rows: () -> Rows) -> some View {
         let content = VStack(alignment: .leading, spacing: NookDesign.Spacing.rowGap) {
-            if let title {
-                Text(title).font(NookDesign.Font.captionStrong).foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, NookDesign.Tab.iconInset)
-                    .padding(.bottom, NookDesign.Spacing.xs)
-            }
             rows()
         }
         .padding(NookDesign.Spacing.md)
@@ -556,6 +505,96 @@ private struct FlyoutButton<Label: View>: View {
         .buttonStyle(.plain)
         .onHoverTracking { isHovering = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// What such a row holds.
+private struct FlyoutRow<Icon: View>: View {
+    let title: String
+    let end: String?
+    let icon: Icon
+
+    init(_ title: String, end: String? = nil, @ViewBuilder icon: () -> Icon) {
+        self.title = title
+        self.end = end
+        self.icon = icon()
+    }
+
+    var body: some View {
+        HStack(spacing: NookDesign.Tab.iconInset) {
+            icon.frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+            Text(title).font(NookDesign.Font.body).lineLimit(1)
+            Spacer(minLength: 0)
+            if let end { Text(end).font(NookDesign.Font.caption).foregroundStyle(.secondary).fixedSize() }
+        }
+        .padding(.leading, NookDesign.Tab.iconInset)
+        .padding(.trailing, NookDesign.Tab.textInset)
+        .frame(height: NookDesign.Tab.height)
+    }
+}
+
+private struct FlyoutTitle: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).font(NookDesign.Font.captionStrong).foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, NookDesign.Tab.iconInset)
+            .padding(.bottom, NookDesign.Spacing.xs)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The profiles, the window's own chosen. Another opens in its own window, so sign-ins never mix in one.
+private struct ProfileRows: View {
+    let done: () -> Void
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(TabsController.self) private var tabs
+
+    var body: some View {
+        let own = tabs.profileID(of: windowState)
+        FlyoutTitle("Profile")
+        ForEach(tabs.profiles) { profile in
+            FlyoutButton(selected: profile.id == own, action: {
+                done()
+                if profile.id != own { browserManager.openWindow(forProfile: profile.id) }
+            }) {
+                FlyoutRow(profile.name, end: profile.id == own ? nil : "Opens window") {
+                    ProfileAvatarView(id: profile.id, size: NookDesign.Size.favicon)
+                }
+            }
+        }
+        FlyoutButton(action: { done(); browserManager.openSettings(tab: .spaces) }) {
+            FlyoutRow("Manage Profiles…") { NookSymbol("gearshape", size: NookDesign.Size.favicon) }
+        }
+    }
+}
+
+/// The full sidebar's profile picture, in its title row. Not there with one profile or in a private window.
+struct ProfileButton: View {
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(TabsController.self) private var tabs
+    @State private var open = false
+
+    var body: some View {
+        if !windowState.isIncognito, tabs.profiles.count > 1, let own = tabs.profileID(of: windowState) {
+            let name = tabs.profiles.first { $0.id == own }?.name ?? ""
+            Button { open.toggle() } label: { ProfileAvatarView(id: own, size: 20) }
+                .nookSidebarIconButtons(size: 24)
+                .accessibilityLabel("Profile: \(name)")
+                .vegaHelp("Profile: \(name)")
+                .vegaPopover(isPresented: $open) {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.rowGap) { ProfileRows(done: { open = false }) }
+                        .padding(NookDesign.Spacing.md)
+                        .frame(width: IconSidebar.flyoutWidth)
+                        .environmentObject(browserManager)
+                        .environment(windowState)
+                        .environment(tabs)
+                }
+        }
     }
 }
 
@@ -668,6 +707,8 @@ struct IconSidebarLabelOverlay: View {
                         .alignmentGuide(.leading) { size in onRight ? size.width - cell.minX + NookDesign.Spacing.md : -(cell.maxX + NookDesign.Spacing.md) }
                         .alignmentGuide(.top) { size in size.height / 2 - cell.midY }
                 }
+                // It stands still while what is beside it opens and closes.
+                .transaction { $0.animation = nil }
             }
         }
         .ignoresSafeArea()

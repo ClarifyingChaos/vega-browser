@@ -424,7 +424,8 @@ public enum NookDesign {
                 Color(hex: "#0D1A38"), Color(hex: "#0A142C"), Color(hex: "#060D1F"),
             ])
         public static let grainOpacity: Double = 0.08         // film grain over a fixed backdrop
-        public static let themeGrainOpacity: Double = 0.4     // a space theme's noise at the knob's maximum
+        /// A space theme's noise at the knob's maximum: as faint as Arc's, about 6% of the ground's own brightness.
+        public static func themeGrainOpacity(dark: Bool) -> Double { dark ? 0.06 : 0.14 }
         /// A space theme's color over the blurred desktop: mostly see-through at the slider's
         /// left end, nearly solid at its right.
         public static func themeTintOpacity(intensity: Double) -> Double { 0.3 + 0.62 * intensity }

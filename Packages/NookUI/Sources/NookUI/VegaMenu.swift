@@ -112,6 +112,16 @@ public extension View {
         contextMenu(menuItems: content)
         #endif
     }
+
+    /// No menu here unless something inside has its own: keeps the menu of what is behind from showing.
+    @ViewBuilder
+    func vegaNoContextMenu() -> some View {
+        #if os(macOS)
+        overlay(ContextRegion(anchor: MenuAnchor(), open: nil).accessibilityHidden(true))
+        #else
+        self
+        #endif
+    }
 }
 
 #if os(macOS)
@@ -142,6 +152,7 @@ public enum VegaAppKitMenu {
     /// False with VoiceOver or Switch Control on, which get macOS's own menus.
     /// Whether a Vega menu is on screen.
     public static var isOpen: Bool { MenuLevel.isOpen }
+    public static func close() { MenuLevel.closeOpen() }
 
     public static var isUsed: Bool {
         !NSWorkspace.shared.isVoiceOverEnabled && !NSWorkspace.shared.isSwitchControlEnabled
@@ -295,13 +306,15 @@ private struct ContextMenuModifier<Menu: View>: ViewModifier {
 
 private struct ContextRegion: NSViewRepresentable {
     let anchor: MenuAnchor
-    let open: () -> AnyView
+    /// Nil opens nothing.
+    let open: (() -> AnyView)?
 
     func makeNSView(context: Context) -> Region { Region() }
     func updateNSView(_ view: Region, context: Context) {
         anchor.view = view
         anchor.environment = context.environment
         view.show = { [anchor] window, point in
+            guard let open else { return }
             MenuLevel.show(open(), environment: anchor.environment, in: window, at: .pointer(point))
         }
     }
@@ -395,6 +408,7 @@ final class MenuLevel {
     private static weak var root: MenuLevel?
     private static var held: MenuLevel?
     static var isOpen: Bool { held != nil }
+    static func closeOpen() { root?.close() }
 
     static func show(_ content: AnyView, environment: EnvironmentValues, in window: NSWindow, at place: MenuPlacement) {
         root?.close()

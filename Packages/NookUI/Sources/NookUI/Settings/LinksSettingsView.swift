@@ -70,7 +70,7 @@ public struct LinksSettingsView: View {
         .formStyle(.vega)
         .vegaSheet(isPresented: $showingAddSheet) {
             RuleEditSheet(
-                spaces: tabs.orderedSpaces.filter { !$0.isAgent },
+                spaces: tabs.openSpaces.filter { !$0.isAgent },
                 rules: nookSettings.siteRoutingRules,
                 onSave: { rule in
                     siteRouting?.addRule(rule)
@@ -79,7 +79,7 @@ public struct LinksSettingsView: View {
         }
         .vegaSheet(item: $editingRule) { rule in
             RuleEditSheet(
-                spaces: tabs.orderedSpaces.filter { !$0.isAgent },
+                spaces: tabs.openSpaces.filter { !$0.isAgent },
                 rules: nookSettings.siteRoutingRules,
                 existingRule: rule,
                 onSave: { updated in

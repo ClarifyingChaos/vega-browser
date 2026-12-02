@@ -65,6 +65,7 @@ enum PaletteCommands {
             .init(id: "sync", title: "Sync Settings", symbol: "arrow.triangle.2.circlepath", keywords: ["icloud", "google"]) { m, _ in m.openSettings(tab: .general) },
             .init(id: "permissions", title: "Site Permissions", symbol: "checkmark.shield", keywords: ["camera", "microphone", "location"]) { m, _ in m.openSettings(tab: .privacy) },
             .init(id: "tour", title: "Feature Tour", symbol: "sparkles.tv", keywords: ["help", "what's new"]) { m, _ in m.showFeatureTour() },
+            .init(id: "palette.center", title: "Move Command Bar to Center", symbol: "viewfinder", keywords: ["reset", "position"]) { _, _ in CommandPalette.moveToCenter() },
             .init(id: "updates", title: "Check for Updates", symbol: "arrow.down.app") { m, _ in m.appDelegate?.updaterController.checkForUpdates(nil) },
         ]
         // Pages on your other Macs, so "office" or a page's name finds them too.

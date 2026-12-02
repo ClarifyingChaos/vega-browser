@@ -14,16 +14,11 @@ import NookUI
 import NookSettings
 
 struct SpaceSwitcherTitle: View {
-    @Environment(\.nookSidebarPalette) private var palette
     @Environment(TabsController.self) private var tabs
-    @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
-    @Environment(\.nookSettings) private var nookSettings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
-    @State private var isHovering = false
 
     let spaceID: UUID
-    let onNewSpace: () -> Void
 
     private var currentSpace: SpaceRecord? {
         tabs.space(spaceID)
@@ -36,42 +31,27 @@ struct SpaceSwitcherTitle: View {
             NookDropZoneHostView(zoneID: .target(pinned), manager: dragSession, onDrop: { itemID in
                 tabs.pin(itemID, space: space.id, apart: false, in: windowState)
             }) {
-                HStack(spacing: 0) {
-                    // As in Arc: the row folds the pinned section, the ellipsis holds the space menu.
-                    Button(action: { toggleCollapsed(space) }) {
-                        HStack(spacing: NookDesign.Tab.iconInset) {
-                            // FORK: as in Arc, a plain dot is not drawn; the name stands alone.
-                            if showsLeadingIcon(space) {
-                                leadingIcon(space)
-                                    .frame(width: NookDesign.Size.favicon)
-                            }
-                            title(space)
+                // As in Arc, the row folds the pinned section. The folder's right-click menu is `SpaceView`'s.
+                Button(action: { toggleCollapsed(space) }) {
+                    HStack(spacing: NookDesign.Tab.iconInset) {
+                        // FORK: as in Arc, a plain dot is not drawn; the name stands alone.
+                        if showsLeadingIcon(space) {
+                            leadingIcon(space)
+                                .frame(width: NookDesign.Size.favicon)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                        title(space)
                     }
-                    .buttonStyle(.plain)
-                    if isHovering, windowState.privateTree == nil {
-                        VegaMenu {
-                            SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
-                        } label: {
-                            NookSymbol("ellipsis", size: 16)
-                                .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .fixedSize()
-                    }
+                    .padding(.leading, NookDesign.Tab.iconInset)
+                    .padding(.trailing, NookDesign.Tab.textInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // A tab row's height, with no fill of its own: it already sits on the space folder's ground, which
+                    // shows the drop (`SpaceView`).
+                    .frame(height: NookDesign.Tab.height)
+                    .contentShape(Rectangle())
                 }
-                .padding(.leading, NookDesign.Tab.iconInset)
-                .padding(.trailing, isHovering ? NookDesign.Tab.iconInset : NookDesign.Tab.textInset)
-                // A tab row's height, with no fill of its own: it already sits on the space folder's ground, which
-                // shows the drop (`SpaceView`).
-                .frame(height: NookDesign.Tab.height)
+                .buttonStyle(.plain)
+                .accessibilityValue(hasPinned(space) ? (tabs.isPinnedCollapsed(space: space.id) ? "Closed" : "Open") : "")
                 .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-                .onHoverTracking { isHovering = $0 }
             }
         }
     }
@@ -82,28 +62,21 @@ struct SpaceSwitcherTitle: View {
 
     private func toggleCollapsed(_ space: SpaceRecord) {
         guard hasPinned(space) else { return }
-        withAnimation(NookDesign.Motion.standard) {
+        // As fast as its rows move, or the folder's ground trails behind them.
+        withAnimation(NookDesign.Motion.tabClose) {
             tabs.setPinnedCollapsed(!tabs.isPinnedCollapsed(space: space.id), space: space.id)
         }
     }
 
     private func showsLeadingIcon(_ space: SpaceRecord) -> Bool {
-        (isHovering && hasPinned(space)) || space.isAgent || !SpaceIcon.isDot(space.icon)
+        space.isAgent || !SpaceIcon.isDot(space.icon)
     }
 
-    /// The space icon, a chevron on hover when there are pinned tabs to fold.
+    /// The space's icon. No fold arrow on hover: it pushed the name aside.
     @ViewBuilder
     private func leadingIcon(_ space: SpaceRecord) -> some View {
-        if isHovering, hasPinned(space) {
-            Image(systemName: tabs.isPinnedCollapsed(space: space.id) ? "chevron.right" : "chevron.down")
-                .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold))
-                .foregroundStyle(.secondary)
-        } else if space.isAgent {
+        if space.isAgent {
             Image(systemName: "sparkles").foregroundStyle(NookDesign.Surface.agentGradient)
-        } else if SpaceIcon.isDot(space.icon) {
-            Circle()
-                .fill(palette?.mark ?? space.accentColor)
-                .frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
         } else {
             SpaceIcon(space.icon).foregroundStyle(.secondary)
         }
@@ -121,6 +94,29 @@ struct SpaceSwitcherTitle: View {
             title
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .nookTrailingFade()
+        }
+    }
+}
+
+/// A space folder's right-click menu: a folder in it, then the space's own menu.
+struct SpaceFolderMenu: View {
+    @Environment(TabsController.self) private var tabs
+    @Environment(BrowserWindowState.self) private var windowState
+    let spaceID: UUID
+    let onNewSpace: () -> Void
+
+    var body: some View {
+        let parent = Parent.pinned(spaceID: spaceID)
+        Button {
+            tabs.setPinnedCollapsed(false, space: spaceID)
+            // After what is in the space folder, not what is pinned below it.
+            tabs.createFolderForRename(in: parent, after: tabs.children(of: parent).last { $0.pinnedApart != true }?.id)
+        } label: {
+            Label("New Folder", nookIcon: "folder.badge.plus")
+        }
+        if windowState.privateTree == nil, let space = tabs.space(spaceID) {
+            VegaMenuDivider()
+            SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
         }
     }
 }

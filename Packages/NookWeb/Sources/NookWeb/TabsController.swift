@@ -321,7 +321,7 @@ public final class TabsController {
 
     /// The spaces a window can move a tab to: its own temporary one when private, else its profile's.
     public func spaces(visibleIn window: BrowserWindowState?) -> [SpaceRecord] {
-        guard let window else { return orderedSpaces }
+        guard let window else { return openSpaces }
         if window.privateTree != nil { return tree(owner(of: window)).orderedSpaces }
         return spaces(ofProfile: profileID(of: window))
     }
@@ -331,6 +331,12 @@ public final class TabsController {
     public func profileID(of window: BrowserWindowState) -> UUID? {
         window.spaceID.flatMap { tree.dataStoreID(for: $0) }
     }
+
+    /// The profiles and spaces that may be shown: all but those of a profile locked with its password.
+    public var openProfiles: [ProfileSummary] { profiles.filter { !ProfileLock.shared.isLocked($0.id) } }
+    public var openSpaces: [SpaceRecord] { orderedSpaces.filter { !ProfileLock.shared.isLocked(tree.dataStoreID(for: $0.id)) } }
+    public func isLocked(_ window: BrowserWindowState) -> Bool { ProfileLock.shared.isLocked(profileID(of: window)) }
+    public func isLocked(item id: UUID) -> Bool { ProfileLock.shared.isLocked(spaceID(of: id).flatMap { tree.dataStoreID(for: $0) }) }
 
     /// The spaces of one profile, in order; every space when `storeID` is nil.
     public func spaces(ofProfile storeID: UUID?) -> [SpaceRecord] {
@@ -564,6 +570,7 @@ public final class TabsController {
     /// Drops a cached data store no space uses any more.
     func forgetProfile(_ storeID: UUID) {
         spaceProfiles[storeID] = nil
+        ProfileLock.shared.remove(storeID)
         onProfileDeleted?(storeID)
     }
 

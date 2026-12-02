@@ -51,10 +51,8 @@ struct SpaceContextMenu: View {
                 }
             }
 
-            VegaMenuDivider()
-
-            // Delete space
             if canDelete {
+                VegaMenuDivider()
                 Button(role: .destructive) {
                     showDeleteConfirmation()
                 } label: {

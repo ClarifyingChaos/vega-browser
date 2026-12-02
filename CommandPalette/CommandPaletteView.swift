@@ -59,6 +59,46 @@ struct CommandPaletteView: View {
     @State private var shiftHold: Task<Void, Never>?
     /// Read when the palette opens: the answer can reach the Keychain, and rows ask it on every render.
     @State private var lookupAvailable = false
+    /// Where the bar was dragged to, from the centre of the page; the same in every window.
+    @AppStorage(CommandPalette.restXKey) private var restX = 0.0
+    @AppStorage(CommandPalette.restYKey) private var restY = 0.0
+    @GestureState private var drag = CGSize.zero
+    @State private var windowSize = CGSize.zero
+    @State private var openHeight: CGFloat = 0
+
+    /// The part of the window the page has.
+    private func page(in window: CGSize) -> CGRect {
+        let gap = NookDesign.Spacing.md
+        let sidebar = windowState.isSidebarVisible
+            ? (windowState.showsIconSidebar(nookSettings) ? SidebarWidth.rail : windowState.sidebarWidth) : gap
+        let chat = windowState.isSidebarAIChatVisible && !nookSettings.aiChatFloating ? windowState.aiSidebarWidth : gap
+        let onLeft = nookSettings.sidebarPosition == .left
+        let left = onLeft ? sidebar : gap
+        let right = (onLeft ? 0 : sidebar) + (onLeft || chat > gap ? chat : 0)
+        return CGRect(x: left, y: 0, width: max(0, window.width - left - right), height: window.height)
+    }
+
+    /// The bar's top left: centred on the page, moved as far as it was dragged, and always whole inside the window.
+    private func place(in window: CGSize, moved: CGSize? = nil) -> CGSize {
+        let page = page(in: window), moved = moved ?? CGSize(width: restX + drag.width, height: restY + drag.height)
+        let room = CGSize(width: window.width - effectiveCommandPaletteWidth, height: window.height - max(openHeight, 56))
+        let edge = commandPaletteHorizontalPadding
+        func inside(_ value: CGFloat, _ limit: CGFloat) -> CGFloat { max(edge, min(value, limit - edge)) }
+        return CGSize(width: inside(page.midX - effectiveCommandPaletteWidth / 2 + moved.width, room.width),
+                      height: inside(page.midY - openHeight / 2 + moved.height, room.height))
+    }
+
+    private var move: some Gesture {
+        DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .updating($drag) { value, state, _ in state = value.translation }
+            .onEnded { value in
+                // What was kept is where it landed, not how far past the window's edge the pointer went.
+                let centre = place(in: windowSize, moved: .zero)
+                let end = place(in: windowSize, moved: CGSize(width: restX + value.translation.width, height: restY + value.translation.height))
+                restX = end.width - centre.width
+                restY = end.height - centre.height
+            }
+    }
 
     private var siteSearchMatch: SiteSearchEntry? {
         guard activeSiteSearch == nil else { return nil }
@@ -198,210 +238,211 @@ struct CommandPaletteView: View {
                     commandPalette.close()
                 })
 
-            VStack {
-                Spacer()
-                HStack {
-                    Spacer()
-                    VStack {
-                        VStack(alignment: .center, spacing: NookDesign.Spacing.xs) {
-                            HStack(spacing: 10) {
-                                Image(systemName: leadingIconName)
-                                .id(leadingIconName)
-                                .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
-                                .font(NookDesign.Font.bodyRegular)
-                                .foregroundStyle(Color.primary)
-                                .frame(width: 16)
+            GeometryReader { window in
+                VStack(alignment: .center, spacing: NookDesign.Spacing.xs) {
+                    HStack(spacing: 10) {
+                        Image(systemName: leadingIconName)
+                        .id(leadingIconName)
+                        .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
+                        .font(NookDesign.Font.bodyRegular)
+                        .foregroundStyle(Color.primary)
+                        .frame(width: 16)
+                        .frame(height: 40)
+                        .contentShape(Rectangle().inset(by: -8))
+                        .pointerStyle(.grabIdle)
+                        .gesture(move)
+                        .vegaHelp("Drag to move")
+                        .vegaContextMenu {
+                            Button("Move to Center") { CommandPalette.moveToCenter() }
+                                .disabled(restX == 0 && restY == 0)
+                        }
+                        .accessibilityLabel("Command bar")
+                        .accessibilityAction(named: "Move to Center") { CommandPalette.moveToCenter() }
 
-                                if let site = activeSiteSearch {
-                                    Text(site.name)
-                                        .font(NookDesign.Font.label)
-                                        .foregroundStyle(Garnish.contrastingShade(of: site.color, targetRatio: 4.5, blendStyle: .strong) ?? .white)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, NookDesign.Spacing.xs)
-                                        .background(site.color)
-                                        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-                                        .transition(
-                                            .blur(intensity: 8, scale: 0.6)
-                                            .animation(NookDesign.Motion.spring)
-                                        )
-                                }
-
-                                ZStack(alignment: .trailing) {
-                                    TextField(
-                                        activeSiteSearch != nil
-                                            ? "Search \(activeSiteSearch!.name)..."
-                                            : "Search or type a command",
-                                        text: $text
-                                    )
-                                    .textFieldStyle(.plain)
-                                    .font(NookDesign.Font.ui(15, .medium))
-                                    .foregroundColor(textFieldColor)
-                                    .tint(gradientColorManager.accentColor)
-                                    .overlay(alignment: .leading) {
-                                        if let suffix = inlineCompletionSuffix {
-                                            (Text(text).foregroundColor(.clear) + Text(suffix).foregroundColor(.secondary))
-                                                .font(NookDesign.Font.ui(15, .medium))
-                                                .lineLimit(1)
-                                                .allowsHitTesting(false)
-                                        }
-                                    }
-                                    .focused($isSearchFocused)
-                                    .onKeyPress(.tab) {
-                                        if isComposing { return .ignored }
-                                        if let match = siteSearchMatch, activeSiteSearch == nil {
-                                            withAnimation(NookDesign.Motion.spring) {
-                                                activeSiteSearch = match
-                                            }
-                                            text = ""
-                                            return .handled
-                                        }
-                                        if acceptInlineCompletion() { return .handled }
-                                        // With nothing selected, Tab moves to the first suggestion. It passes the
-                                        // Look It Up row, so Tab twice still opens that suggestion.
-                                        let firstSuggestion = lookupRowIndex == nil ? 1 : 2
-                                        if selectedSuggestionIndex < 0 && visibleSuggestions.count > firstSuggestion {
-                                            navigateSuggestions(direction: 1)
-                                            if selectedSuggestionIndex < firstSuggestion { navigateSuggestions(direction: 1) }
-                                            return .handled
-                                        }
-                                        // Tab with a selected suggestion = accept it (same as Enter)
-                                        if selectedSuggestionIndex >= 0 && selectedSuggestionIndex < visibleSuggestions.count {
-                                            selectRow(selectedSuggestionIndex)
-                                            return .handled
-                                        }
-                                        return .ignored
-                                    }
-                                    .onKeyPress(keys: [.return]) { press in
-                                        if isComposing { return .ignored }
-                                        // Shift-Return looks a search up. On an address it is Return.
-                                        if press.modifiers.contains(.shift), let request = lookupText {
-                                            startLookup(request)
-                                            return .handled
-                                        }
-                                        handleReturn()
-                                        return .handled
-                                    }
-                                    .onKeyPress(.rightArrow) {
-                                        if isComposing || !caretIsAtEnd { return .ignored }
-                                        return acceptInlineCompletion() ? .handled : .ignored
-                                    }
-                                    .onKeyPress(.upArrow) {
-                                        if isComposing { return .ignored }
-                                        navigateSuggestions(direction: -1)
-                                        return .handled
-                                    }
-                                    .onKeyPress(.downArrow) {
-                                        if isComposing { return .ignored }
-                                        navigateSuggestions(direction: 1)
-                                        return .handled
-                                    }
-                                    .onKeyPress(.escape) {
-                                        if isComposing { return .ignored }
-                                        if activeSiteSearch != nil {
-                                            withAnimation(NookDesign.Motion.standard) {
-                                                activeSiteSearch = nil
-                                            }
-                                            return .handled
-                                        }
-                                        commandPalette.close()
-                                        return .handled
-                                    }
-                                    .onKeyPress(keys: [.delete]) { press in
-                                        if isComposing { return .ignored }
-                                        if press.modifiers.contains(.shift), removeSelectedHistoryRow() { return .handled }
-                                        if activeSiteSearch != nil && text.isEmpty {
-                                            withAnimation(NookDesign.Motion.standard) {
-                                                activeSiteSearch = nil
-                                            }
-                                            return .handled
-                                        }
-                                        return .ignored
-                                    }
-                                    .onKeyPress(characters: CharacterSet(charactersIn: "\u{7F}")) { press in
-                                        if isComposing { return .ignored }
-                                        if press.modifiers.contains(.shift), removeSelectedHistoryRow() { return .handled }
-                                        if activeSiteSearch != nil && text.isEmpty {
-                                            withAnimation(NookDesign.Motion.standard) {
-                                                activeSiteSearch = nil
-                                            }
-                                            return .handled
-                                        }
-                                        return .ignored
-                                    }
-                                    .onChange(of: text) { _, newValue in
-                                        if isNavigatingSuggestion {
-                                            isNavigatingSuggestion = false
-                                            return
-                                        }
-                                        // Shift for a capital letter is not Shift for the second row until it stays down.
-                                        holdShift(NSEvent.modifierFlags.contains(.shift))
-                                        completionSuppressed = newValue.count < userTypedText.count
-                                        userTypedText = newValue
-                                        searchManager.searchSuggestions(
-                                            for: newValue
-                                        )
-                                        selectedSuggestionIndex = -1
-                                    }
-                                    .onModifierKeysChanged(mask: .shift) { _, new in
-                                        holdShift(new.contains(.shift))
-                                    }
-
-                                    if activeSiteSearch == nil, let match = siteSearchMatch {
-                                        PaletteKeyHint(label: "Search \(match.name)", key: "Tab")
-                                    }
-                                }
-                            }
-                            .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
-                            .padding(.horizontal, 10)
-                            .frame(height: 40)
-
-                            if !visibleSuggestions.isEmpty {
-                                Rectangle()
-                                    .fill(NookDesign.Surface.hairline)
-                                    .frame(height: 1)
-                                    .frame(maxWidth: .infinity)
-                                if userTypedText.isEmpty, activeSiteSearch == nil {
-                                    Text("Recent")
-                                        .font(NookDesign.Font.captionStrong)
-                                        .foregroundStyle(.secondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 10)
-                                        .padding(.top, NookDesign.Spacing.xs)
-                                }
-                            }
-
-                            if !visibleSuggestions.isEmpty {
-                                CommandPaletteSuggestionsListView(
-                                    suggestions: visibleSuggestions,
-                                    selectedIndex: highlightedIndex,
-                                    lookupIndex: lookupRowIndex,
-                                    hoveredIndex: $hoveredSuggestionIndex,
-                                    onSelect: { index in
-                                        selectRow(index)
-                                    }
+                        if let site = activeSiteSearch {
+                            Text(site.name)
+                                .font(NookDesign.Font.label)
+                                .foregroundStyle(Garnish.contrastingShade(of: site.color, targetRatio: 4.5, blendStyle: .strong) ?? .white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, NookDesign.Spacing.xs)
+                                .background(site.color)
+                                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
+                                .transition(
+                                    .blur(intensity: 8, scale: 0.6)
+                                    .animation(NookDesign.Motion.spring)
                                 )
+                        }
+
+                        ZStack(alignment: .trailing) {
+                            TextField(
+                                activeSiteSearch != nil
+                                    ? "Search \(activeSiteSearch!.name)..."
+                                    : "Search or type a command",
+                                text: $text
+                            )
+                            .textFieldStyle(.plain)
+                            .font(NookDesign.Font.ui(15, .medium))
+                            .foregroundColor(textFieldColor)
+                            .tint(gradientColorManager.accentColor)
+                            .overlay(alignment: .leading) {
+                                if let suffix = inlineCompletionSuffix {
+                                    (Text(text).foregroundColor(.clear) + Text(suffix).foregroundColor(.secondary))
+                                        .font(NookDesign.Font.ui(15, .medium))
+                                        .lineLimit(1)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                            .focused($isSearchFocused)
+                            .onKeyPress(.tab) {
+                                if isComposing { return .ignored }
+                                if let match = siteSearchMatch, activeSiteSearch == nil {
+                                    withAnimation(NookDesign.Motion.spring) {
+                                        activeSiteSearch = match
+                                    }
+                                    text = ""
+                                    return .handled
+                                }
+                                if acceptInlineCompletion() { return .handled }
+                                // With nothing selected, Tab moves to the first suggestion. It passes the
+                                // Look It Up row, so Tab twice still opens that suggestion.
+                                let firstSuggestion = lookupRowIndex == nil ? 1 : 2
+                                if selectedSuggestionIndex < 0 && visibleSuggestions.count > firstSuggestion {
+                                    navigateSuggestions(direction: 1)
+                                    if selectedSuggestionIndex < firstSuggestion { navigateSuggestions(direction: 1) }
+                                    return .handled
+                                }
+                                // Tab with a selected suggestion = accept it (same as Enter)
+                                if selectedSuggestionIndex >= 0 && selectedSuggestionIndex < visibleSuggestions.count {
+                                    selectRow(selectedSuggestionIndex)
+                                    return .handled
+                                }
+                                return .ignored
+                            }
+                            .onKeyPress(keys: [.return]) { press in
+                                if isComposing { return .ignored }
+                                // Shift-Return looks a search up. On an address it is Return.
+                                if press.modifiers.contains(.shift), let request = lookupText {
+                                    startLookup(request)
+                                    return .handled
+                                }
+                                handleReturn()
+                                return .handled
+                            }
+                            .onKeyPress(.rightArrow) {
+                                if isComposing || !caretIsAtEnd { return .ignored }
+                                return acceptInlineCompletion() ? .handled : .ignored
+                            }
+                            .onKeyPress(.upArrow) {
+                                if isComposing { return .ignored }
+                                navigateSuggestions(direction: -1)
+                                return .handled
+                            }
+                            .onKeyPress(.downArrow) {
+                                if isComposing { return .ignored }
+                                navigateSuggestions(direction: 1)
+                                return .handled
+                            }
+                            .onKeyPress(.escape) {
+                                if isComposing { return .ignored }
+                                if activeSiteSearch != nil {
+                                    withAnimation(NookDesign.Motion.standard) {
+                                        activeSiteSearch = nil
+                                    }
+                                    return .handled
+                                }
+                                commandPalette.close()
+                                return .handled
+                            }
+                            .onKeyPress(keys: [.delete]) { press in
+                                if isComposing { return .ignored }
+                                if press.modifiers.contains(.shift), removeSelectedHistoryRow() { return .handled }
+                                if activeSiteSearch != nil && text.isEmpty {
+                                    withAnimation(NookDesign.Motion.standard) {
+                                        activeSiteSearch = nil
+                                    }
+                                    return .handled
+                                }
+                                return .ignored
+                            }
+                            .onKeyPress(characters: CharacterSet(charactersIn: "\u{7F}")) { press in
+                                if isComposing { return .ignored }
+                                if press.modifiers.contains(.shift), removeSelectedHistoryRow() { return .handled }
+                                if activeSiteSearch != nil && text.isEmpty {
+                                    withAnimation(NookDesign.Motion.standard) {
+                                        activeSiteSearch = nil
+                                    }
+                                    return .handled
+                                }
+                                return .ignored
+                            }
+                            .onChange(of: text) { _, newValue in
+                                if isNavigatingSuggestion {
+                                    isNavigatingSuggestion = false
+                                    return
+                                }
+                                // Shift for a capital letter is not Shift for the second row until it stays down.
+                                holdShift(NSEvent.modifierFlags.contains(.shift))
+                                completionSuppressed = newValue.count < userTypedText.count
+                                userTypedText = newValue
+                                searchManager.searchSuggestions(
+                                    for: newValue
+                                )
+                                selectedSuggestionIndex = -1
+                            }
+                            .onModifierKeysChanged(mask: .shift) { _, new in
+                                holdShift(new.contains(.shift))
+                            }
+
+                            if activeSiteSearch == nil, let match = siteSearchMatch {
+                                PaletteKeyHint(label: "Search \(match.name)", key: "Tab")
                             }
                         }
-                        .padding(NookDesign.Spacing.md)
-                        .frame(maxWidth: .infinity)
-                        .frame(width: effectiveCommandPaletteWidth)
-                        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius), elevation: .dialog) // FORK: a panel like every other: 18
-                        .animation(
-                            NookDesign.Motion.quick,
-                            value: searchManager.suggestions.count
-                        )
-                        Spacer()
                     }
-                    // Top-aligned: a list taller than this grows downward, the field stays put.
-                    .frame(
-                        width: effectiveCommandPaletteWidth,
-                        height: 328,
-                        alignment: .top
-                    )
+                    .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
+                    .padding(.horizontal, 10)
+                    .frame(height: 40)
 
-                    Spacer()
+                    if !visibleSuggestions.isEmpty {
+                        Rectangle()
+                            .fill(NookDesign.Surface.hairline)
+                            .frame(height: 1)
+                            .frame(maxWidth: .infinity)
+                        if userTypedText.isEmpty, activeSiteSearch == nil {
+                            Text("Recent")
+                                .font(NookDesign.Font.captionStrong)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .padding(.top, NookDesign.Spacing.xs)
+                        }
+                    }
+
+                    if !visibleSuggestions.isEmpty {
+                        CommandPaletteSuggestionsListView(
+                            suggestions: visibleSuggestions,
+                            selectedIndex: highlightedIndex,
+                            lookupIndex: lookupRowIndex,
+                            hoveredIndex: $hoveredSuggestionIndex,
+                            onSelect: { index in
+                                selectRow(index)
+                            }
+                        )
+                    }
                 }
-                Spacer()
+                .padding(NookDesign.Spacing.md)
+                .frame(maxWidth: .infinity)
+                .frame(width: effectiveCommandPaletteWidth)
+                .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius), elevation: .dialog) // FORK: a panel like every other: 18
+                .animation(
+                    NookDesign.Motion.quick,
+                    value: searchManager.suggestions.count
+                )
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    // Centred as it opens; what is typed grows the list downward and the field stays put.
+                    if userTypedText == commandPalette.prefilledText { openHeight = height }
+                }
+                .offset(place(in: window.size))
+                .onChange(of: window.size, initial: true) { _, size in windowSize = size }
             }
 
         }

@@ -33,7 +33,7 @@ extension BrowserManager {
 
         var spaceID: UUID?
         if let name = command.space {
-            let choices = tabs.orderedSpaces.filter { !$0.isAgent }.map { (id: $0.id, name: $0.name) }
+            let choices = tabs.openSpaces.filter { !$0.isAgent }.map { (id: $0.id, name: $0.name) }
             guard let match = NookURLCommand.match(name, in: choices) else {
                 nookURLLog.info("Ignored vega:// link: no such space")
                 return false

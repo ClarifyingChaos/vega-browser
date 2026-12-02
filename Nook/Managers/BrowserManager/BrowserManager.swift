@@ -637,7 +637,8 @@ class BrowserManager: ObservableObject {
     /// follow it. Only the active window's space sets the app-wide managers.
     func windowSpaceChanged(_ windowState: BrowserWindowState) {
         ExtensionSetRegistry.shared.windowSpaceChanged(windowState)
-        guard !windowState.isIncognito else { return }
+        // A locked profile's history and cookies never become the ones shown.
+        guard !windowState.isIncognito, !tabs.isLocked(windowState) else { return }
         guard windowRegistry?.activeWindow == nil || windowRegistry?.activeWindow?.id == windowState.id else { return }
         guard let spaceID = windowState.spaceID, let profile = tabs.profile(forSpace: spaceID),
               currentProfile?.id != profile.id else { return }
@@ -1026,6 +1027,7 @@ class BrowserManager: ObservableObject {
         isCommandPaletteVisible = windowState.isCommandPaletteVisible
         // The newly active window's space is the app's login context.
         windowSpaceChanged(windowState)
+        guard !tabs.isLocked(windowState) else { return }
         moveSidebarPiP(to: windowState)
     }
 

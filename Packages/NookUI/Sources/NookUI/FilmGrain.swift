@@ -31,7 +31,8 @@ public struct FilmGrain: View {
     }
 
     public var body: some View {
-        Group {
+        // A stack, not a Group: the task has to run while there is no texture to show.
+        ZStack {
             if let tile = tile ?? Self.cache.tile(overlay) {
                 Image(decorative: tile, scale: scale ?? displayScale)
                     .resizable(resizingMode: .tile)
@@ -77,7 +78,10 @@ public struct FilmGrain: View {
         switch overlay {
         case .grain:
             size = 256
-            gray = random.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.35])
+            // A little blur, so a speck is softer than a pixel, as Arc's is.
+            gray = wrapped(size)
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.6])
+                .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.8])
         case .sand:
             // Clumped speckle: noise blurred a little, then pushed back to full contrast.
             size = 192

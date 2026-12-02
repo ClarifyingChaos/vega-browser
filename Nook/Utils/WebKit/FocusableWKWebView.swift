@@ -115,6 +115,18 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         super.rightMouseDown(with: event)
     }
 
+    /// A Web Inspector docked at the side leaves the title bar's strip clear above it, where the page runs on up. WebKit
+    /// sizes the two together, this view first, so the inspector is put right once both are done.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let parent = superview, frame.height == parent.bounds.height, frame.width < parent.bounds.width,
+                  let inspector = parent.subviews.first(where: { $0.className == "WKInspectorWKWebView" }) as? WKWebView else { return }
+            inspector.setFrameSize(NSSize(width: inspector.frame.width, height: frame.height))
+            if #available(macOS 26, *) { inspector.obscuredContentInsets = NSEdgeInsetsZero }
+        }
+    }
+
     /// Never while hidden under the person's page as the agent's: it would take their typing.
     override var acceptsFirstResponder: Bool { !(superview is AgentPageHostView || superview is LookupReaderHostView) }
 

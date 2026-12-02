@@ -53,73 +53,76 @@ struct PinnedGrid: View {
 
         if let spaceID = effectiveSpaceID {
             let zone = DropZoneID.favorites(spaceID: spaceID)
-            if items.isEmpty {
-                let isDragging = dragSession.isDragging
+            Group {
+                if items.isEmpty {
+                    let isDragging = dragSession.isDragging
 
-                NookDropZoneHostView(
-                    zoneID: zone,
-                    layout: .grid(count: 0, columns: colsCount),
-                    manager: dragSession,
-                    onDrop: { id, position in dropOnFavorites(id, spaceID: spaceID, index: position.index) }
-                ) {
-                    VStack(spacing: NookDesign.Spacing.md) {
-                        Image(systemName: "star.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-
-                        VStack(spacing: NookDesign.Spacing.xxs) {
-                            Text("Drag to add Favorites")
-                                .font(NookDesign.Font.label)
+                    NookDropZoneHostView(
+                        zoneID: zone,
+                        layout: .grid(count: 0, columns: colsCount),
+                        manager: dragSession,
+                        onDrop: { id, position in dropOnFavorites(id, spaceID: spaceID, index: position.index) }
+                    ) {
+                        VStack(spacing: NookDesign.Spacing.md) {
+                            Image(systemName: "star.circle.fill")
+                                .font(.title2)
                                 .foregroundStyle(.secondary)
 
-                            Text("Favorites keep your most\nused sites and apps close")
-                                .font(NookDesign.Font.secondary)
-                                .foregroundStyle(.tertiary)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, NookDesign.Spacing.xl)
-                    .padding(.horizontal, NookDesign.Spacing.lg)
-                    .background {
-                        NookDesign.Radius.shape(NookDesign.Tab.radius)
-                            .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
-                            .foregroundStyle(isDragging ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
-                    }
-                    .background {
-                        NookDesign.Radius.shape(NookDesign.Tab.radius)
-                            .fill(isDragging ? NookDesign.Surface.fillPressed : Color.clear)
-                    }
-                    .animation(NookDesign.Motion.quick, value: isDragging)
-                }
-            } else {
-                NookDropZoneHostView(
-                    zoneID: zone,
-                    layout: .grid(count: items.count, columns: colsCount),
-                    manager: dragSession,
-                    onDrop: { id, position in dropOnFavorites(id, spaceID: spaceID, index: position.index) }
-                ) {
-                    let preview = favoritePreview(in: zone, items: items)
-                    let displayedIDs = preview?.itemIDs ?? items.map(\.id)
-                    let previewColumns = columnCount(for: width, itemCount: displayedIDs.count)
-                    LazyVGrid(columns: makeColumns(count: previewColumns), alignment: .center, spacing: NookDesign.Spacing.favoriteGap) {
-                        ForEach(displayedIDs, id: \.self) { id in
-                            if preview?.placeholderID == id {
-                                essentialsPlaceholder
-                            } else if let item = items.first(where: { $0.id == id }) {
-                                PinnedTile(item: item, zone: zone, spaceID: spaceID)
-                                    .opacity(dragSession.draggedItem?.tabId == id ? 0.0 : 1.0)
+                            VStack(spacing: NookDesign.Spacing.xxs) {
+                                Text("Drag to add Favorites")
+                                    .font(NookDesign.Font.label)
+                                    .foregroundStyle(.secondary)
+
+                                Text("Favorites keep your most\nused sites and apps close")
+                                    .font(NookDesign.Font.secondary)
+                                    .foregroundStyle(.tertiary)
+                                    .multilineTextAlignment(.center)
                             }
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, NookDesign.Spacing.xl)
+                        .padding(.horizontal, NookDesign.Spacing.lg)
+                        .background {
+                            NookDesign.Radius.shape(NookDesign.Tab.radius)
+                                .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
+                                .foregroundStyle(isDragging ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
+                        }
+                        .background {
+                            NookDesign.Radius.shape(NookDesign.Tab.radius)
+                                .fill(isDragging ? NookDesign.Surface.fillPressed : Color.clear)
+                        }
+                        .animation(NookDesign.Motion.quick, value: isDragging)
                     }
-                    .animation(NookDesign.Motion.spring, value: displayedIDs)
+                } else {
+                    NookDropZoneHostView(
+                        zoneID: zone,
+                        layout: .grid(count: items.count, columns: colsCount),
+                        manager: dragSession,
+                        onDrop: { id, position in dropOnFavorites(id, spaceID: spaceID, index: position.index) }
+                    ) {
+                        let preview = favoritePreview(in: zone, items: items)
+                        let displayedIDs = preview?.itemIDs ?? items.map(\.id)
+                        let previewColumns = columnCount(for: width, itemCount: displayedIDs.count)
+                        LazyVGrid(columns: makeColumns(count: previewColumns), alignment: .center, spacing: NookDesign.Spacing.favoriteGap) {
+                            ForEach(displayedIDs, id: \.self) { id in
+                                if preview?.placeholderID == id {
+                                    essentialsPlaceholder
+                                } else if let item = items.first(where: { $0.id == id }) {
+                                    PinnedTile(item: item, zone: zone, spaceID: spaceID)
+                                        .opacity(dragSession.draggedItem?.tabId == id ? 0.0 : 1.0)
+                                }
+                            }
+                        }
+                        .animation(NookDesign.Motion.spring, value: displayedIDs)
+                    }
+                    .contentShape(Rectangle())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .animation(shouldAnimate ? NookDesign.Motion.standard : nil, value: colsCount)
+                    .animation(shouldAnimate ? NookDesign.Motion.standard : nil, value: items.count)
+                    .allowsHitTesting(!browserManager.isSwitchingSpace)
                 }
-                .contentShape(Rectangle())
-                .fixedSize(horizontal: false, vertical: true)
-                .animation(shouldAnimate ? NookDesign.Motion.standard : nil, value: colsCount)
-                .animation(shouldAnimate ? NookDesign.Motion.standard : nil, value: items.count)
-                .allowsHitTesting(!browserManager.isSwitchingSpace)
             }
+            .vegaContextMenu { AddToFavoritesItem(spaceID: spaceID).environment(windowState).environment(tabs) }
         }
     }
 
@@ -246,5 +249,21 @@ private struct PinnedTile: View {
                 FavoritePreview.shared.tileHover(item, hovering: hovering, in: windowState, tabs: tabs)
             }
         }
+    }
+}
+
+/// The favorites area's own menu item.
+struct AddToFavoritesItem: View {
+    let spaceID: UUID
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(TabsController.self) private var tabs
+
+    var body: some View {
+        let favorites = tabs.favorites(of: spaceID)
+        let id = windowState.selectedItemID
+        Button("Add This Page to Favorites", nookIcon: "star") {
+            if let id { tabs.dropOnFavorites(id, spaceID: spaceID, index: favorites.count) }
+        }
+        .disabled(id == nil || favorites.contains { $0.id == id })
     }
 }

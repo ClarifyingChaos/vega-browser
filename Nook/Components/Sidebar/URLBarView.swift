@@ -161,6 +161,18 @@ struct URLBarView: View {
                 .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
             } else {
                 sidebarAddress(session: session)
+                    .vegaContextMenu {
+                        if let session {
+                            Button("Copy Link") { copyURLToClipboard(session.url.absoluteString) }
+                                .vegaShortcut("copy_current_url")
+                        }
+                        Button("Paste and Go") {
+                            guard let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                                  !text.isEmpty else { return }
+                            submitAddress(SearchManager.SearchSuggestion(text: text, type: isLikelyURL(text) ? .url : .search))
+                        }
+                        .disabled(NSPasteboard.general.string(forType: .string) == nil)
+                    }
             }
         }
     }

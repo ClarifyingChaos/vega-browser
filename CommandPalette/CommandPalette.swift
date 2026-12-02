@@ -21,7 +21,15 @@ class CommandPalette {
     /// Whether pressing Return should navigate the current tab (vs creating new tab)
     var shouldNavigateCurrentTab: Bool = false
 
+    static let restXKey = "palette.restX", restYKey = "palette.restY"
+
     // MARK: - Actions
+
+    /// Back to the middle of the page, after the bar was dragged elsewhere.
+    static func moveToCenter() {
+        UserDefaults.standard.removeObject(forKey: restXKey)
+        UserDefaults.standard.removeObject(forKey: restYKey)
+    }
 
     /// Open the command palette with optional prefill text
     func open(prefill: String = "", navigateCurrentTab: Bool = false) {

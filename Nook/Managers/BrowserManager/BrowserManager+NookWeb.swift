@@ -257,7 +257,7 @@ extension BrowserManager: TabEventObserver {
     /// A hidden sidebar has nowhere to dock, so a docked video floats.
     func sidebarPiPSidebarHidden(in windowState: BrowserWindowState) {
         guard let controller = windowState.sidebarPiPController, controller.isDocked else { return }
-        controller.popOut(remember: false)
+        controller.popOut()
     }
 
     /// The video follows the focused window, docked or floating, so its drop zone is always here.

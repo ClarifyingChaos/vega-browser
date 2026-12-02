@@ -208,6 +208,8 @@ class KeyboardShortcutManager {
         guard !isForwardingEvent else {
             return false
         }
+        // Over a locked window only the menu bar's own keys work.
+        if let registry = windowRegistry, registry.activeWindowId != nil, registry.activeWindow == nil { return false }
 
         // A page or text field gets Undo first; whatever it leaves reaches the Undo menu item.
         if Self.textHasFocus, let combo = KeyCombination(from: event), shortcutMap[combo.lookupKey]?.action == .undoCloseTab {
@@ -634,6 +636,9 @@ class KeyboardShortcutManager {
             if self.executeShortcut(event) {
                 return nil // Consume the event
             }
+
+            // Nor do an extension's over a locked window.
+            if let registry = self.windowRegistry, registry.activeWindowId != nil, registry.activeWindow == nil { return event }
 
             // Forward unhandled key events to extension commands (chrome.commands API).
             // This enables extension keyboard shortcuts like Bitwarden's Ctrl+Shift+L.

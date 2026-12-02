@@ -36,6 +36,11 @@ struct WindowPreview: View {
         let source = space?.theme?.points.first.map { Color(SpaceTheme.puckColor($0, dark: false)) } ?? accent
         return SidebarPalette(accent: source, dark: dark)
     }
+    private var desktop: some View {
+        LinearGradient(colors: dark ? [Color(red: 0.16, green: 0.24, blue: 0.42), Color(red: 0.36, green: 0.2, blue: 0.36)]
+                           : [Color(red: 0.7, green: 0.82, blue: 1), Color(red: 1, green: 0.8, blue: 0.84)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
     private var onRight: Bool { settings.sidebarPosition == .right }
     private var icons: Bool { settings.sidebarIconsOnly }
 
@@ -46,11 +51,13 @@ struct WindowPreview: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background {
-            // Glass is shown flat here: its blur would sample the Settings window, not the desktop.
+            // Over a stand-in desktop: a real blur would sample the Settings window.
             if settings.chromeGlass {
-                Color(white: dark ? 0.2 : 0.92).overlay(accent.opacity(0.08 + 0.62 * settings.glassColour))
+                desktop.overlay((dark ? Color.black : .white).opacity(0.05 + 0.55 * settings.glassFrost)).overlay(accent.opacity(min(1, (0.08 + 0.62 * settings.glassColour) * (0.4 + (space?.theme?.intensity ?? 0.6)))))
             } else {
                 SpaceChromeBackground(theme: space?.theme, accent: accent, isActive: true, blursBehind: false, vivid: true)
+                    .opacity(settings.themeTranslucency ? 0.55 : 1)
+                    .background(desktop)
             }
         }
         .environment(\.colorScheme, dark ? .dark : .light)
@@ -86,7 +93,8 @@ struct WindowPreview: View {
             // The one shown first, so it is never past the foot of the window.
             open = Array(open.prefix(3))
             let current = tabs.activeWindowSession?.itemID
-            selected = open.contains { $0.id == current } ? current : open.first?.id
+            let shown = (folder + apart + open).filter { !$0.item.isFolder }
+            selected = shown.contains { $0.id == current } ? current : (open + shown).first { !$0.item.isFolder }?.id
         }
     }
 
@@ -134,6 +142,16 @@ struct WindowPreview: View {
             .opacity(dim ? palette?.disabledOpacity ?? 0.3 : 1)
     }
 
+    private var profile: UUID? { space.flatMap { tabs.tree.dataStoreID(for: $0.id) } }
+
+    /// As in the title row: only with more than one profile.
+    @ViewBuilder
+    private var profilePicture: some View {
+        if let profile, tabs.profiles.count > 1 {
+            ProfileAvatarView(id: profile, size: 20).frame(width: 24, height: 24)
+        }
+    }
+
     private var plus: some View {
         Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
     }
@@ -178,13 +196,15 @@ struct WindowPreview: View {
             HStack(spacing: NookDesign.Spacing.xxs) {
                 // Mirrored on the right, as the sidebar's title row is.
                 if onRight {
-                    glyph("arrow.clockwise"); glyph("arrow.backward", dim: true); glyph("arrow.right", dim: true); glyph("sidebar.right")
-                    Spacer()
+                    if !settings.topBarAddressView { glyph("arrow.clockwise"); glyph("arrow.backward", dim: true); glyph("arrow.right", dim: true) }
+                    Spacer(minLength: 0)
+                    profilePicture; glyph("sidebar.right")
                     windowButtons
                 } else {
                     windowButtons
-                    Spacer()
-                    glyph("sidebar.left"); glyph("arrow.backward", dim: true); glyph("arrow.right", dim: true); glyph("arrow.clockwise")
+                    glyph("sidebar.left"); profilePicture
+                    Spacer(minLength: 0)
+                    if !settings.topBarAddressView { glyph("arrow.backward", dim: true); glyph("arrow.right", dim: true); glyph("arrow.clockwise") }
                 }
             }
             .frame(height: 44)
@@ -202,7 +222,21 @@ struct WindowPreview: View {
                     .padding(.bottom, NookDesign.Spacing.sm)
             }
 
-            if !content.favorites.isEmpty {
+            if content.favorites.isEmpty {
+                VStack(spacing: NookDesign.Spacing.md) {
+                    Image(systemName: "star.circle.fill").font(.title2)
+                    Text("Drag to add Favorites").font(NookDesign.Font.label)
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, NookDesign.Spacing.xl)
+                .background {
+                    NookDesign.Radius.shape(NookDesign.Tab.radius)
+                        .strokeBorder(NookDesign.Surface.dropBorderIdle,
+                                      style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
+                }
+                .padding(.bottom, NookDesign.Spacing.sm)
+            } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NookDesign.Spacing.favoriteGap), count: min(4, max(2, content.favorites.count))),
                           spacing: NookDesign.Spacing.favoriteGap) {
                     ForEach(content.favorites) { item in
@@ -246,14 +280,15 @@ struct WindowPreview: View {
                 .foregroundStyle(.tertiary)
                 .padding(.horizontal, NookDesign.Tab.iconInset)
                 .frame(height: NookDesign.Tab.height)
-                ForEach(content.open) { row($0, selected: content.selected) }
+                grouped(content.open) { row($0, selected: content.selected) }
             }
 
             HStack {
                 glyph("tray")
+                if settings.showAIAssistant { glyph("message") }
                 Spacer()
                 HStack(spacing: NookDesign.Spacing.lg) {
-                    ForEach(tabs.orderedSpaces.filter { !$0.isAgent }.prefix(5)) { other in
+                    ForEach(tabs.spaces(ofProfile: profile).filter { !$0.isAgent }.prefix(5)) { other in
                         Circle().fill(mark.opacity(other.id == space?.id ? 1 : 0.45)).frame(width: 8, height: 8)
                     }
                 }
@@ -291,7 +326,7 @@ struct WindowPreview: View {
                 }
                 rule
                 cell(selected: false) { plus }
-                ForEach(content.open.prefix(3)) { iconCell($0, selected: content.selected) }
+                grouped(content.open) { iconCell($0, selected: content.selected) }
             }
             spaceMark.frame(height: NookDesign.Size.iconButton)
             glyph("tray")

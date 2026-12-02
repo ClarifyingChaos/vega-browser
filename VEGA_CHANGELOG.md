@@ -2,6 +2,36 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.13 (2026-12-03)
+
+### Changes
+
+- **Space folder:** the arrow and the "…" beside the name are gone. Their options are in the right-click menu.
+- **Profiles:** with more than one, a picture beside the sidebar button lists them. In the icon sidebar they are above the spaces. Another profile opens in its own window.
+- **Videos** always open in a floating window when you switch tabs. You can still dock one.
+- **Profile password:** set one in Settings > Spaces, in a profile's details. Its windows stay locked until it is entered, and lock again when Vega quits or the Mac locks, after 5 minutes away, or when the window closes.
+- **Command bar:** it opens in the center of the page. Drag its search icon to move it; right-click the icon, or type "Move Command Bar to Center", to put it back.
+- **Right-click menus:** the address bar, Favorites, AI chat and Library have their own.
+
+### Fixes
+
+- **Space folder:** the name holds still, the folder and its tabs open and close together, and tabs no longer show outside it.
+- **Right-click:** tabs and pinned tabs show their own menu, not only New Folder, and the empty sidebar shows the sidebar's.
+- **Space themes:** grain shows again, soft and even, and Intensity changes the sidebar clearly.
+- **Settings > Appearance:** the preview shows the profile picture, AI chat and the real order of the buttons.
+- **Settings > Appearance:** Material is first and its options change in place. Translucent space themes show the desktop through the sidebar, in every space.
+- **Folders** open and close as smoothly as the space folder.
+- **View Page Source** docked left or right fills the height of the page.
+- **Copying a link** from a page's right-click menu shows the copied message.
+- **Privacy Report:** rows no longer scroll through the title. **Profile dialog:** even spacing and a labelled name.
+- **Icon sidebar:** the name beside the space folder no longer pulses as the folder opens and closes.
+- **Icon sidebar:** Favorites and recent downloads close when the pointer moves elsewhere on the sidebar.
+
+### Privacy and security
+
+- A profile password is kept only as a salted hash in the Keychain. It keeps people out of the profile in Vega; it does not encrypt files. Touch ID or the Mac password can remove a forgotten one.
+- Nothing new is sent.
+
 ## Vega 1.9.12 (2026-12-02)
 
 ### Fixes

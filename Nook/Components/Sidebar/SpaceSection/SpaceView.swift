@@ -109,10 +109,12 @@ struct SpaceView: View {
             if isCompact {
                 pinnedCell(collapsed: collapsed)
             } else {
-                SpaceSwitcherTitle(spaceID: spaceID, onNewSpace: onNewSpace)
+                SpaceSwitcherTitle(spaceID: spaceID)
             }
             if !inFolder.isEmpty {
                 sectionList(.pinned(spaceID: spaceID), rows: inFolder, split: split, showsTail: false)
+                    // Rows stay inside the folder as it opens and closes. A dragged one may leave it.
+                    .clipShape(Rectangle().inset(by: dragSession.isDragging ? -4000 : 0))
             }
         }
         .padding(.horizontal, isCompact ? 0 : NookDesign.Spacing.xs)
@@ -122,6 +124,13 @@ struct SpaceView: View {
         .background {
             folderShade(top: true, bottom: true,
                         radius: NookDesign.Tab.folderRadius + (endsOnGround ? NookDesign.Spacing.xs : 0))
+        }
+        // On its title and the ground around its rows; each row has its own.
+        .vegaContextMenu {
+            SpaceFolderMenu(spaceID: spaceID, onNewSpace: onNewSpace)
+                .environmentObject(browserManager)
+                .environment(windowState)
+                .environment(tabs)
         }
         // The whole folder lights up for a drop on its title, rather than a box inside it.
         .overlay {
@@ -238,7 +247,7 @@ struct SpaceView: View {
             IconCell(title: tabs.space(spaceID)?.name ?? "Pinned", height: NookDesign.Tab.height, plain: true, action: {
                 guard !inside.isEmpty else { return }
                 windowState.multiSelection.clear()
-                withAnimation(NookDesign.Motion.spring) { tabs.setPinnedCollapsed(!collapsed, space: spaceID) }
+                withAnimation(NookDesign.Motion.tabClose) { tabs.setPinnedCollapsed(!collapsed, space: spaceID) }
             }) {
                 spaceMark
             }
@@ -246,21 +255,6 @@ struct SpaceView: View {
             .accessibilityValue(collapsed ? "Closed" : "Open")
         }
         .fixedSize()
-        .vegaContextMenu {
-            Button {
-                tabs.setPinnedCollapsed(false, space: spaceID)
-                tabs.createFolderForRename(in: parent, after: inside.last?.id)
-            } label: {
-                Label("New Folder", nookIcon: "folder.badge.plus")
-            }
-            if windowState.privateTree == nil, let space = tabs.space(spaceID) {
-                VegaMenuDivider()
-                SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
-                    .environmentObject(browserManager)
-                    .environment(windowState)
-                    .environment(tabs)
-            }
-        }
     }
 
     @ViewBuilder
@@ -290,7 +284,7 @@ struct SpaceView: View {
         return folderIcon(title: tabs.title(for: item), open: open, inside: inside, plain: open && !inside.isEmpty && !isDropTarget) {
             // Nothing stays selected out of sight.
             if open { windowState.multiSelection.clear() }
-            withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) }
+            withAnimation(NookDesign.Motion.tabClose) { tabs.toggleFolder(item.id) }
         }
         // Ringed while a drag would drop into it.
         .overlay { if isDropTarget { dropRing } }
@@ -439,30 +433,36 @@ struct SpaceView: View {
         ) {
             VStack(spacing: 0) {
                 let content = Group {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        let shaded = NookDragSessionManager.isOnFolderGround(rows, index)
-                        let pad = NookDragSessionManager.folderPadding(rows, index)
-                        let offset = dragSession.isFinishingDrag || gap != nil ? CGFloat(preview.rowOffset(for: row.id)) * NookDesign.Tab.stride : 0
-                        rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
-                            .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
-                            // A row's own fill stays inside its folder's ground.
-                            .padding(.horizontal, shaded && !isCompact ? NookDesign.Spacing.xs : 0)
-                            .padding(.top, pad.top)
-                            .padding(.bottom, pad.bottom)
-                            .background {
-                                if shaded {
-                                    folderShade(top: row.depth == 0,
-                                                bottom: index == rows.count - 1 || rows[index + 1].depth == 0)
-                                }
+                    // A folder and its rows together: they stay inside it as it opens and closes. A dragged one may leave it.
+                    ForEach(Self.groups(rows), id: \.id) { group in
+                        VStack(spacing: 0) {
+                            ForEach(Array(zip(group.range, rows[group.range])), id: \.1.id) { index, row in
+                                let shaded = NookDragSessionManager.isOnFolderGround(rows, index)
+                                let pad = NookDragSessionManager.folderPadding(rows, index)
+                                let offset = dragSession.isFinishingDrag || gap != nil ? CGFloat(preview.rowOffset(for: row.id)) * NookDesign.Tab.stride : 0
+                                rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
+                                    .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
+                                    // A row's own fill stays inside its folder's ground.
+                                    .padding(.horizontal, shaded && !isCompact ? NookDesign.Spacing.xs : 0)
+                                    .padding(.top, pad.top)
+                                    .padding(.bottom, pad.bottom)
+                                    .background {
+                                        if shaded {
+                                            folderShade(top: row.depth == 0,
+                                                        bottom: index == rows.count - 1 || rows[index + 1].depth == 0)
+                                        }
+                                    }
+                                    .transition(.asymmetric(
+                                        insertion: .identity,
+                                        removal: .opacity
+                                    ))
+                                    // In a list that opens for it the box stands in for the row; elsewhere the row stays, dimmed.
+                                    .opacity(preview.containsDraggedRow(id: row.id) ? (dragSession.isFinishingDrag || gap != nil ? 0 : 0.3) : 1)
+                                    .offset(y: offset)
+                                    .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: offset)
                             }
-                            .transition(.asymmetric(
-                                insertion: .identity,
-                                removal: .opacity
-                            ))
-                            // In a list that opens for it the box stands in for the row; elsewhere the row stays, dimmed.
-                            .opacity(preview.containsDraggedRow(id: row.id) ? (dragSession.isFinishingDrag || gap != nil ? 0 : 0.3) : 1)
-                            .offset(y: offset)
-                            .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: offset)
+                        }
+                        .clipShape(Rectangle().inset(by: group.folds && !dragSession.isDragging ? 0 : -4000))
                     }
                 }
                 if dragSession.isDragging {
@@ -504,14 +504,22 @@ struct SpaceView: View {
                 }
             }
             .contentShape(Rectangle())
-            // Rows have their own menus; this one covers the gaps and the tail of the section.
-            .vegaContextMenu {
-                Button {
-                    // After the list's last top row, so a new pinned folder stays in this list.
-                    tabs.createFolderForRename(in: section, after: allRows.last { $0.depth == 0 }?.item.id)
-                } label: {
-                    Label("New Folder", nookIcon: "folder.badge.plus")
-                }
+        }
+    }
+
+    /// A row at the top level, with the rows inside it.
+    private struct RowGroup: Identifiable {
+        let id: UUID
+        var range: Range<Int>
+        let folds: Bool
+    }
+
+    private static func groups(_ rows: [Row]) -> [RowGroup] {
+        rows.indices.reduce(into: []) { groups, index in
+            if rows[index].depth == 0 || groups.isEmpty {
+                groups.append(RowGroup(id: rows[index].id, range: index..<index + 1, folds: rows[index].item.isFolder || rows[index].hasChildren))
+            } else {
+                groups[groups.count - 1].range = groups[groups.count - 1].range.lowerBound..<index + 1
             }
         }
     }

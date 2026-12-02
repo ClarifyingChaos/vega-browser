@@ -38,7 +38,14 @@ struct ContentView: View {
     }
 
     var body: some View {
-        WindowView()
+        // Locked, the pages and the sidebar are not in the window at all: nothing to click, read or tab into.
+        Group {
+            if let profile = browserManager.tabs.profileID(of: windowState), ProfileLock.shared.isLocked(profile) {
+                ProfileLockView(profileID: profile)
+            } else {
+                WindowView()
+            }
+        }
             .environment(windowState)
             .environment(commandPalette)
             .environmentObject(browserManager.gradientColorManager)

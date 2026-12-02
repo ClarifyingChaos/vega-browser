@@ -67,19 +67,19 @@ final class HoverTrackingNSView: NSView {
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        if let existing = trackingArea {
-            removeTrackingArea(existing)
+        // Kept: `.inVisibleRect` follows the view. Made anew on each pass of a moving layout, it sent exits with the
+        // pointer still inside, and the hover blinked.
+        if trackingArea == nil {
+            let area = NSTrackingArea(
+                rect: bounds,
+                options: [.mouseEnteredAndExited, always ? .activeAlways : .activeInKeyWindow, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            trackingArea = area
         }
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, always ? .activeAlways : .activeInKeyWindow, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        trackingArea = area
-        // AppKit sends no mouseExited for an area removed while the pointer is inside it, so a
-        // relayout under the cursor would leave the row hovered until it was entered again.
+        // A relayout under a resting pointer may send nothing.
         resyncHover()
     }
 

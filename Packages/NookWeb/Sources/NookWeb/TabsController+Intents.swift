@@ -761,7 +761,8 @@ extension TabsController {
     /// Moves a space into the profile with store `storeID`, or a new one when nil. Its pages
     /// reload on the new store, and the store it left is cleared when no space uses it any more.
     public func setProfile(_ spaceID: UUID, to storeID: UUID?, name: String? = nil) {
-        guard case .main? = owner(ofSpace: spaceID), let old = profile(forSpace: spaceID),
+        // Out of a locked profile it would carry its tabs to one that is open.
+        guard case .main? = owner(ofSpace: spaceID), let old = profile(forSpace: spaceID), !ProfileLock.shared.isLocked(old.id),
               perform(.main, "setProfile", { try $0.setProfile(spaceID, to: storeID, name: name) }) != nil
         else { return }
         if storeID == nil, let new = tree.dataStoreID(for: spaceID), new != old.id { onProfileSplit?(new, old.id) }

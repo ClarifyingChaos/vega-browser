@@ -14,8 +14,8 @@ import SwiftUI
 import NookDesign
 
 public extension View {
-    /// Opens `content` beside the sidebar from this view. `staysOpen` for one the pointer closes: a click elsewhere
-    /// leaves it. `takesKeys` false for one that opens by itself, so what is being typed stays with the page.
+    /// Opens `content` beside the sidebar from this view. `staysOpen` for one the pointer closes by leaving it and its
+    /// button: a click elsewhere leaves it. `takesKeys` false for one that opens by itself, so what is being typed stays with the page.
     /// With no `arrow` it is a dropdown: under its button, or over it when there is no room below.
     func sidebarPopup<Content: View>(isPresented: Binding<Bool>, tint: Color, staysOpen: Bool = false,
                                      takesKeys: Bool = true, arrow: Bool = true,
@@ -230,7 +230,8 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             let bounds = window.frame.insetBy(dx: 4, dy: 4)
             let depth = SidebarPopupShape.depth
             let middle = CGPoint(x: button.midX, y: button.midY)
-            let sidebar = Self.markers(in: window.contentView)
+            // A button in the title row has no room for the arrow beside it, so its pop-up opens below.
+            let sidebar = bounds.maxY - middle.y < 24 ? nil : Self.markers(in: window.contentView)
                 .map { window.convertToScreen($0.convert($0.bounds, to: nil)) }
                 .first { $0.contains(middle) }
             // One that would hang out of the window under its button opens as a dropdown does, over it instead.
@@ -253,7 +254,7 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
                 placement = (onRight ? .trailing : .leading, y + total.height - middle.y, CGPoint(x: x, y: y))
                 panel.setFrame(CGRect(origin: placement.origin, size: total), display: true)
             } else {
-                // A button outside the sidebar (the address bar above the page, or the sidebar hidden): below it.
+                // A button in the title row or outside the sidebar (the address bar above the page, or the sidebar hidden): below it.
                 let total = CGSize(width: size.width, height: size.height + depth)
                 let x = max(bounds.minX, min(bounds.maxX - total.width, middle.x - total.width / 2))
                 let y = button.minY - total.height
@@ -299,13 +300,39 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
                     MainActor.assumeIsolated { self?.place() }
                 })
             }
-            guard !staysOpen else { return }
+            guard !staysOpen else { return followPointer() }
             observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.close() }
             })
             if let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown], handler: { [weak self] event in
                 MainActor.assumeIsolated { self?.handle(event) ?? event }
             }) { monitors.append(monitor) }
+        }
+
+        /// Asks where the pointer is rather than waiting for hover events, which a window that is not key is never sent.
+        /// One opened from the keyboard waits for the pointer to come first. A held button keeps it, as something is
+        /// being dragged out, and so does a menu opened from it.
+        private func followPointer() {
+            Task { @MainActor [weak self] in
+                var came = false, away = 0
+                while let panel = self?.panel {
+                    if self?.holdsPointer(panel) == true { came = true; away = 0 }
+                    else if came, NSEvent.pressedMouseButtons == 0, !VegaAppKitMenu.isOpen { away += 1 }
+                    if away == 4 { self?.close(); return }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        }
+
+        /// The pop-up, its button, and the strip between them.
+        private func holdsPointer(_ panel: NSPanel) -> Bool {
+            guard let window = anchor?.window, let content = window.contentView else { return false }
+            let button = window.convertToScreen(CGRect(x: self.button.minX, y: content.bounds.height - self.button.maxY,
+                                                       width: self.button.width, height: self.button.height))
+            let strip = CGRect(x: min(button.minX, panel.frame.maxX), y: button.minY,
+                               width: max(button.maxX, panel.frame.minX) - min(button.minX, panel.frame.maxX), height: button.height)
+            let mouse = NSEvent.mouseLocation
+            return panel.frame.contains(mouse) || strip.contains(mouse)
         }
 
         /// Escape and a click elsewhere close it. The click goes on to what it landed on, except on the button that

@@ -130,8 +130,10 @@ struct PrivacySettingsView: View {
                         }
                     }
                 }
-                cookiesRow
-                cacheRow
+                if !ProfileLock.shared.isLocked(browserManager.currentProfile?.id) {
+                    cookiesRow
+                    cacheRow
+                }
                 HStack {
                     Text("Browsing history")
                     Spacer()
@@ -318,7 +320,7 @@ struct PrivacySettingsView: View {
     @MainActor
     private func removeWebsiteData(ofTypes dataTypes: Set<String>) async {
         let tabs = browserManager.tabs
-        let dataStores: [WKWebsiteDataStore] = tabs.orderedSpaces.compactMap { tabs.profile(forSpace: $0.id)?.dataStore }
+        let dataStores: [WKWebsiteDataStore] = tabs.openSpaces.compactMap { tabs.profile(forSpace: $0.id)?.dataStore }
             + [WKWebsiteDataStore.default()]
         for dataStore in dataStores {
             await dataStore.removeData(ofTypes: dataTypes, modifiedSince: Date.distantPast)

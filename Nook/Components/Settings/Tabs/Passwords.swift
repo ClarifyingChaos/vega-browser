@@ -186,9 +186,9 @@ private struct PasswordsContent: View {
 
             Section {
                 // Each profile keeps its own passwords, as in Chrome.
-                if browserManager.tabs.profiles.count > 1 {
+                if browserManager.tabs.openProfiles.count > 1 {
                     VegaPicker("Profile", selection: $profileID) {
-                        ForEach(browserManager.tabs.profiles) { profile in
+                        ForEach(browserManager.tabs.openProfiles) { profile in
                             Text(profile.name).tag(UUID?.some(profile.id))
                         }
                     }
@@ -242,7 +242,7 @@ private struct PasswordsContent: View {
         .onAppear {
             if profileID == nil {
                 profileID = browserManager.windowRegistry?.activeWindow.flatMap { browserManager.tabs.profileID(of: $0) }
-                    ?? browserManager.tabs.profiles.first?.id
+                    ?? browserManager.tabs.openProfiles.first?.id
             }
             reload()
         }

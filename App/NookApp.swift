@@ -249,6 +249,7 @@ struct NookApp: App {
             [webViewCoordinator, weak browserManager] windowId in
             // Only cleanup if browserManager still exists (it's captured weakly)
             if let browserManager = browserManager {
+                browserManager.profileWindowClosing(windowId)
                 browserManager.sidebarPiPWindowClosing(windowId)
                 browserManager.peekManager.dismissAll(in: windowId)
                 webViewCoordinator.cleanupWindow(windowId, tabs: browserManager.tabs)
@@ -270,6 +271,9 @@ struct NookApp: App {
                 webViewCoordinator.removeCompositorContainerView(for: windowId)
             }
         }
+
+        windowRegistry.isLocked = { [weak browserManager] in browserManager?.tabs.isLocked($0) ?? false }
+        browserManager.startProfileLock()
 
         windowRegistry.onActiveWindowChange = {
             [weak browserManager] windowState in

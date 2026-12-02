@@ -42,7 +42,8 @@ struct PrivacyReportView: View {
                 Text("Protections")
             }
 
-            if !stats.topBlockedHosts().isEmpty {
+            // Counted for every profile together, so not while one of them is locked.
+            if !ProfileLock.shared.anyLocked, !stats.topBlockedHosts().isEmpty {
                 Section {
                     ForEach(stats.topBlockedHosts(), id: \.host) { entry in
                         LabeledContent(entry.host) { Text(entry.count.formatted()).monospacedDigit() }
@@ -54,7 +55,7 @@ struct PrivacyReportView: View {
                 }
             }
 
-            Section {
+            if !ProfileLock.shared.anyLocked { Section {
                 if stats.sites.isEmpty {
                     Text("Nothing blocked yet. Browse a little and come back.").foregroundStyle(.secondary)
                 }
@@ -68,7 +69,7 @@ struct PrivacyReportView: View {
                 Text("On These Sites")
             } footer: {
                 Text("The pages you were on when they were blocked.")
-            }
+            } }
 
             Section {
                 Button("Reset Report…", role: .destructive) { confirmingReset = true }
@@ -77,6 +78,8 @@ struct PrivacyReportView: View {
         .formStyle(.vega)
         .environment(\.defaultMinListRowHeight, 44) // room around each row
         .contentMargins(.vertical, 20, for: .scrollContent)
+        // Rows end under the title bar; without this they scrolled through the title.
+        .safeAreaInset(edge: .top, spacing: 0) { NookDesign.Surface.page.frame(height: 0).background(NookDesign.Surface.page) }
         .frame(minWidth: 520, minHeight: 520)
         .nookConfirm("Reset the Privacy Report?", message: "The counts start again from zero. Your settings don't change.",
                      confirm: "Reset", isPresented: $confirmingReset) { stats.reset() }

@@ -198,10 +198,7 @@ enum WebContextMenuItem {
         case .pageReload:
             webView.reload()
         case .pageCopyAddress:
-            if let url = payload.pageURL ?? webView.owningSession?.url {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(url.absoluteString, forType: .string)
-            }
+            if let url = payload.pageURL ?? webView.owningSession?.url { webView.copyAddress(url, toast: "Copied Current URL") }
         case .linkOpenInNewTab:
             if let url = payload.linkURL {
                 webView.openLinkInNewTab(url)
@@ -223,10 +220,7 @@ enum WebContextMenuItem {
                 webView.saveLink(url)
             }
         case .linkCopy:
-            if let url = payload.linkURL {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(url.absoluteString, forType: .string)
-            }
+            if let url = payload.linkURL { webView.copyAddress(url, toast: "Copied Link") }
         case .imageOpenInNewTab:
             if let url = payload.imageURL {
                 webView.openLinkInNewTab(url)
@@ -236,10 +230,7 @@ enum WebContextMenuItem {
         case .imageSaveAs:
             webView.downloadImage(identifier: payload.imageSourceString, promptForLocation: true)
         case .imageCopyAddress:
-            if let url = payload.imageURL {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(url.absoluteString, forType: .string)
-            }
+            if let url = payload.imageURL { webView.copyAddress(url, toast: "Copied Image Address") }
         case .textCopy:
             if let text = payload.textSelection {
                 NSPasteboard.general.clearContents()
@@ -313,6 +304,14 @@ extension FocusableWKWebView {
     /// on a link takes the same path, so the placement and scheme rules live on the session.
     func openLinkInNewTab(_ url: URL) {
         owningSession?.openInNewTab(url)
+    }
+
+    fileprivate func copyAddress(_ url: URL, toast: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        if let browserManager, let window = browserManager.windowRegistry?.activeWindow {
+            browserManager.showWindowToast(toast, in: window)
+        }
     }
 
     private var browserManager: BrowserManager? {

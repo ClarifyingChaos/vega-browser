@@ -8,6 +8,7 @@
 
 import AppKit
 import SwiftUI
+import NookWeb
 import UniformTypeIdentifiers
 import NookDesign
 import NookUI
@@ -19,7 +20,8 @@ struct SidebarMenuDownloadsTab: View {
 
     private var filteredDownloads: [Download] {
         browserManager.downloadManager.allDownloads.filter { download in
-            (profileID == nil || download.origin.profileID == profileID)
+            !ProfileLock.shared.isLocked(download.origin.profileID)
+                && (profileID == nil || download.origin.profileID == profileID)
                 && (text.isEmpty
                     || download.displayName.localizedCaseInsensitiveContains(text)
                     || download.originalURL.absoluteString.localizedCaseInsensitiveContains(text))
@@ -73,7 +75,7 @@ struct SidebarMenuDownloadsTab: View {
     /// Hidden while there is only one profile to filter by.
     @ViewBuilder
     private var filterMenu: some View {
-        let profiles = browserManager.tabs.profiles
+        let profiles = browserManager.tabs.openProfiles
         if profiles.count > 1 {
             VegaMenu {
                 Toggle("All Downloads", isOn: Binding(get: { profileID == nil }, set: { _ in profileID = nil }))

@@ -360,7 +360,7 @@ public class DownloadManager: NSObject {
 
     /// The hover card's peek: running first, then finished downloads, captures and screenshots, then failed, newest first, four at most.
     var recentDownloads: [Download] {
-        let newestFirst = allDownloads
+        let newestFirst = allDownloads.filter { !ProfileLock.shared.isLocked($0.origin.profileID) }
         let ranked = newestFirst.filter { $0.state == .downloading || $0.state == .pending }
             + recentFiles(newestFirst.filter { $0.state == .completed })
             + newestFirst.filter { $0.state == .failed }

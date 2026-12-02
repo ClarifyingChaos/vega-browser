@@ -504,7 +504,7 @@ struct NookCommands: Commands {
                     .modifier(dynamicShortcut(.viewHistory))
                 Button("View Archive…") { browserManager.openLibrary(.archive) }
                 Button("Clear Archive…") { browserManager.confirmClearArchive() }
-                    .disabled(browserManager.tabs.archive.entries.isEmpty)
+                    .disabled(browserManager.tabs.archive.entries.isEmpty || ProfileLock.shared.anyLocked)
             }
 
             // FORK: Arc's Window items.
@@ -607,7 +607,7 @@ struct NookCommands: Commands {
                     Menu("Change Profile") {
                         let spaceID = windowRegistry.activeWindow?.spaceID
                         let current = spaceID.flatMap { browserManager.tabs.profile(forSpace: $0)?.id }
-                        ForEach(browserManager.tabs.profiles) { profile in
+                        ForEach(browserManager.tabs.openProfiles) { profile in
                             Toggle(profile.name, isOn: Binding(get: { profile.id == current }, set: { _ in browserManager.changeProfile(to: profile) }))
                         }
                         Divider()
@@ -705,7 +705,7 @@ struct NookCommands: Commands {
                         Task {
                             // Tabs use one store per space; Peek and the base config have used the default.
                             let tabs = browserManager.tabs
-                            let dataStores: [WKWebsiteDataStore] = tabs.orderedSpaces.compactMap { tabs.profile(forSpace: $0.id)?.dataStore }
+                            let dataStores: [WKWebsiteDataStore] = tabs.openSpaces.compactMap { tabs.profile(forSpace: $0.id)?.dataStore }
                                 + [WKWebsiteDataStore.default()]
                             let dataTypes = WKWebsiteDataStore.allWebsiteDataTypes()
                             for dataStore in dataStores {

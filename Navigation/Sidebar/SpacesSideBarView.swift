@@ -54,9 +54,8 @@ struct SpacesSideBarView: View {
                 isSidebarHovered = false
                 windowState.sidebarHoverCount -= 1
             }
-            .vegaContextMenu {
-                sidebarContextMenu
-            }
+            // The list's empty part has the sidebar's menu; the bars and cards around it have their own or none.
+            .vegaNoContextMenu()
             // Beside the sidebar, low down, so the panel covers the page rather than the tabs.
             .vegaPopover(
                 isPresented: $showThemeEditor
@@ -85,7 +84,7 @@ struct SpacesSideBarView: View {
                     .padding(.top, NookDesign.Spacing.sidebarTop)
                     .transition(.opacity)
             } else if nookSettings.sidebarIconsOnly {
-                IconSidebar(onNewSpace: showSpaceCreationDialog)
+                IconSidebar(onNewSpace: showSpaceCreationDialog, listMenu: { AnyView(sidebarContextMenu) })
                     // Dragging needs to know where the sidebar is, as in the full one.
                     .background(
                         GeometryReader { geo in
@@ -126,6 +125,7 @@ struct SpacesSideBarView: View {
                     .frame(minHeight: NookDesign.Size.bottomBar)
                     .zIndex(0)
             }
+            .vegaContextMenu { sidebarContextMenu }
 
             // FORK: the space's notes (Arc-style).
             NotesSection()
@@ -386,6 +386,22 @@ struct SpacesSideBarView: View {
                 }
             }
 
+            // The full sidebar has these on its plus button, the icon one has no such button.
+            if nookSettings.sidebarIconsOnly {
+                VegaMenuDivider()
+                VegaMenu("Create") {
+                    CreateMenuItems(onNewSpace: showSpaceCreationDialog)
+                        .environmentObject(browserManager)
+                        .environment(tabs)
+                        .environment(windowState)
+                        .environment(commandPalette)
+                }
+                if nookSettings.showAIAssistant {
+                    Button("Toggle AI Assistant", nookIcon: "message") { browserManager.toggleAISidebar(for: windowState) }
+                        .vegaShortcut("toggle_ai_assistant")
+                }
+            }
+
             VegaMenuDivider()
 
             VegaMenu {
@@ -473,24 +489,34 @@ struct SpacesSideBarView: View {
     /// The sidebar toggle beside the traffic lights, then back, forward and reload at the
     /// trailing edge unless the URL bar mode has them.
     private var titleRow: some View {
-        // The history buttons drop out of a sidebar dragged too narrow for them.
+        // The profile picture, then the history buttons, drop out of a sidebar dragged too narrow for them.
         ViewThatFits(in: .horizontal) {
             titleRow(showsHistory: true)
+            titleRow(showsHistory: true, showsProfile: false)
             titleRow(showsHistory: false)
         }
     }
 
     /// Toggle then history from the window buttons outwards, so a sidebar on the right mirrors one on the left.
-    private func titleRow(showsHistory: Bool) -> some View {
+    private func titleRow(showsHistory: Bool, showsProfile: Bool = true) -> some View {
         let onRight = nookSettings.sidebarPosition == .right
         let history = showsHistory && !nookSettings.topBarAddressView
         return HStack(spacing: NookDesign.SidebarChrome.gap) {
             if !onRight { sidebarToggle }
+            if !onRight, showsProfile { profileButton }
             if onRight, history { historyButtons(reloadFirst: true) }
             Spacer(minLength: 0)
             if !onRight, history { historyButtons(reloadFirst: false) }
+            if onRight, showsProfile { profileButton }
             if onRight { sidebarToggle }
         }
+    }
+
+    private var profileButton: some View {
+        ProfileButton()
+            .environmentObject(browserManager)
+            .environment(windowState)
+            .environment(tabs)
     }
 
     private var sidebarToggle: some View {
