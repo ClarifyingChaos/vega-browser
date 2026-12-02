@@ -103,7 +103,7 @@ public enum BoostTweaks {
       w.__vegaBoostSheet.replaceSync(text);
     }
     if(!css){if(s)s.remove();if(w.__vegaBoostSheet)sheet('');return;}
-    if(s&&s.textContent===css)return;
+    if(s&&s.sheet&&s.textContent===css)return;
     if(!s){s=document.createElement('style');s.id='nook-boost-style';}
     s.textContent=css;
     var p=document.head||document.documentElement;

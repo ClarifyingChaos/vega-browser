@@ -53,8 +53,10 @@ struct PasswordsSettingsView: View {
         var error: NSError?
         // No Touch ID and no password set on the Mac: nothing to ask, so it opens.
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { unlocked = true; return }
+        let asked = PasswordGate.shared.resets
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "show your saved passwords") { ok, _ in
             Task { @MainActor in
+                if ok { PasswordGate.shared.proved(asked: asked) }
                 unlocked = ok
                 failed = !ok
             }

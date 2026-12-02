@@ -3,7 +3,7 @@
 #
 # An isolated copy of a Debug build for testing, beside the real Vega: its own bundle id, data and Keychain items.
 #
-#   scripts/test-copy.sh start [path/to/Vega.app]   copy, sign ad hoc, launch as "Vega Test"
+#   scripts/test-copy.sh start [path/to/Vega.app]   copy, sign, launch as "Vega Test"
 #   scripts/test-copy.sh stop                        quit it and delete everything it wrote
 set -euo pipefail
 ID="com.vega.uitest"
@@ -22,7 +22,9 @@ start)
   PLIST="$DIR/Vega Test.app/Contents/Info.plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID" -c "Set :CFBundleName Vega Test" "$PLIST"
   /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Vega Test" "$PLIST" 2>/dev/null || true
-  codesign --force --deep --sign - --entitlements Nook/Nook-CI.entitlements "$DIR/Vega Test.app" 2>/dev/null
+  # A real certificate when there is one: an ad hoc build is a new app to the Keychain, which then asks for each password.
+  IDENTITY=$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | grep -oE '"[^"]+"' | tr -d '"' || true)
+  codesign --force --deep --sign "${IDENTITY:--}" --entitlements Nook/Nook-CI.entitlements "$DIR/Vega Test.app" 2>/dev/null
   defaults write "$ID" fork.keychain.testPrefix -string "$PREFIX"
   defaults write "$ID" settings.didFinishOnboarding -bool true
   defaults write "$ID" fork.tour.seen -bool true

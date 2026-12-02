@@ -79,16 +79,24 @@
       style.setAttribute('type', 'text/css');
       if (id) style.id = id;
       style.textContent = css;
-      var parent = document.head || document.documentElement;
-      if (parent) {
-        parent.appendChild(style);
+      var add = function () {
+        (document.head || document.documentElement).appendChild(style);
+        // A site's style-src rule blocks a <style>; a sheet of the script's own is not asked. The Boost script sees to
+        // its own element in the main frame, where live preview has to be able to take it away again.
+        if (style.sheet || (id && window === window.top)) return;
+        var sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        document.adoptedStyleSheets = [].slice.call(document.adoptedStyleSheets).concat(sheet);
+      };
+      if (document.head || document.documentElement) {
+        add();
         return;
       }
       // documentElement can still be null at document start in a frame that has
       // not parsed its root element yet. Retry once the DOM exists.
       document.addEventListener('DOMContentLoaded', function () {
         try {
-          (document.head || document.documentElement).appendChild(style);
+          add();
         } catch (e) {}
       }, { once: true });
     } catch (e) {

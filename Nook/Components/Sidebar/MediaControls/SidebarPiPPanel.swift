@@ -78,6 +78,9 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// a tab by "is playing", which skips a paused video and leaves the previous one on screen.
     private(set) var barSession: PageSession?
 
+    /// The call on the page, if it is one.
+    let call = CallControls()
+
     var isShowing: Bool { itemID != nil }
     var isDocked: Bool { isShowing && !isFloating }
     var pictureInPictureItemID: UUID? { itemID }
@@ -85,6 +88,52 @@ final class SidebarPiPController: PictureInPictureHolder {
 
     init(windowState: BrowserWindowState) {
         self.windowState = windowState
+        followCall()
+    }
+
+    /// A call's window is taller by its row of buttons.
+    private func followCall() {
+        withObservationTracking { _ = call.isCall } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                self?.shapeFloat()
+                self?.closeIfCallEnded()
+                self?.followCall()
+            }
+        }
+    }
+
+    /// A call that ends leaves its picture empty. A moment's wait: changing microphone drops the old one first.
+    private func closeIfCallEnded() {
+        guard isShowing, !call.isCall else { return }
+        let generation = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.generation == generation, !self.call.isCall else { return }
+            self.run("return !!v && v.isConnected && !v.paused && !v.ended && v.readyState >= 2;") { [weak self] result in
+                guard let self, self.generation == generation, (try? result.get()) as? Bool != true else { return }
+                self.exit()
+            }
+        }
+    }
+
+    /// The floating window's height at a width, and its width at a height.
+    func floatHeight(_ width: CGFloat) -> CGFloat {
+        call.isCall ? (width - 2 * FloatRootView.inset) / aspect + FloatRootView.inset + NookDesign.Size.bar : width / aspect
+    }
+    func floatWidth(_ height: CGFloat) -> CGFloat {
+        call.isCall ? (height - FloatRootView.inset - NookDesign.Size.bar) * aspect + 2 * FloatRootView.inset : height * aspect
+    }
+
+    private func shapeFloat() {
+        guard let floatWindow, let root = floatWindow.contentView as? FloatRootView else { return }
+        root.isCall = call.isCall
+        floatWindow.keepShape(of: call.isCall ? nil : aspect)
+        guard !isOverDock else { return }
+        var frame = floatWindow.frame
+        let height = floatHeight(frame.width)
+        // The top stays where it is.
+        frame.origin.y = max(frame.maxY - height, floatWindow.screen?.visibleFrame.minY ?? frame.maxY - height)
+        frame.size.height = height
+        floatWindow.setFrame(frame, display: true)
     }
 
     /// Feeds play whatever scrolls past. Facebook serves long videos under /reel/ too, so its
@@ -113,6 +162,7 @@ final class SidebarPiPController: PictureInPictureHolder {
             self.webView = webView
             itemID = session.itemID
         }
+        call.watch(webView)
         frame = session.hasPlayingVideo || session.videoFrame?.info.webView !== webView ? nil : session.videoFrame?.info
         if webView.window?.firstResponder === webView { webView.window?.makeFirstResponder(nil) }
         isolate(webView, automatic: automatic, onFailure: onFailure)
@@ -143,8 +193,10 @@ final class SidebarPiPController: PictureInPictureHolder {
                                 onFailure: @escaping () -> Void, then: @escaping (CGRect, [String: Any]) -> Void) {
         let generation = generation
         webView.callAsyncJavaScript(
-            Self.pageScript + "return __nookPiP.isolate(zoom, automatic, size);",
-            arguments: ["zoom": Double(webView.pageZoom), "automatic": automatic, "size": size as Any? ?? NSNull()],
+            Self.pageScript + "return __nookPiP.isolate(zoom, automatic, size, canvas);",
+            // A call's pictures are muted, with the sound elsewhere, and Zoom draws on a canvas.
+            arguments: ["zoom": Double(webView.pageZoom), "automatic": automatic && !CallControls.isCapturing(webView), "size": size as Any? ?? NSNull(),
+                        "canvas": CallControls.isMeetingSite(webView.url)],
             in: frame, in: Self.world
         ) { [weak self] result in
             guard let self, self.generation == generation, self.webView === webView else { return }
@@ -223,12 +275,9 @@ final class SidebarPiPController: PictureInPictureHolder {
     private func setCrop(_ rect: CGRect) {
         guard rect != videoRect else { return }
         videoRect = rect
-        guard let floatWindow, let root = floatWindow.contentView as? FloatRootView else { return }
+        guard let root = floatWindow?.contentView as? FloatRootView else { return }
         root.container.crop = rect
-        floatWindow.keepShape(of: aspect)
-        var frame = floatWindow.frame
-        frame.size.height = frame.width / aspect
-        floatWindow.setFrame(frame, display: true)
+        shapeFloat()
     }
 
     private static func rect(from info: [String: Any]?) -> CGRect? {
@@ -264,6 +313,11 @@ final class SidebarPiPController: PictureInPictureHolder {
         exit()
     }
 
+    /// The close button, whichever this is: a call goes on in its tab.
+    func close() {
+        if call.isCall { exit() } else { closeAndPause() }
+    }
+
     func exit() {
         guard itemID != nil else { return }
         closeFloat()
@@ -272,6 +326,7 @@ final class SidebarPiPController: PictureInPictureHolder {
 
     private func clear() {
         generation += 1
+        call.stop()
         isFloating = false
         isReady = false
         itemID = nil
@@ -304,7 +359,7 @@ final class SidebarPiPController: PictureInPictureHolder {
     func popOut(remember: Bool = true) {
         guard let webView, isReady, !isFloating else { return }
         if remember { Self.prefersFloat = true }
-        let size = CGSize(width: Self.lastFloatWidth, height: Self.lastFloatWidth / aspect)
+        let size = CGSize(width: Self.lastFloatWidth, height: floatHeight(Self.lastFloatWidth))
         let mouse = NSEvent.mouseLocation
         var free = CGRect(origin: CGPoint(x: mouse.x - size.width / 2, y: mouse.y - size.height / 2), size: size)
         // Back where it last floated, unless that screen is gone. The first time, the bottom right
@@ -326,9 +381,10 @@ final class SidebarPiPController: PictureInPictureHolder {
         // drag, and until then its emptied box stayed on screen.
         let popup = webView.window.flatMap { $0 === windowState?.window ? nil : $0 }
         let panel = SidebarPiPFloatPanel(contentRect: docked)
-        panel.keepShape(of: aspect)
+        panel.keepShape(of: call.isCall ? nil : aspect)
         let root = FloatRootView(controller: self, frame: CGRect(origin: .zero, size: docked.size))
         root.container.crop = videoRect
+        root.isCall = call.isCall
         panel.contentView = root
         // With the web view as first responder, YouTube's search box took focus within a second
         // of every pop-out and dropped its history over the video.
@@ -459,6 +515,7 @@ final class SidebarPiPController: PictureInPictureHolder {
         (floatWindow?.contentView as? FloatRootView)?.controller = self
         isFloating = other.isFloating
         itemID = other.itemID
+        if let webView { call.watch(webView) }
         let ready = other.isReady
         other.floatWindow = nil
         other.barSession = nil
@@ -628,10 +685,17 @@ final class SidebarPiPController: PictureInPictureHolder {
             }
         }
 
-        function isolate(zoom, automatic, size) {
+        // A meeting site with no video element: its largest canvas.
+        function pickCanvas() {
+            const area = c => { const r = c.getBoundingClientRect(); return r.width * r.height; };
+            return [...document.querySelectorAll('canvas')].filter(c => area(c) > 40000).sort((a, b) => area(b) - area(a))[0] || null;
+        }
+
+        function isolate(zoom, automatic, size, canvas) {
             restore(false);
             S.size = size;
-            const v = size ? pickFrame(size) : nookPickVideo();
+            S.canvas = canvas;
+            const v = size ? pickFrame(size) : nookPickVideo() || (canvas ? pickCanvas() : null);
             if (!v) return { ok: false };
             if (automatic && nookRefusesAutomatic(v)) return { ok: false, skip: true };
             S.zoom = zoom;
@@ -673,7 +737,7 @@ final class SidebarPiPController: PictureInPictureHolder {
                     S.queued = false;
                     if (!S.video) return;
                     if (!S.video.isConnected) {
-                        isolate(S.zoom, false, S.size);
+                        isolate(S.zoom, false, S.size, S.canvas);
                     } else {
                         // A page can scroll itself while its video floats: bring the video back, or the crop
                         // narrows to the strip left in view.
@@ -762,13 +826,22 @@ struct SidebarPiPView: View {
 
     var body: some View {
         if let controller, controller.isDocked, let webView = controller.webView {
-            SidebarPiPWebViewHost(controller: controller, webView: webView, videoRect: controller.videoRect)
-                .aspectRatio(controller.aspect, contentMode: .fit)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-                .nookElevation(.raised)
-                .overlay {
-                    if isHovering, controller.isReady { controls(controller) }
+            let isCall = controller.call.isCall
+            VStack(spacing: 0) {
+                SidebarPiPWebViewHost(controller: controller, webView: webView, videoRect: controller.videoRect)
+                    .aspectRatio(controller.aspect, contentMode: .fit)
+                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+                    .nookElevation(isCall ? .flat : .raised)
+                    .overlay {
+                        if isHovering, controller.isReady, !isCall { controls(controller) }
+                    }
+                if isCall {
+                    CallBar(controller: controller, corner: ("Pop Out", "pip.exit", { controller.popOut() }), size: 30)
+                        .padding(.top, NookDesign.Spacing.xs)
                 }
+            }
+            .padding(isCall ? NookDesign.Spacing.xs : 0)
+            .background { if isCall { NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.card) } }
                 // The video is watched from other apps, so hover must not wait for a click.
                 .onHoverTracking(always: true) { hovering in
                     withAnimation(NookDesign.Motion.quick) { isHovering = hovering }
@@ -822,17 +895,21 @@ struct SidebarPiPCard: View {
                     .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     .gesture(DragGesture(minimumDistance: NookDesign.Spacing.md)
                         .onChanged { _ in controller.popOut() })
-                PiPScrubber(controller: controller, scale: 1, isActive: true)
-                HStack(spacing: 0) {
-                    button("Rewind", "gobackward.10") { controller.seek(-10) }
-                    button(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill") { controller.togglePlay() }
-                    button("Forward", "goforward.10") { controller.seek(10) }
-                    button(session.isAudioMuted ? "Unmute" : "Mute",
-                           session.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill") { session.toggleMute() }
-                    Spacer(minLength: 0)
-                    button("Pop Out", "pip.exit") { controller.popOut() }
-                    button("Return to Tab", "arrow.up.forward.app") { controller.returnToTab() }
-                    button("Close", "xmark") { controller.closeAndPause() }
+                if controller.call.isCall {
+                    CallBar(controller: controller, corner: ("Pop Out", "pip.exit", { controller.popOut() }))
+                } else {
+                    PiPScrubber(controller: controller, scale: 1, isActive: true)
+                    HStack(spacing: 0) {
+                        button("Rewind", "gobackward.10") { controller.seek(-10) }
+                        button(playing ? "Pause" : "Play", playing ? "pause.fill" : "play.fill") { controller.togglePlay() }
+                        button("Forward", "goforward.10") { controller.seek(10) }
+                        button(session.isAudioMuted ? "Unmute" : "Mute",
+                               session.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill") { session.toggleMute() }
+                        Spacer(minLength: 0)
+                        button("Pop Out", "pip.exit") { controller.popOut() }
+                        button("Return to Tab", "arrow.up.forward.app") { controller.returnToTab() }
+                        button("Close", "xmark") { controller.closeAndPause() }
+                    }
                 }
             }
             .padding(.horizontal, NookDesign.Spacing.md)
@@ -1095,7 +1172,7 @@ private struct PiPScrubber: View {
     }
 }
 
-private struct PiPButtonFrames: PreferenceKey {
+struct PiPButtonFrames: PreferenceKey {
     static let defaultValue: [CGRect] = []
     static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
 }
@@ -1138,7 +1215,13 @@ private final class SidebarPiPFloatPanel: NSPanel {
 private extension NSPanel {
     /// The shape the system's own edge resize keeps. Not taken from the panel's first rect: that is the docked slot, which can
     /// be the slim media bar, and shrinking from an edge then pulled the panel into a thin horizontal pill.
-    func keepShape(of aspect: CGFloat) {
+    /// nil for a call, whose row of buttons keeps its height.
+    func keepShape(of aspect: CGFloat?) {
+        guard let aspect else {
+            contentResizeIncrements = CGSize(width: 1, height: 1)
+            contentMinSize = CGSize(width: 240, height: 120)
+            return
+        }
         contentAspectRatio = CGSize(width: aspect, height: 1)
         contentMinSize = CGSize(width: 240, height: 240 / aspect)
     }
@@ -1171,6 +1254,43 @@ private final class FloatRootView: NSView {
     weak var controller: SidebarPiPController? { didSet { controls.rootView = makeControls(active: !controls.isHidden) } }
     let container = SidebarPiPCropView(frame: .zero)
     private lazy var controls = FirstMouseHostingView(rootView: makeControls())
+    /// A call's picture has this round it, and a row of buttons under it.
+    static let inset: CGFloat = NookDesign.Spacing.xs
+    private var callBar: NSView?
+    var isCall = false {
+        didSet {
+            guard isCall != oldValue else { return }
+            callBar?.removeFromSuperview()
+            callBar = nil
+            buttonFrames = []
+            layer?.cornerRadius = isCall ? NookDesign.Tab.folderRadius : NookDesign.Tab.radius
+            layer?.backgroundColor = isCall ? NSColor(Color.spacePanel(VegaTheme.shared.accent, dark: true)).cgColor : NSColor.black.cgColor
+            container.layer?.cornerRadius = isCall ? NookDesign.Tab.radius : 0
+            container.layer?.cornerCurve = .continuous
+            if isCall, let controller {
+                let bar = FirstMouseHostingView(rootView: CallBar(
+                    controller: controller, corner: ("Return to Sidebar", "pip.enter", { [weak self] in self?.controller?.dock() }),
+                    onButtonFrames: { [weak self] in self?.buttonFrames = $0 })
+                    .padding(.horizontal, Self.inset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .environment(\.colorScheme, .dark))
+                addSubview(bar, positioned: .below, relativeTo: subviews.last)
+                callBar = bar
+            }
+            controls.isHidden = true
+            needsLayout = true
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        // AppKit counts from the bottom.
+        let bar = NookDesign.Size.bar, inset = Self.inset
+        container.frame = isCall
+            ? CGRect(x: inset, y: bar, width: max(0, bounds.width - 2 * inset), height: max(0, bounds.height - bar - inset)) : bounds
+        callBar?.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bar)
+        controls.frame = bounds
+    }
     /// In the controls' flipped space; a click anywhere else starts a drag.
     private var buttonFrames: [CGRect] = []
 
@@ -1209,6 +1329,11 @@ private final class FloatRootView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        if let callBar, let superview {
+            let local = callBar.convert(point, from: superview)
+            if buttonFrames.contains(where: { $0.contains(local) }) { return super.hitTest(point) }
+            return frame.contains(point) ? self : nil
+        }
         guard !controls.isHidden, let superview else { return super.hitTest(point) }
         let local = controls.convert(point, from: superview)
         if buttonFrames.contains(where: { $0.contains(local) }) { return super.hitTest(point) }
@@ -1274,7 +1399,8 @@ private final class FloatRootView: NSView {
         guard let window else { return }
         let start = NSEvent.mouseLocation
         let original = window.frame
-        let aspect = original.width / original.height
+        let controller = controller
+        let widthAt = { (height: CGFloat) in controller?.floatWidth(height) ?? height * original.width / original.height }
         let minWidth = window.contentMinSize.width
         let maxWidth = (window.screen?.visibleFrame.width ?? 1600)
         window.trackEvents(matching: [.leftMouseDragged, .leftMouseUp], timeout: NSEvent.foreverDuration,
@@ -1290,13 +1416,13 @@ private final class FloatRootView: NSView {
             switch edge {
             case .right, .topRight, .bottomRight: width = original.width + dx
             case .left, .topLeft, .bottomLeft: width = original.width - dx
-            case .top: width = (original.height + dy) * aspect
-            case .bottom: width = (original.height - dy) * aspect
+            case .top: width = widthAt(original.height + dy)
+            case .bottom: width = widthAt(original.height - dy)
             }
-            if edge == .topRight || edge == .topLeft { width = max(width, (original.height + dy) * aspect) }
-            if edge == .bottomRight || edge == .bottomLeft { width = max(width, (original.height - dy) * aspect) }
+            if edge == .topRight || edge == .topLeft { width = max(width, widthAt(original.height + dy)) }
+            if edge == .bottomRight || edge == .bottomLeft { width = max(width, widthAt(original.height - dy)) }
             width = min(max(width, minWidth), maxWidth)
-            let height = width / aspect
+            let height = controller?.floatHeight(width) ?? width * original.height / original.width
             var frame = CGRect(x: original.minX, y: original.minY, width: width, height: height)
             switch edge {
             case .left, .topLeft, .bottomLeft: frame.origin.x = original.maxX - width
@@ -1331,7 +1457,7 @@ private final class FloatRootView: NSView {
     }
 
     private func setHovered(_ hovered: Bool) {
-        guard controls.isHidden == hovered else { return }
+        guard !isCall, controls.isHidden == hovered else { return }
         controls.isHidden = !hovered
         controls.rootView = makeControls(active: hovered)
     }

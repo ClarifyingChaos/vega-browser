@@ -79,6 +79,22 @@ struct PasswordGateCheck {
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
         ok = await gate.allows(host: "one.com")
         precondition(ok && asked.count == before2 + 1, "asked again after sleep")
+        // Opening Settings > Passwords is the same proof, unless the Mac locked meanwhile or every fill must ask.
+        gate.reset()
+        gate.proved(asked: gate.resets)
+        let before3 = asked.count
+        ok = await gate.allows(host: "one.com")
+        precondition(ok && asked.count == before3, "unlocked from the Passwords page")
+        let stale = gate.resets
+        gate.reset()
+        gate.proved(asked: stale)
+        ok = await gate.allows(host: "one.com")
+        precondition(ok && asked.count == before3 + 1, "a proof from before a lock unlocks nothing")
+        gate.reset()
+        gate.asksEveryTime = { true }
+        gate.proved(asked: gate.resets)
+        ok = await gate.allows(host: "one.com")
+        precondition(ok && asked.count == before3 + 2, "asked every time, the page unlocks no fill")
         print("PasswordGateCheck ok")
     }
 }

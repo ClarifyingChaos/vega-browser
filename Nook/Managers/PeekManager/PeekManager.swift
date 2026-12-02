@@ -19,8 +19,9 @@ final class PeekManager {
     private struct Entry {
         let page: PageSession
         let windowId: UUID
-        /// The tab it opened over: it shows with that tab only. nil over an empty space, where it always shows.
+        /// The tab it opened over, and shows with. nil over a space with no tab open: it shows while none is.
         let tabID: UUID?
+        let spaceID: UUID?
         /// The tab the preview was opened from; moving the page to a tab nests it there.
         var openerID: UUID?
         /// Runs once when the page leaves the preview, closed or moved to a tab (a sign-in flow waits on it).
@@ -40,14 +41,17 @@ final class PeekManager {
     func page(in windowId: UUID) -> PageSession? { shownIndex(in: windowId).map { entries[$0].page } }
 
     private func shownIndex(in windowId: UUID) -> Int? {
-        let selected = browserManager?.windowRegistry?.windows[windowId]?.selectedItemID
-        return entries.lastIndex { $0.windowId == windowId && ($0.tabID == nil || $0.tabID == selected) }
+        let window = browserManager?.windowRegistry?.windows[windowId]
+        // A tab keeps its preview when it moves to another space; over no tab, the space is all there is to go by.
+        return entries.lastIndex {
+            $0.windowId == windowId && $0.tabID == window?.selectedItemID && ($0.tabID != nil || $0.spaceID == window?.spaceID)
+        }
     }
 
-    /// Previews of `windowId` whose tab has closed.
+    /// Previews of `windowId` whose tab has closed, or whose space has gone when it had no tab.
     func orphans(in windowId: UUID) -> [UUID] {
         guard let tabs = browserManager?.tabs else { return [] }
-        return entries.filter { $0.windowId == windowId && $0.tabID.map { tabs.item($0) == nil } == true }.map(\.page.itemID)
+        return entries.filter { $0.windowId == windowId && ($0.tabID.map { tabs.item($0) == nil } ?? $0.spaceID.map { tabs.space($0) == nil } ?? false) }.map(\.page.itemID)
     }
 
     func dismissOrphans(in windowId: UUID) {
@@ -99,7 +103,7 @@ final class PeekManager {
         page.onClose = { [weak self, weak page] in
             if let page { self?.dismiss(page) }
         }
-        entries.append(Entry(page: page, windowId: window.id, tabID: window.selectedItemID, openerID: openerID, closed: closed))
+        entries.append(Entry(page: page, windowId: window.id, tabID: window.selectedItemID, spaceID: window.spaceID, openerID: openerID, closed: closed))
     }
 
     /// Ends one preview page, shown or covered.

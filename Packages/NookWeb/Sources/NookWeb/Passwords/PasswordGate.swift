@@ -40,7 +40,7 @@ public final class PasswordGate: NSObject {
     /// Proved once this session, for every site.
     private var unlocked = false
     /// Counts resets, so a proof still being asked for when the Mac locked is not kept for later.
-    private var resets = 0
+    public private(set) var resets = 0
     private var asking: [String: Task<Bool, Never>] = [:]
     var now: () -> Date = Date.init
 
@@ -82,6 +82,12 @@ public final class PasswordGate: NSObject {
             if everyTime { provedAt[site] = now() } else { unlocked = true }
         }
         return ok
+    }
+
+    /// The same proof given elsewhere, such as to open Settings › Passwords, unlocks the session too. `asked` is `resets`
+    /// as the question went up.
+    public func proved(asked: Int) {
+        if asked == resets, !asksEveryTime() { unlocked = true }
     }
 
     /// Forget every proof, e.g. when the Mac locks.

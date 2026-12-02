@@ -214,7 +214,7 @@ extension BrowserManager: TabEventObserver {
 
         // FORK: the site's own choice wins over the setting.
         guard (SitePreferences.shared.prefs(for: previous?.url.host).autoPiP ?? nookSettings?.autoPictureInPicture) == true,
-            let previous, previous.isPlayingVideoWithSound,
+            let previous, previous.isPlayingVideoWithSound || isInCall(previous),
             !previous.isPrivate, !previous.hasPiPActive,
             // Another window or the other split pane may still be showing it.
             !tabs.isVisibleInAnyWindow(previous.itemID),
@@ -229,14 +229,22 @@ extension BrowserManager: TabEventObserver {
         guard let webView = getWebView(for: previous.itemID, in: windowState.id) ?? previous.assignedWebView
         else { return }
 
+        // A call with nothing to show is left in its tab: the system's window has none of its buttons.
+        let isCall = isInCall(previous)
         // Vega's player, which floats where there is no sidebar to dock in; the system's window only where it cannot.
         guard let controller = windowState.sidebarPiPController else {
-            PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true)
+            if !isCall { PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true) }
             return
         }
         controller.enter(session: previous, webView: webView, automatic: true) {
-            PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true)
+            if !isCall { PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true) }
         }
+    }
+
+    /// On a call: the page has the camera or microphone, and shows a picture or is a meeting site.
+    private func isInCall(_ session: PageSession) -> Bool {
+        guard let webView = session.assignedWebView, CallControls.isCapturing(webView) else { return false }
+        return session.hasPlayingVideo || CallControls.isMeetingSite(session.url)
     }
 
     /// Ends any window's sidebar picture-in-picture of `itemID`.
