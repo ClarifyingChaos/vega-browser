@@ -6,6 +6,33 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.9 (2026-12-02)
+
+### New
+
+- **One design across Vega.** Dialogs, menus, Settings, the command bar, the tab switcher, bars, messages and cards share one set of colours, corners, spacing, shadows and motion.
+- **Clear Today asks first:** close all, all but this tab, or those below. You can tell it not to ask.
+- **New Folder** asks for a name.
+- **Dragging tabs:** an outlined box shows where the tab will land.
+
+### Changes
+
+- Menus, pop-ups, the command bar and tooltips follow light and dark mode.
+- **Dialogs:** Return presses the selected button, the arrow keys and Tab move between them, and Esc cancels. Delete Space opens on Cancel.
+- **Drag to pin:** the spot sits under your pinned tabs and above New Tab, and opens only when you drag toward it.
+- **Save password:** "Never for this site" is now a tick box, so it cannot be pressed by mistake.
+
+### Fixes
+
+- **Spaces, cookies and cache in Settings:** even padding on all sides.
+- A menu closes when a dialog opens over it.
+- Text that was white in light mode (the empty page, Peek, the split card) can be read.
+- VoiceOver and the keyboard can open the cookie and cache lists.
+
+### Privacy and security
+
+- Nothing new is read or sent. The only new thing kept is your "don't ask" choice for Clear Today, on your Mac.
+
 ## Vega 1.9.8 (2026-12-01)
 
 ### Fixes
