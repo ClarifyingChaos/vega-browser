@@ -4,32 +4,32 @@
     <title>Vega</title>
     <link>https://github.com/ClarifyingChaos/vega-browser</link>
     <item>
-      <title>Vega 1.9.14</title>
-      <pubDate>Wed, 02 Dec 2026 20:47:10 +0000</pubDate>
-      <sparkle:version>172</sparkle:version>
-      <sparkle:shortVersionString>1.9.14</sparkle:shortVersionString>
+      <title>Vega 1.9.15</title>
+      <pubDate>Sat, 05 Dec 2026 11:57:41 +0000</pubDate>
+      <sparkle:version>173</sparkle:version>
+      <sparkle:shortVersionString>1.9.15</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
       <description sparkle:format="markdown"><![CDATA[
 ### Changes
 
-- **Space colors:** pick one or two colors for each space, each on its own, and one of five gradients: Plain, Fade, Diagonal, Glow or Mesh.
-- **Settings > Appearance:** space colors are rows on the page: number of colors, colors, gradient and intensity. Light or dark is set once, by Theme.
-- **Edit Theme Color:** right-click the sidebar. The dialog has Vega's own look, and either color can be dragged anywhere.
-- **Intensity** sets how much of the desktop shows through. With Reduce Transparency on, it sets how strong the color is.
-- **Update dialog:** Vega's own. Install now, be reminded later or skip. What's New has its own page, and the dialog can be dragged.
-- Liquid Glass, grain, Frost, Glass colour, Colour strength and Translucent space themes are gone.
+- **Notifications:** sites like WhatsApp Web, Slack and Gmail can tell you about a message or a call. A site asks first; choose Allow (banner and sound), Quietly (straight to Notification Center) or Block. Change it any time in Site Controls or Settings > Privacy > Notifications. Click a notification to open its tab.
+- **Sites that notify keep running** in the background, so a call still rings. Turn this off in Settings > Privacy.
+- **Menu bar:** every command is in the menu bar, grouped into File, Edit, View, Tabs, History, Spaces, Privacy, Extensions, Window and Help, with submenus to keep each menu short. Tabs has New Tab, Close Other Tabs, Reopen Closed Tab, Move Tab to and more.
+- **Spaces:** drag to reorder them in the Library and in Settings, as you drag tabs. A dashed outline shows where a space will land.
+- **Icon sidebar:** the address bar sits above the page.
 
 ### Fixes
 
-- **Space colors:** every color and gray looks different, and the favorites, address bar, folders, icons and selected tab follow it.
-- **Text and icons** can be read on every color, on any wallpaper. A site icon that blends in gets a light or dark square.
-- **Appearance:** settings no longer turn each other off.
-- **Theme:** going back to System from Light or Dark changes the main window too.
+- **Switch Sidebar View (⌥⌘S):** gets its keys back on Macs where it had none.
+- **Settings > AI:** the "…" menu no longer opens an empty pill.
+- **Settings > Spaces:** the space rows line up with the rest of the page.
 
 ### Privacy and security
 
-- Update checks send nothing about your Mac, and updates are still checked against Vega's own signature before they install.]]></description>
-      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.14/Vega-1.9.14.dmg" type="application/octet-stream" sparkle:edSignature="upgAlKnN/qHlcB6uIYpasAkFQQ9Neo5blzCdeuzReSrwTkfn2kDWIGbKEGoe4SQGG7eJFFYmLPwpG+WoalCFCQ==" length="26383870" />
+- Notifications are only for secure (https) sites, from the page itself, never from frames inside it. Private windows never ask.
+- Each site is asked once; its answer stands until you change it. Turning off "Sites can ask to send notifications" blocks every site.
+- What a site sends is cut to a short length, and nothing it sends leaves this Mac.]]></description>
+      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.15/Vega-1.9.15.dmg" type="application/octet-stream" sparkle:edSignature="mE+3vIzBl1clglJK3pQ880g8FxRW9NRR6rc2O9MF5+MLhNYBIMdVPIo4wGY/0C6yJC/kd7qrAnMx1ypl2YibAQ==" length="26099615" />
     </item>
   </channel>
 </rss>
