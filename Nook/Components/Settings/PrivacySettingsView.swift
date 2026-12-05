@@ -84,6 +84,40 @@ struct PrivacySettingsView: View {
                 )
             }
 
+            Section {
+                settingToggle(
+                    "Sites can ask to send notifications",
+                    detail: "Off: every site is blocked, and none asks.",
+                    isOn: $settings.sitesCanAskToNotify
+                )
+                settingToggle(
+                    "Keep sites that notify running",
+                    detail: "Their tabs never sleep, so a call still rings.",
+                    isOn: $settings.keepNotifyingSitesRunning
+                )
+                ForEach(settings.notifyingSites, id: \.host) { site in
+                    HStack {
+                        Text(site.host).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        VegaSegments("Notifications from \(site.host)", selection: Binding(
+                            get: { site.policy }, set: { setNotifications($0, for: site.host) })) {
+                            Text("Allow").tag(SiteNotificationPolicy.allow)
+                            Text("Quietly").tag(SiteNotificationPolicy.quiet)
+                            Text("Block").tag(SiteNotificationPolicy.block)
+                        }
+                        Button { setNotifications(.ask, for: site.host) } label: {
+                            NookSymbol("trash", size: 14)
+                        }
+                        .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+                        .accessibilityLabel("Forget \(site.host)")
+                    }
+                }
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text("Vega also needs notifications turned on in System Settings › Notifications. Nothing a site sends leaves this Mac.")
+            }
+
             Section("Network") {
                 settingToggle(
                     "Hide my network address from WebRTC",
@@ -166,6 +200,12 @@ struct PrivacySettingsView: View {
                 await cacheManager.loadCacheData()
             }
         }
+    }
+
+    /// Open pages of the site hear the new answer at once.
+    private func setNotifications(_ policy: SiteNotificationPolicy, for host: String) {
+        nookSettings.setNotificationPolicy(policy, for: host)
+        browserManager.tabs.sessions.filter { $0.url.host == host }.forEach { $0.notificationChoiceChanged() }
     }
 
     private func settingToggle(_ title: String, detail: String? = nil, isOn: Binding<Bool>) -> some View {

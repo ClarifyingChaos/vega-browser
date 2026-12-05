@@ -513,6 +513,8 @@ struct SettingsAITab: View {
                 .labelsHidden()
 
                 // Use and Remove live in a menu, as in System Settings, so the row keeps one control and a toggle.
+                // Apple Intelligence in use has neither, and an empty menu opened as a bare pill.
+                if configService.config.activeProviderId != provider.id || provider.providerType != .appleIntelligence {
                 VegaMenu {
                     if configService.config.activeProviderId != provider.id {
                         Button("Use This Provider", systemImage: "checkmark.circle") { configService.setActiveProvider(provider.id) }
@@ -527,6 +529,7 @@ struct SettingsAITab: View {
                 .buttonStyle(.vega)
                 .fixedSize()
                 .accessibilityLabel("More for \(provider.displayName)")
+                }
             }
 
             // FORK: a custom provider can take a key later too, not only when it is added.

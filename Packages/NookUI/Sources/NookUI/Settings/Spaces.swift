@@ -52,26 +52,18 @@ public struct SpacesSettingsView: View {
         Form {
             Section {
                 // The Agent space keeps its look and borrows another space's data, so it has no row.
-                // A grouped Form's rows can't be dragged, so the spaces sit in a List of their own inside the card: its
-                // drag lifts the row under the pointer and slides the others apart, as in Dia and System Settings.
-                List {
-                    ForEach(spaces) { space in
-                        row(space)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                            // A soft highlight under the pointer, in a row's own shape. It fades in at once and out a little slower, so passing over rows
-                            // does not flicker.
-                            .listRowBackground(
-                                NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.primary.opacity(hoveredSpace == space.id ? 0.08 : 0))
-                                    .animation(reduceMotion ? nil : (hoveredSpace == space.id ? NookDesign.Motion.fastEffects : NookDesign.Motion.defaultEffects), value: hoveredSpace)
-                            )
-                    }
-                    .onMove(perform: reorder)
+                // Dragged into a new order as tabs are: the others part and a dashed slot shows where it lands.
+                VegaReorderStack(spaces, axis: .vertical, length: spaceRowHeight, spacing: 0, radius: NookDesign.Tab.radius,
+                                 onMove: { id, index in tabs.moveSpace(id, to: index, among: spaces.map(\.id)) }) { space in
+                    row(space)
+                        .frame(height: spaceRowHeight)
+                        // A soft highlight under the pointer, in a row's own shape. It fades in at once and out a little slower, so passing over rows
+                        // does not flicker.
+                        .background(
+                            NookDesign.Radius.shape(NookDesign.Tab.radius).fill(Color.primary.opacity(hoveredSpace == space.id ? 0.08 : 0))
+                                .animation(reduceMotion ? nil : (hoveredSpace == space.id ? NookDesign.Motion.fastEffects : NookDesign.Motion.defaultEffects), value: hoveredSpace)
+                        )
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .scrollDisabled(true)
-                .frame(height: CGFloat(spaces.count) * spaceRowHeight)
                 .animation(rowSpring, value: spaces.map(\.id))
                 // A highlight is 4 from the box on every side it meets: the row's own 10 and 4 go, and 6 more of the box's top.
                 .padding(.horizontal, -10)
@@ -270,18 +262,6 @@ public struct SpacesSettingsView: View {
         NSApp.terminate(nil)
     }
 
-    private func reorder(from source: IndexSet, to destination: Int) {
-        var ids = spaces.map(\.id)
-        let moved = source.map { ids[$0] }
-        ids.move(fromOffsets: source, toOffset: destination)
-        withAnimation(rowSpring) {
-            for id in moved {
-                guard let index = ids.firstIndex(of: id) else { continue }
-                tabs.moveSpace(id, after: index > 0 ? ids[index - 1] : nil)
-            }
-        }
-    }
-
     /// A badge of 28 with 10 all round it.
     private let spaceRowHeight: CGFloat = 48
 
@@ -355,9 +335,9 @@ public struct SpacesSettingsView: View {
                 Button("Change Color…", systemImage: "paintpalette") { showAccentPickerFor = space.id }
                 if let index = spaces.firstIndex(where: { $0.id == space.id }) {
                     VegaMenuDivider()
-                    Button("Move Up", systemImage: "arrow.up") { reorder(from: [index], to: index - 1) }
+                    Button("Move Up", systemImage: "arrow.up") { withAnimation(rowSpring) { tabs.moveSpace(space.id, to: index - 1, among: spaces.map(\.id)) } }
                         .disabled(index == 0)
-                    Button("Move Down", systemImage: "arrow.down") { reorder(from: [index], to: index + 2) }
+                    Button("Move Down", systemImage: "arrow.down") { withAnimation(rowSpring) { tabs.moveSpace(space.id, to: index + 1, among: spaces.map(\.id)) } }
                         .disabled(index == spaces.count - 1)
                 }
                 if spaces.count > 1 {
@@ -378,8 +358,8 @@ public struct SpacesSettingsView: View {
             .fixedSize()
             .accessibilityLabel("More for \(space.name)")
         }
-        // 10 in all, as every other row: a List insets its rows by 8 of its own on macOS.
-        .padding(.horizontal, NookDesign.Spacing.xxs)
+        // 10 in from the highlight, so the badge lines up with every other row's content.
+        .padding(.horizontal, NookDesign.Spacing.md + NookDesign.Spacing.xxs)
         .frame(height: spaceRowHeight)
         .animation(reduceMotion ? nil : (hovered ? NookDesign.Motion.fastEffects : NookDesign.Motion.defaultEffects), value: hovered)
         .onHover { inside in

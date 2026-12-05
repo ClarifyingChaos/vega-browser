@@ -149,6 +149,11 @@ extension BrowserWindowState {
         settings.sidebarIconsOnly && spaceDraftTheme == nil
     }
 
+    /// The address bar sits above the page when asked for, and always beside the icon sidebar, which has no room for it.
+    func showsAddressBarAbove(_ settings: NookSettingsService) -> Bool {
+        settings.topBarAddressView || showsIconSidebar(settings)
+    }
+
     /// The width the sidebar takes on screen: the icon sidebar's, whatever width is kept for the full one.
     func shownSidebarWidth(_ settings: NookSettingsService) -> CGFloat {
         showsIconSidebar(settings) ? SidebarWidth.rail : sidebarWidth

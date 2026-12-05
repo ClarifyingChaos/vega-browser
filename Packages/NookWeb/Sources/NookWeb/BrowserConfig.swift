@@ -164,6 +164,10 @@ public class BrowserConfiguration {
             forMainFrameOnly: false
         ))
 
+        // Web notifications, through the tab (WebNotifications.swift): top frames only, where a site asks.
+        config.userContentController.addUserScript(WKUserScript(
+            source: WebNotificationScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
         // FORK: pop-up ads. Ad scripts open their window on any click by making a link and clicking it from script,
         // or by calling window.open. Neither is a link you clicked: a window to another site opens only when the click
         // you made landed on a link or a button. Runs in every frame and always; on a site the person allowed (or with blocking

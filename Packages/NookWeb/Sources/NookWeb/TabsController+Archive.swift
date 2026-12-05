@@ -73,8 +73,19 @@ extension TabsController {
 
     public func keepsAwake(_ id: UUID) -> Bool { device.keepAwake?.contains(id) == true }
 
-    /// The items marked Keep Loaded, which load at launch.
-    public var keptItemIDs: [UUID] { Array(device.keepAwake ?? []) }
+    /// Never put to sleep: marked Keep Loaded, or a site allowed to notify while "Keep sites that notify running" is
+    /// on, so its call still rings.
+    public func staysLoaded(_ id: UUID) -> Bool { keepsAwake(id) || notifies(id) }
+
+    private func notifies(_ id: UUID) -> Bool {
+        guard settings.keepNotifyingSitesRunning, let host = (session(for: id)?.url ?? item(id)?.url)?.host else { return false }
+        return [.allow, .quiet].contains(settings.notificationPolicy(for: host))
+    }
+
+    /// The items that load at launch: Keep Loaded, and sites allowed to notify.
+    public var keptItemIDs: [UUID] {
+        Array((device.keepAwake ?? []).union(tree.items.keys.filter { !(item($0)?.isFolder ?? true) && notifies($0) }))
+    }
 
     /// Tabs, pinned tabs and favorites; private tabs are not in `tree`.
     public func canKeepAwake(_ id: UUID) -> Bool {
@@ -94,7 +105,7 @@ extension TabsController {
     /// Tabs auto-archive must not touch: marked Keep Loaded, shown, playing, in picture in picture, capturing or
     /// holding chosen files or unsent writing.
     private func archiveProtectedIDs() -> Set<UUID> {
-        var ids = device.keepAwake ?? []
+        var ids = (device.keepAwake ?? []).union(tree.items.keys.filter(notifies))
         // Saved window records count too: at launch they hold the selection before a window attaches.
         for record in device.windows {
             if let spaceID = record.spaceID, let selected = record.selectedItemBySpace[spaceID] { ids.insert(selected) }

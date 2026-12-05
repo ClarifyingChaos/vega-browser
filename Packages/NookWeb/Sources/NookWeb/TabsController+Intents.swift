@@ -850,10 +850,10 @@ extension TabsController {
 
     /// Unloads every page no window shows, except pages playing audio or in picture-in-picture.
     /// Leaves alone what unloading would cut off: sound, picture in picture, a call, chosen files that may still be
-    /// uploading, unsent writing, and tabs marked Keep Loaded.
+    /// uploading, unsent writing, tabs marked Keep Loaded and sites allowed to notify.
     public func unloadAllHidden() {
         for page in sessions where !page.isUnloaded && !isOnScreen(page.itemID)
-            && !page.hasPlayingAudio && !page.hasPiPActive && !page.holdsUnsentWork && !keepsAwake(page.itemID) {
+            && !page.hasPlayingAudio && !page.hasPiPActive && !page.holdsUnsentWork && !staysLoaded(page.itemID) {
             if let view = page.primaryWebView, view.cameraCaptureState != .none || view.microphoneCaptureState != .none { continue }
             page.unload()
         }

@@ -305,11 +305,14 @@ public struct VegaSegments<Value: Hashable, Content: View>: View {
     private let title: String
     @Binding private var selection: Value
     private let content: Content
+    /// Choices share the full width given, instead of keeping their own.
+    private let fills: Bool
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(_ title: String, selection: Binding<Value>, @ViewBuilder content: () -> Content) {
+    public init(_ title: String, selection: Binding<Value>, fills: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         _selection = selection
+        self.fills = fills
         self.content = content()
     }
 
@@ -325,7 +328,7 @@ public struct VegaSegments<Value: Hashable, Content: View>: View {
                                 .fontWeight(chosen ? .semibold : .medium)
                                 .foregroundStyle(chosen ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                                 .padding(.horizontal, Look.Spacing.lg)
-                                .frame(minWidth: 32, minHeight: 28)
+                                .frame(minWidth: 32, maxWidth: fills ? .infinity : nil, minHeight: 28)
                                 .background { if chosen { Look.Radius.shape(Look.Tab.radius).fill(Look.Surface.segment).nookElevation(.raised) } }
                                 .contentShape(Look.Radius.shape(Look.Tab.radius))
                         }
@@ -336,7 +339,7 @@ public struct VegaSegments<Value: Hashable, Content: View>: View {
         }
         .padding(Look.Spacing.xs)
         .background(Look.Radius.shape(Look.Tab.folderRadius).fill(Look.Surface.well))
-        .fixedSize()
+        .fixedSize(horizontal: !fills, vertical: true)
         .opacity(isEnabled ? 1 : 0.38)
         .animation(Look.Motion.fastSpatial, value: selection)
         .accessibilityRepresentation { Picker(title, selection: $selection) { content }.pickerStyle(.segmented) }

@@ -206,7 +206,7 @@ class TabCompositorManager: ObservableObject {
         if views.contains(where: { $0.cameraCaptureState != .none || $0.microphoneCaptureState != .none }) {
             return false
         }
-        return !isPinned(session.itemID) && !tabs.keepsAwake(session.itemID)
+        return !isPinned(session.itemID) && !tabs.staysLoaded(session.itemID)
     }
 
     /// Higher keeps the page longer.

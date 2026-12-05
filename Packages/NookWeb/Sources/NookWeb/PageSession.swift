@@ -266,6 +266,10 @@ public final class PageSession: NSObject, Identifiable {
     public var showsPopupNotice = false
     /// How many notices this page has had: past a few, only the indicator says so, so a page cannot keep one up.
     @ObservationIgnored var popupNotices = 0
+    /// The site asking to send notifications, while its question is up under the address bar.
+    public internal(set) var notificationAsk: String?
+    /// The page's waiting `requestPermission` calls, answered together.
+    @ObservationIgnored var notificationAskReplies: [(Any?, String?) -> Void] = []
     /// Counts back and forward swipes, so a late snapshot cleanup never touches a newer swipe.
     @ObservationIgnored var navigationGestureCount = 0
     /// One-shot initial-navigation suppression for a WebKit-created popup.
@@ -535,6 +539,8 @@ public final class PageSession: NSObject, Identifiable {
         controller.add(self, contentWorld: Self.pipStateWorld, name: "pipStateChange")
         controller.removeScriptMessageHandler(forName: PopupPolicyReply.name, contentWorld: .page)
         controller.addScriptMessageHandler(PopupPolicyReply(self), contentWorld: .page, name: PopupPolicyReply.name)
+        controller.removeScriptMessageHandler(forName: WebNotificationBridge.name, contentWorld: .page)
+        controller.addScriptMessageHandler(WebNotificationBridge(self), contentWorld: .page, name: WebNotificationBridge.name)
         for name in Self.iconHandlerNames {
             controller.removeScriptMessageHandler(forName: name, contentWorld: Self.iconWorld)
             controller.add(self, contentWorld: Self.iconWorld, name: name)

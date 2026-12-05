@@ -11,9 +11,8 @@ import Foundation
 /// A capability a page can ask for and Nook can answer without prompting.
 ///
 /// Only camera and microphone are here. WebKit routes those through
-/// `requestMediaCaptureAuthorization`, so a stored answer can be applied. Geolocation and web
-/// notifications have no per-origin delegate on macOS, so there is nothing to store an answer
-/// for; those stay app-level and the menu says so rather than implying otherwise.
+/// `requestMediaCaptureAuthorization`, so a stored answer can be applied. Web notifications have
+/// four answers of their own (`SiteNotificationPolicy`); geolocation stays app-level.
 public enum SitePermission: String, Codable, CaseIterable, Sendable {
     case camera
     case microphone
@@ -29,6 +28,24 @@ public enum SitePermissionPolicy: String, Codable, CaseIterable, Sendable {
         switch self {
         case .ask: return "Ask"
         case .allow: return "Allow"
+        case .block: return "Block"
+        }
+    }
+}
+
+/// What a site's notifications do. `.ask` means it has not been answered yet; Vega asks once.
+public enum SiteNotificationPolicy: String, Codable, CaseIterable, Sendable {
+    case ask
+    case allow
+    /// Straight to Notification Center: no banner, no sound.
+    case quiet
+    case block
+
+    public var label: String {
+        switch self {
+        case .ask: return "Ask"
+        case .allow: return "Allow"
+        case .quiet: return "Quietly"
         case .block: return "Block"
         }
     }
@@ -54,6 +71,7 @@ public enum SiteAutoplay: String, Codable, CaseIterable, Sendable {
 public struct SitePermissionRecord: Codable, Equatable, Sendable {
     public var host: String
     public var policies: [SitePermission: SitePermissionPolicy]
+    public var notifications: SiteNotificationPolicy?
     /// 1.8.x saved this and the next field here, where nothing read them. `SitePreferences.adopt` moves them out.
     public var autoplay: SiteAutoplay?
     public var autoPictureInPicture: Bool?
@@ -63,7 +81,7 @@ public struct SitePermissionRecord: Codable, Equatable, Sendable {
         self.policies = policies
     }
 
-    public var isEmpty: Bool { policies.isEmpty && autoplay == nil && autoPictureInPicture == nil }
+    public var isEmpty: Bool { policies.isEmpty && notifications == nil && autoplay == nil && autoPictureInPicture == nil }
 
     /// The canonical key for a host, so one site has one record.
     public static func key(for host: String) -> String {

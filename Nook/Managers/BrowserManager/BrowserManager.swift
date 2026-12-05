@@ -13,6 +13,7 @@ import OSLog
 import Sparkle
 import SwiftData
 import SwiftUI
+import UserNotifications
 import WebKit
 import NookBlocker
 import NookDesign
@@ -491,6 +492,16 @@ class BrowserManager: ObservableObject {
         self.tabs.sessionDelegate = self
         self.tabs.tabEvents = self
         self.tabs.alerts = self
+        // FORK: the app's one notification delegate from the start, so a site's notification can bring its tab forward.
+        UNUserNotificationCenter.current().delegate = ExtensionNotificationCenter.shared
+        WebNotificationCenter.shared.open = { [weak self] itemID in
+            guard let self, self.tabs.item(itemID) != nil else { return }
+            let windows = self.tabs.regularWindows
+            let active = windowRegistry.activeWindow.flatMap { $0.privateTree == nil ? $0 : nil }
+            guard let window = windows.first(where: { $0.selectedItemID == itemID }) ?? active ?? windows.first else { return }
+            self.tabs.select(itemID, in: window)
+            self.activateBrowserWindow(window)
+        }
         if case .readOnly(let reason) = tabs.loadOutcome {
             TabsController.presentReadOnlyAlert(reason: reason, directory: tabs.directory)
         }

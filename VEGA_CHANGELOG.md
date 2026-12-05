@@ -2,6 +2,28 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.15 (2026-12-05)
+
+### Changes
+
+- **Notifications:** sites like WhatsApp Web, Slack and Gmail can tell you about a message or a call. A site asks first; choose Allow (banner and sound), Quietly (straight to Notification Center) or Block. Change it any time in Site Controls or Settings > Privacy > Notifications. Click a notification to open its tab.
+- **Sites that notify keep running** in the background, so a call still rings. Turn this off in Settings > Privacy.
+- **Menu bar:** every command is in the menu bar, grouped into File, Edit, View, Tabs, History, Spaces, Privacy, Extensions, Window and Help, with submenus to keep each menu short. Tabs has New Tab, Close Other Tabs, Reopen Closed Tab, Move Tab to and more.
+- **Spaces:** drag to reorder them in the Library and in Settings, as you drag tabs. A dashed outline shows where a space will land.
+- **Icon sidebar:** the address bar sits above the page.
+
+### Fixes
+
+- **Switch Sidebar View (⌥⌘S):** gets its keys back on Macs where it had none.
+- **Settings > AI:** the "…" menu no longer opens an empty pill.
+- **Settings > Spaces:** the space rows line up with the rest of the page.
+
+### Privacy and security
+
+- Notifications are only for secure (https) sites, from the page itself, never from frames inside it. Private windows never ask.
+- Each site is asked once; its answer stands until you change it. Turning off "Sites can ask to send notifications" blocks every site.
+- What a site sends is cut to a short length, and nothing it sends leaves this Mac.
+
 ## Vega 1.9.14 (2026-12-03)
 
 ### Changes

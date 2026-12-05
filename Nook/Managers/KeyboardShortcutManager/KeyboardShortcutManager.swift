@@ -18,7 +18,7 @@ class KeyboardShortcutManager {
     private let userDefaults = UserDefaults.standard
     private let shortcutsKey = "keyboard.shortcuts"
     private let shortcutsVersionKey = "keyboard.shortcuts.version"
-    private let currentVersion = 13 // Increment when adding new shortcuts; 13 left Cmd+Shift+E to Site Controls; 12 added Switch Sidebar View (Cmd+Opt+S); 11 added Pin/Unpin Tab (Cmd+D) and Stop Loading (Cmd+.); 10 added Go to Space 1-9 (Ctrl+1-9) and moved Next/Previous Space to Cmd+Opt+arrows
+    private let currentVersion = 14 // Increment when adding new shortcuts; 14 gave Switch Sidebar View back its keys where it had none; 13 left Cmd+Shift+E to Site Controls; 12 added Switch Sidebar View (Cmd+Opt+S); 11 added Pin/Unpin Tab (Cmd+D) and Stop Loading (Cmd+.); 10 added Go to Space 1-9 (Ctrl+1-9) and moved Next/Previous Space to Cmd+Opt+arrows
 
     /// Defaults that changed key: a user still on the old key gets the new one.
     private let movedDefaults: [(action: ShortcutAction, from: KeyCombination, version: Int)] = [
@@ -26,6 +26,10 @@ class KeyboardShortcutManager {
         (.previousSpace, KeyCombination(key: "[", modifiers: [.command, .control]), 10),
         (.installExtension, KeyCombination(key: "e", modifiers: [.command, .shift]), 13),
     ]
+
+    /// Defaults to give back to an action left with no keys, where the keys are still free.
+    /// Switch Sidebar View came out keyless on some Macs that updated to 12, and showed no shortcut.
+    private let restoredDefaults: [(action: ShortcutAction, version: Int)] = [(.toggleSidebarView, 14)]
 
     /// Hash-based storage for O(1) lookup: ["cmd+t": KeyboardShortcut]
     private var shortcutMap: [String: KeyboardShortcut] = [:]
@@ -81,6 +85,7 @@ class KeyboardShortcutManager {
             if savedVersion < currentVersion {
                 moveDefaults(since: savedVersion)
                 mergeWithDefaults()
+                restoreDefaults(since: savedVersion)
                 userDefaults.set(currentVersion, forKey: shortcutsVersionKey)
             }
         } else {
@@ -103,6 +108,19 @@ class KeyboardShortcutManager {
             updated.keyCombination = new.keyCombination
             shortcutMap[old.keyCombination.lookupKey] = nil
             shortcutMap[updated.keyCombination.lookupKey] = updated
+        }
+        saveShortcuts()
+    }
+
+    private func restoreDefaults(since savedVersion: Int) {
+        for restored in restoredDefaults where restored.version > savedVersion {
+            guard let new = KeyboardShortcut.defaultShortcuts.first(where: { $0.action == restored.action }),
+                  shortcutMap[new.lookupKey].map({ $0.action == restored.action }) ?? true else { continue }
+            let current = shortcutMap.first { $0.value.action == restored.action }
+            // Keys of the person's own choosing stay; only none, or switched off, is given back.
+            if let current, current.value.isEnabled, !current.value.keyCombination.key.isEmpty { continue }
+            if let current { shortcutMap[current.key] = nil }
+            shortcutMap[new.lookupKey] = new
         }
         saveShortcuts()
     }

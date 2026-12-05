@@ -230,6 +230,23 @@ struct ExtensionLibraryView: View {
                         currentTab?.popupChoiceChanged()
                     }
                 }
+                // A site's notifications, on secure pages of normal windows: the only ones that may send any.
+                if let tab = currentTab, tab.url.scheme == "https", !windowState.isIncognito {
+                    // Stacked: the panel is too narrow for the label and three choices on one line.
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
+                        SiteRowLabel(title: "Notifications")
+                        VegaSegments("Notifications", selection: Binding(
+                            get: { settings.notificationPolicy(for: host) },  // Not yet asked: none chosen.
+                            set: { settings.setNotificationPolicy($0, for: host); tab.notificationChoiceChanged() }), fills: true) {
+                            Text("Allow").tag(SiteNotificationPolicy.allow)
+                            Text("Quietly").tag(SiteNotificationPolicy.quiet)
+                            Text("Block").tag(SiteNotificationPolicy.block)
+                        }
+                        .font(NookDesign.Font.secondary)
+                    }
+                    .padding(.horizontal, NookDesign.Spacing.md)
+                    .padding(.vertical, NookDesign.Spacing.sm)
+                }
                 let developer = settings.isDeveloperSite(host)
                 if moreOpen || developer {
                     SiteToggleRow(title: "Developer Mode", isOn: developer) {

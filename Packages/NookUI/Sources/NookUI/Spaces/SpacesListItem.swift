@@ -91,12 +91,14 @@ struct SpacesListItem: View {
 }
 
 extension View {
-    /// A space's right-click menu with the pickers it opens: the full sidebar's dot and the icon sidebar's cell.
-    public func spaceMenu(_ space: SpaceRecord) -> some View { modifier(SpaceMenu(space: space)) }
+    /// A space's right-click menu with the pickers it opens: the full sidebar's dot and the icon sidebar's cell. As a button,
+    /// what it wraps opens the same menu on a click (the Library's ⋯).
+    public func spaceMenu(_ space: SpaceRecord, asButton: Bool = false) -> some View { modifier(SpaceMenu(space: space, asButton: asButton)) }
 }
 
 private struct SpaceMenu: ViewModifier {
     let space: SpaceRecord
+    let asButton: Bool
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.tabActions) private var actions
@@ -104,7 +106,15 @@ private struct SpaceMenu: ViewModifier {
     @State private var showsIconPicker = false
 
     func body(content: Content) -> some View {
-        content
+        Group {
+            if asButton {
+                VegaMenu { items } label: { content }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("More for \(space.name)")
+            } else {
+                content.vegaContextMenu { items }
+            }
+        }
             .vegaPopover(isPresented: $showThemePicker, arrowEdge: .top) {
                 SpaceThemeEditor(space: space)
                     .environment(tabs)
@@ -115,7 +125,9 @@ private struct SpaceMenu: ViewModifier {
                     set: { tabs.updateSpace(space.id, name: nil, icon: $0, accentHex: nil) }
                 ), onSelect: { showsIconPicker = false })
             }
-            .vegaContextMenu {
+    }
+
+    @ViewBuilder private var items: some View {
                 if !space.isAgent {
                     Button("Change Icon or Emoji…", systemImage: "face.smiling") {
                         DispatchQueue.main.async { showsIconPicker = true }
@@ -131,6 +143,5 @@ private struct SpaceMenu: ViewModifier {
                 )
                 .environment(tabs)
                 .environment(\.tabActions, actions)
-            }
     }
 }

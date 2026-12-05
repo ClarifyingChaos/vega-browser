@@ -25,6 +25,8 @@ public final class NookSettingsService {
     private let clearDataOnQuitKey = "settings.clearDataOnQuit"
     private let keepSignedInSitesKey = "settings.keepSignedInSites"
     private let blockScriptedPopupsKey = "settings.blockScriptedPopups"
+    private let sitesCanAskToNotifyKey = "settings.sitesCanAskToNotify"
+    private let keepNotifyingSitesRunningKey = "settings.keepNotifyingSitesRunning"
     private let webRTCRelayOnlyKey = "settings.webRTCRelayOnly"
     private let adBlockerEnabledKey = "settings.adBlockerEnabled"
     private let adBlockerWhitelistKey = "settings.adBlockerWhitelist"
@@ -128,6 +130,21 @@ public final class NookSettingsService {
         sitePermissions.update(host) { $0.policies[permission] = policy == .ask ? nil : policy }
     }
 
+    /// The site's notification answer. With "Sites can ask" off, a site never answered is blocked.
+    public func notificationPolicy(for host: String) -> SiteNotificationPolicy {
+        let stored = sitePermissions[SitePermissionRecord.key(for: host)]?.notifications ?? .ask
+        return stored == .ask && !sitesCanAskToNotify ? .block : stored
+    }
+
+    public func setNotificationPolicy(_ policy: SiteNotificationPolicy, for host: String) {
+        sitePermissions.update(host) { $0.notifications = policy == .ask ? nil : policy }
+    }
+
+    /// Hosts with a notification answer, for Settings.
+    public var notifyingSites: [(host: String, policy: SiteNotificationPolicy)] {
+        sitePermissions.values.compactMap { r in r.notifications.map { (r.host, $0) } }.sorted { $0.host < $1.host }
+    }
+
     /// Empty until `waitForBoosts()` returns on a launch: the file loads off the main thread.
     public var boosts: [Boost] = [] {
         didSet {
@@ -227,6 +244,16 @@ public final class NookSettingsService {
     /// FORK: windows a page's script opens without a click, or onto another site, are blocked (pop-up ads).
     public var blockScriptedPopups: Bool {
         didSet { userDefaults.set(blockScriptedPopups, forKey: blockScriptedPopupsKey) }
+    }
+
+    /// Off: no site asks to notify, and one never answered is blocked.
+    public var sitesCanAskToNotify: Bool {
+        didSet { userDefaults.set(sitesCanAskToNotify, forKey: sitesCanAskToNotifyKey) }
+    }
+
+    /// A site allowed to notify keeps its tab loaded, so a call still rings.
+    public var keepNotifyingSitesRunning: Bool {
+        didSet { userDefaults.set(keepNotifyingSitesRunning, forKey: keepNotifyingSitesRunningKey) }
     }
 
     /// FORK: cookies, site data and history are erased every time Vega quits.
@@ -661,6 +688,8 @@ public final class NookSettingsService {
             showAIAssistantKey: true,
             aiChatFloatingKey: false,
             blockScriptedPopupsKey: true,
+            sitesCanAskToNotifyKey: true,
+            keepNotifyingSitesRunningKey: true,
             browserControlServerKey: false,
             aiProviderKey: AIProvider.gemini.rawValue,
             openRouterModelKey: OpenRouterModel.gpt4o.rawValue,
@@ -762,6 +791,8 @@ public final class NookSettingsService {
         ) ?? .privateWindows
         self.warnBeforeHTTP = userDefaults.bool(forKey: warnBeforeHTTPKey)
         self.blockScriptedPopups = userDefaults.bool(forKey: blockScriptedPopupsKey)
+        self.sitesCanAskToNotify = userDefaults.bool(forKey: sitesCanAskToNotifyKey)
+        self.keepNotifyingSitesRunning = userDefaults.bool(forKey: keepNotifyingSitesRunningKey)
         self.clearDataOnQuit = userDefaults.bool(forKey: clearDataOnQuitKey)
         self.keepSignedInSites = userDefaults.stringArray(forKey: keepSignedInSitesKey) ?? []
         self.webRTCRelayOnly = userDefaults.bool(forKey: webRTCRelayOnlyKey)

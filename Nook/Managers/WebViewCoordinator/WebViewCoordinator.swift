@@ -177,7 +177,7 @@ class WebViewCoordinator {
                     } || tabs.privateWindows.contains { $0.id != windowId && $0.selectedItemID == itemID }
                     if stillShown {
                         tabs.refreshWindows(showing: itemID)
-                    } else if !tabs.keepsAwake(itemID) {
+                    } else if !tabs.staysLoaded(itemID) {
                         session.unload()
                     }
                 } else {

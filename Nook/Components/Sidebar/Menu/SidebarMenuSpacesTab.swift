@@ -34,7 +34,10 @@ struct SidebarMenuSpacesTab: View {
         // with a round add button after the last.
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .center, spacing: NookDesign.Spacing.lg) {
-                ForEach(tabs.switchableSpaces(for: windowState).filter { !$0.isAgent }) { space in
+                let spaces = tabs.switchableSpaces(for: windowState).filter { !$0.isAgent }
+                // Dragged into a new order as tabs are.
+                VegaReorderStack(spaces, axis: .horizontal, length: columnWidth, spacing: NookDesign.Spacing.lg,
+                                 onMove: { id, index in tabs.moveSpace(id, to: index, among: spaces.map(\.id)) }) { space in
                     SpaceColumn(space: space, isCurrent: space.id == windowState.spaceID) {
                         onOpenSpace(space.id)
                     }
@@ -124,6 +127,9 @@ private struct SpaceColumn: View {
                 Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
                 Spacer()
                 Image(systemName: "ellipsis")
+                    .frame(width: NookDesign.Size.rowButton, height: NookDesign.Size.rowButton)
+                    .contentShape(Rectangle())
+                    .spaceMenu(space, asButton: true)
             }
             .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
             .foregroundStyle(.secondary)
@@ -142,6 +148,8 @@ private struct SpaceColumn: View {
                 .strokeBorder(isCurrent ? Color.primary.opacity(0.35) : Color.clear, lineWidth: 1.5)
         }
         .sidebarPalette(for: space)
+        // The space's own menu, as on its dot in the sidebar.
+        .spaceMenu(space)
         .scaleEffect(isHovering ? 1.005 : 1)
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
         .contentShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))

@@ -56,7 +56,7 @@ struct IconSidebar: View {
             }
             .sidebarViewMenu(settings)
             // The toolbar has its own when the address bar is in the page.
-            if !settings.topBarAddressView {
+            if !windowState.showsAddressBarAbove(settings) {
                 SidebarHistoryButtons(vertical: true)
             }
             if let spaceID = windowState.spaceID {
@@ -68,7 +68,7 @@ struct IconSidebar: View {
             }
             cards
             // Only while something is blocked: the address field that shows it is not in this view.
-            if tabs.selectedSession(in: windowState)?.blockedPopup != nil, !settings.topBarAddressView {
+            if tabs.selectedSession(in: windowState)?.blockedPopup != nil, !windowState.showsAddressBarAbove(settings) {
                 BlockedPopupButton(anchorsPanel: true)
             }
             agentSpace

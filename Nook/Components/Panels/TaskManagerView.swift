@@ -126,7 +126,7 @@ struct TaskManagerView: View {
     }
 
     private func sleepBackground() {
-        for row in rows where !row.asleep && !row.onScreen && !row.audible && !browserManager.tabs.keepsAwake(row.id)
+        for row in rows where !row.asleep && !row.onScreen && !row.audible && !browserManager.tabs.staysLoaded(row.id)
             && browserManager.tabs.session(for: row.id)?.holdsUnsentWork != true { browserManager.tabs.session(for: row.id)?.unload() }
         refresh()
     }

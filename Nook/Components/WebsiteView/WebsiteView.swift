@@ -30,7 +30,7 @@ struct WebsiteView: View {
 
     private var webViewClipShape: AnyShape {
         // The top bar and the developer bar both sit flush on the page.
-        let hasTopBar = nookSettings.topBarAddressView || browserManager.showsDeveloperBar(in: windowState)
+        let hasTopBar = windowState.showsAddressBarAbove(nookSettings) || browserManager.showsDeveloperBar(in: windowState)
 
         if hasTopBar {
             return AnyShape(UnevenRoundedRectangle(
@@ -63,7 +63,7 @@ struct WebsiteView: View {
                             compositorVersion: windowState.compositorVersion,
                             selectedItemID: windowState.selectedItemID,
                             cornerRadius: cornerRadius,
-                            squareTopCorners: nookSettings.topBarAddressView || browserManager.showsDeveloperBar(in: windowState)
+                            squareTopCorners: windowState.showsAddressBarAbove(nookSettings) || browserManager.showsDeveloperBar(in: windowState)
                         )
                         .coordinateSpace(name: dragCoordinateSpace)
                         // The page-frame shadow is drawn separately by WindowView, and the

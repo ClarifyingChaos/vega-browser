@@ -95,6 +95,9 @@ struct WindowView: View {
             ExtensionLibraryOverlay(anchor: anchor, hover: hoverSidebarManager)
                 .zIndex(9000)
         }
+        .overlayPreferenceValue(ExtensionLibraryAnchorKey.self) { anchor in
+            NotificationAskOverlay(anchor: anchor)
+        }
         .overlay { BoostOverlay().zIndex(9500) }
         // Control-Tab's card of recent tabs.
         .overlay {
@@ -462,7 +465,7 @@ struct WindowView: View {
     @ViewBuilder
     private func WebContent() -> some View {
         let cornerRadius = NookDesign.Radius.page
-        let hasTopBar = nookSettings.topBarAddressView
+        let hasTopBar = windowState.showsAddressBarAbove(nookSettings)
         let bordered = !nookSettings.hideWebContentBorder
 
         ZStack(alignment: .top) {
