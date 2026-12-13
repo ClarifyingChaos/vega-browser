@@ -85,6 +85,14 @@ public struct SettingsAppearanceTab: View {
                 .vegaRow("Window buttons")
             }
 
+            Section("Address bar") {
+                VegaPicker("Editing", selection: $settings.addressEditsInPlace) {
+                    Text("Pop-up").tag(false)
+                    Text("In place").tag(true)
+                }
+                .vegaRow("Editing")
+            }
+
             Section("Page and previews") {
                 Toggle("Address bar above the page", isOn: $settings.topBarAddressView)
                 Toggle("Hide border around the page", isOn: $settings.hideWebContentBorder)

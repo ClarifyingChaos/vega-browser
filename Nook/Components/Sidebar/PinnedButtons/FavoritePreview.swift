@@ -29,7 +29,9 @@ final class FavoritePreview {
     }
 
     struct Card: Hashable {
-        enum Kind: Hashable { case pulls, mail(compose: URL, unread: Int), posts(site: String) }
+        enum Kind: Hashable {
+            case pulls, mail(compose: URL, unread: Int), posts(site: String)
+        }
         let kind: Kind
         let rows: [Row]
     }
@@ -63,8 +65,10 @@ final class FavoritePreview {
             }
             return
         }
+        // A repeated enter on the same tile (a hover resync) must not restart a load in flight.
+        let again = tileUnderPointer == item.id
         tileUnderPointer = item.id
-        guard itemID != item.id, tabs.settings.favoritePreviews, !NookDragSessionManager.shared.isDragging else { return }
+        guard !again, itemID != item.id, tabs.settings.favoritePreviews, !NookDragSessionManager.shared.isDragging else { return }
         pending?.cancel()
         let delay = itemID == nil ? Self.restDelay : Self.switchDelay
         pending = Task {
@@ -122,7 +126,8 @@ final class FavoritePreview {
         } else {
             card = nil
         }
-        cache[item.id] = (Date(), card)
+        // A cancelled fetch says nothing about the site: caching it hid the card for a minute.
+        if !Task.isCancelled { cache[item.id] = (Date(), card) }
         return card
     }
 }
@@ -135,48 +140,44 @@ struct FavoritePreviewAnchorKey: PreferenceKey {
     }
 }
 
-/// Drawn in the window, like `ExtensionLibraryOverlay`.
+/// Drawn in the window, like `ExtensionLibraryOverlay` (mockup: docs/mockups/favorite-card.html). A quiet header
+/// names the site; the rows below scroll inside the card.
 struct FavoritePreviewOverlay: View {
     let anchor: Anchor<CGRect>?
 
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let preview = FavoritePreview.shared
-    private let cardWidth: CGFloat = 300
+    private let cardWidth: CGFloat = 360
+    private let headerHeight: CGFloat = 48
+    private let listHeight: CGFloat = 400
+    private let monogramSize: CGFloat = 32
 
     var body: some View {
         GeometryReader { proxy in
             if let anchor, let itemID = preview.itemID, let card = preview.card, preview.windowID == windowState.id {
                 let tile = proxy[anchor]
                 let edge = NookDesign.Spacing.md
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
+                VStack(alignment: .leading, spacing: 0) {
                     header(card, in: itemID)
-                    if card.rows.isEmpty {
-                        Text("You're all caught up")
-                            .font(NookDesign.Font.secondary)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, NookDesign.Spacing.lg)
+                    // Short lists hug their rows; long ones scroll inside the card.
+                    ViewThatFits(in: .vertical) {
+                        list(card, in: itemID)
+                        ScrollView { list(card, in: itemID) }.scrollIndicators(.automatic)
                     }
-                    ForEach(card.rows) { row in
-                        Button {
-                            open(row.url, in: itemID)
-                        } label: {
-                            rowLabel(row, kind: card.kind)
-                        }
-                        .buttonStyle(RectNavButtonStyle())
-                    }
+                    .frame(maxHeight: listHeight)
                 }
-                .padding(NookDesign.Spacing.xs)
                 .frame(width: cardWidth)
-                .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Tab.radius))
+                .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
                 .onHoverTracking { preview.cardHover($0) }
-                .offset(
-                    x: min(max(edge, tile.minX), max(edge, proxy.size.width - cardWidth - edge)),
-                    y: tile.maxY + NookDesign.Spacing.xs
-                )
-                .transition(.opacity)
+                // Placed by padding, not `.offset`: an offset only moves the drawing, so the card's hover area stayed
+                // at the window's corner, over the tile, and the card never closed.
+                .padding(.leading, min(max(edge, tile.minX), max(edge, proxy.size.width - cardWidth - edge)))
+                .padding(.top, tile.maxY + NookDesign.Spacing.sm)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)))
             }
         }
         .animation(NookDesign.Motion.quick, value: preview.itemID)
@@ -185,70 +186,108 @@ struct FavoritePreviewOverlay: View {
     private func header(_ card: FavoritePreview.Card, in itemID: UUID) -> some View {
         let (title, detail): (String, String) = switch card.kind {
         case .pulls: ("Pull requests", "\(card.rows.count) open")
-        case .mail(_, let unread): ("Inbox", unread == 0 ? "nothing unread" : "\(unread) unread")
-        case .posts(let site): ("Latest", site)
+        case .mail(_, let unread): ("Inbox", unread == 0 ? "Nothing unread" : "\(unread) unread")
+        case .posts(let site): (site, "Latest posts")
         }
-        return HStack(spacing: NookDesign.Spacing.sm) {
-            Text(title).font(NookDesign.Font.label)
-            Text(detail).font(NookDesign.Font.secondary).foregroundStyle(.secondary).lineLimit(1)
+        return HStack(spacing: NookDesign.Spacing.lg) {
+            if let item = tabs.item(itemID) {
+                ItemFavicon(item: item, session: tabs.session(for: itemID)).frame(width: 18, height: 18)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: NookDesign.Spacing.sm) {
+                Text(title).font(NookDesign.Font.label).lineLimit(1)
+                Text(detail).font(NookDesign.Font.secondary).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer(minLength: 0)
             if case .mail(let compose, _) = card.kind {
                 Button("Compose", nookIcon: "square.and.pencil") { open(compose, in: itemID) }
                     .buttonStyle(.vega)
             }
         }
-        .padding(.horizontal, NookDesign.Spacing.sm)
-        .frame(minHeight: 32)
+        .padding(.horizontal, NookDesign.Spacing.xl)
+        .frame(height: headerHeight)
+    }
+
+    private func list(_ card: FavoritePreview.Card, in itemID: UUID) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if card.rows.isEmpty {
+                Text("You're all caught up")
+                    .font(NookDesign.Font.secondary)
+                    .foregroundStyle(.secondary)
+                    .padding(NookDesign.Spacing.lg)
+            }
+            ForEach(Array(card.rows.enumerated()), id: \.element.id) { index, row in
+                // A hairline between rows, inset to the text (owner asked for separators here).
+                if index > 0 {
+                    Rectangle().fill(NookDesign.Surface.hairline).frame(height: NookDesign.Size.hairlineWidth)
+                        .padding(.horizontal, NookDesign.Spacing.lg)
+                }
+                Button { open(row.url, in: itemID) } label: { rowLabel(row, kind: card.kind) }
+                    .buttonStyle(CardRowStyle())
+            }
+        }
+        .padding([.horizontal, .bottom], NookDesign.Spacing.md)
     }
 
     @ViewBuilder
     private func rowLabel(_ row: FavoritePreview.Row, kind: FavoritePreview.Card.Kind) -> some View {
         switch kind {
         case .pulls:
-            HStack(spacing: NookDesign.Spacing.md) {
+            HStack(alignment: .firstTextBaseline, spacing: NookDesign.Spacing.md) {
                 Image(systemName: "arrow.triangle.pull")
                     .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
                     .foregroundStyle(.secondary)
-                Text(row.title).font(NookDesign.Font.secondary).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 0)
+                Text(row.title).font(NookDesign.Font.label).lineLimit(2)
             }
         case .mail:
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline, spacing: NookDesign.Spacing.sm) {
-                    Text(row.author ?? row.title).font(NookDesign.Font.label).lineLimit(1)
-                    Spacer(minLength: 0)
-                    time(row.date)
-                }
-                if row.author != nil { Text(row.title).font(NookDesign.Font.secondary).lineLimit(1) }
-                if let summary = row.summary, !summary.isEmpty {
-                    Text(summary).font(NookDesign.Font.caption).foregroundStyle(.secondary).lineLimit(1)
+            HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
+                monogram(row.author ?? row.title)
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
+                    titleLine(row.author ?? row.title, date: row.date, lines: 1)
+                    if row.author != nil { Text(row.title).font(NookDesign.Font.secondary).lineLimit(1) }
+                    summary(row.summary)
                 }
             }
-            .padding(.vertical, NookDesign.Spacing.xxs)
         case .posts:
-            HStack(alignment: .firstTextBaseline, spacing: NookDesign.Spacing.sm) {
-                Text(row.title).font(NookDesign.Font.secondary).lineLimit(2)
-                Spacer(minLength: 0)
-                time(row.date)
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
+                titleLine(row.title, date: row.date, lines: 2)
+                summary(row.summary)
+            }
+        }
+    }
+
+    private func titleLine(_ text: String, date: Date?, lines: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: NookDesign.Spacing.md) {
+            Text(text).font(NookDesign.Font.label).lineLimit(lines)
+            Spacer(minLength: 0)
+            if let date {
+                Text(Self.ago(date)).font(NookDesign.Font.captionStrong).monospacedDigit().foregroundStyle(.secondary)
             }
         }
     }
 
     @ViewBuilder
-    private func time(_ date: Date?) -> some View {
-        if let date {
-            Text(Self.when(date)).font(NookDesign.Font.caption).monospacedDigit().foregroundStyle(.secondary)
+    private func summary(_ text: String?) -> some View {
+        if let text, !text.isEmpty {
+            Text(text).font(NookDesign.Font.secondary).foregroundStyle(.secondary).lineLimit(2).lineSpacing(NookDesign.Spacing.xxs)
         }
     }
 
-    /// 10:42 today, Yesterday, a weekday this week, else 8 Dec.
-    private static func when(_ date: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
-        if let days = calendar.dateComponents([.day], from: date, to: .now).day, days < 7 {
-            return date.formatted(.dateTime.weekday(.abbreviated))
-        }
+    /// The sender's first letter in the space's accent, as Vega's tags are tinted: the list scans by who wrote.
+    private func monogram(_ name: String) -> some View {
+        Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "•")
+            .font(NookDesign.Font.label)
+            .foregroundStyle(NookDesign.Surface.accent)
+            .frame(width: monogramSize, height: monogramSize)
+            .background(Circle().fill(NookDesign.Surface.accent.opacity(NookDesign.Surface.tintOpacity)))
+            .accessibilityHidden(true)
+    }
+
+    /// 28m, 4h, 3d, then 8 Dec: short enough to sit beside the sender.
+    static func ago(_ date: Date, now: Date = .now) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        if minutes < 60 { return "\(max(1, minutes))m" }
+        if minutes < 24 * 60 { return "\(minutes / 60)h" }
+        if minutes < 7 * 24 * 60 { return "\(minutes / (24 * 60))d" }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 
@@ -256,5 +295,22 @@ struct FavoritePreviewOverlay: View {
         preview.dismiss()
         tabs.select(itemID, in: windowState)
         tabs.session(for: itemID)?.load(url)
+    }
+}
+
+/// A card row as tall as its text, lit under the pointer. `RectNavButtonStyle` fixes the height, which overlapped
+/// three-line mail rows.
+private struct CardRowStyle: ButtonStyle {
+    @State private var isHovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(NookDesign.Spacing.lg)
+            .background(NookDesign.Radius.shape(NookDesign.Radius.md).fill(
+                configuration.isPressed ? NookDesign.Surface.fillPressed : isHovering ? NookDesign.Surface.hover : .clear))
+            .contentShape(.rect)
+            .onHoverTracking { isHovering = $0 }
     }
 }

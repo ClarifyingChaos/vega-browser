@@ -43,7 +43,8 @@ public struct SpaceSeparator: View {
                         / NookDesign.Motion.wavePeriod * 2 * .pi
                 )
                 .stroke(
-                    isWaving ? NookDesign.Surface.accent : palette?.line ?? NookDesign.Surface.hairline,
+                    // No line at rest (removed from the sidebar earlier): only the ripple while Tidy works.
+                    isWaving ? NookDesign.Surface.accent : Color.clear,
                     style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, lineCap: .round)
                 )
             }

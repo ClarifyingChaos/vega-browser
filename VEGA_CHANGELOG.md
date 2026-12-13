@@ -2,6 +2,19 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.17 (2026-12-13)
+
+### Changes
+
+- **Favorite hover card:** roomier and easier to read. A header names the site (or Inbox and its unread count, with Compose), titles get two lines, each row shows a short summary, and mail shows each sender's initial in your space's color. Long lists scroll inside the card.
+- **Address bar editing:** choose Pop-up or In place in Settings > Appearance > Address bar. In place, the bar itself becomes the search field and suggestions open below it.
+
+### Fixes
+
+- The lines over the tab list, under the new-tab box's field and under the address bar's field are gone again. The line over tabs shows only while Tidy is sorting.
+- The favorite hover card no longer overlaps its text, closes when the pointer leaves, and opens on the first hover after adding a favorite.
+- The new-tab box's field is the approved 48 pt tall.
+
 ## Vega 1.9.16 (2026-12-13)
 
 ### Changes

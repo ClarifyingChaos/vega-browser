@@ -112,8 +112,9 @@ struct URLBarView: View {
         }
         .overlay(alignment: nookSettings.sidebarPosition == .right ? .topTrailing : .topLeading) {
             if isEditing, splitItemID == nil {
+                // In place (Settings > Appearance): the bar's own width; else the wider pop-up.
                 expandedAddressPanel
-                    .frame(width: expandedPanelWidth)
+                    .frame(width: nookSettings.addressEditsInPlace ? nil : expandedPanelWidth)
                     .fixedSize(horizontal: false, vertical: true)
                     .background(AddressOutsideClickRegion(onOutsideClick: cancelEditing))
             }
@@ -351,7 +352,8 @@ struct URLBarView: View {
         } else {
             TextField("Search or Enter URL...", text: $addressText)
                 .textFieldStyle(.plain)
-                .font(NookDesign.Font.secondary)
+                // In place it keeps the bar's own address text.
+                .font(nookSettings.addressEditsInPlace ? NookDesign.Font.bodyRegular : NookDesign.Font.secondary)
                 .focused($addressFocused)
                 .onSubmit { submitAddress() }
                 .onExitCommand { cancelEditing() }
@@ -402,23 +404,25 @@ struct URLBarView: View {
     }
 
     private var expandedAddressPanel: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: NookDesign.Spacing.lg) {
-                NookSymbol("magnifyingglass", size: 20)
-                    .font(.system(size: 16, weight: .medium))
+        let inPlace = splitItemID == nil && nookSettings.addressEditsInPlace
+        return VStack(spacing: 0) {
+            HStack(spacing: inPlace ? NookDesign.Spacing.xs : NookDesign.Spacing.lg) {
+                NookSymbol("magnifyingglass", size: inPlace ? 16 : 20)
+                    .font(.system(size: inPlace ? NookDesign.Size.rowGlyph : 16, weight: .medium))
                     .foregroundStyle(.secondary)
                 inlineAddressField
             }
-            .padding(.horizontal, NookDesign.Spacing.xl)
-            .frame(height: 50)
+            .padding(.horizontal, inPlace ? NookDesign.Spacing.lg : NookDesign.Spacing.xl)
+            .frame(height: inPlace ? controlHeight : 50)
+            // No line under the field, as in the new-tab dialog.
             if !inlineSuggestions.isEmpty {
-                Divider().padding(.horizontal, 10)
                 inlineSuggestionList
             }
         }
         // FORK: glass with a lit edge; the solid #181818 card vanished over dark pages. In the bar's own colour, so it
         // grows out of the bar and shrinks back into it without changing colour.
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius), tint: palette?.tile ?? NookDesign.Surface.field)
+        .nookGlassSurface(in: NookDesign.Radius.shape(inPlace ? NookDesign.Tab.radius : NookDesign.Tab.panelRadius),
+                          tint: palette?.tile ?? NookDesign.Surface.field)
     }
 
     private var inlineSuggestionList: some View {

@@ -58,6 +58,7 @@ public final class NookSettingsService {
     private let archiveAfterKey = "settings.archiveAfter"
     private let windowButtonStyleKey = "settings.windowButtonStyle"
     private let sidebarIconsOnlyKey = "settings.sidebarIconsOnly"
+    private let addressEditsInPlaceKey = "settings.addressEditsInPlace"
     private let searchPageTextInHistoryKey = "settings.searchPageTextInHistory"
     private let hideWebContentBorderKey = "settings.hideWebContentBorder"
     private let siteSearchEntriesKey = "settings.siteSearchEntries"
@@ -486,6 +487,11 @@ public final class NookSettingsService {
         didSet { userDefaults.set(sidebarIconsOnly, forKey: sidebarIconsOnlyKey) }
     }
 
+    /// The sidebar's address field edits in the bar itself instead of opening its pop-up.
+    public var addressEditsInPlace: Bool {
+        didSet { userDefaults.set(addressEditsInPlace, forKey: addressEditsInPlaceKey) }
+    }
+
     /// The card under a favorite the pointer rests on.
     public var favoritePreviews: Bool {
         didSet {
@@ -703,6 +709,7 @@ public final class NookSettingsService {
             archiveAfterKey: 12,
             windowButtonStyleKey: WindowButtonStyle.standard.rawValue,
             sidebarIconsOnlyKey: false,
+            addressEditsInPlaceKey: false,
             searchPageTextInHistoryKey: true,
             hideWebContentBorderKey: false,
             didFinishOnboardingKey: false,
@@ -850,6 +857,7 @@ public final class NookSettingsService {
         self.archiveAfter = userDefaults.integer(forKey: archiveAfterKey)
         self.windowButtonStyle = WindowButtonStyle(rawValue: userDefaults.string(forKey: windowButtonStyleKey) ?? "") ?? .standard
         self.sidebarIconsOnly = userDefaults.bool(forKey: sidebarIconsOnlyKey)
+        self.addressEditsInPlace = userDefaults.bool(forKey: addressEditsInPlaceKey)
         self.searchPageTextInHistory = userDefaults.bool(forKey: searchPageTextInHistoryKey)
         self.hideWebContentBorder = userDefaults.bool(forKey: hideWebContentBorderKey)
         self.tabLayout = TabLayout(rawValue: userDefaults.string(forKey: tabLayoutKey) ?? TabLayout.sidebar.rawValue) ?? .sidebar

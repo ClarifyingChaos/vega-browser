@@ -397,13 +397,10 @@ struct CommandPaletteView: View {
                     }
                     .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
                     .padding(.horizontal, 10)
-                    .frame(height: 40)
+                    .frame(height: 48)
 
+                    // No line under the field: the list's own spacing sets it apart.
                     if !visibleSuggestions.isEmpty {
-                        Rectangle()
-                            .fill(NookDesign.Surface.hairline)
-                            .frame(height: 1)
-                            .frame(maxWidth: .infinity)
                         if userTypedText.isEmpty, activeSiteSearch == nil {
                             Text("Recent")
                                 .font(NookDesign.Font.captionStrong)
