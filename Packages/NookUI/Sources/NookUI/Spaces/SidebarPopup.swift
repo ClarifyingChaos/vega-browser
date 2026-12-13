@@ -189,7 +189,9 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             panel.backgroundColor = .clear
             panel.hasShadow = true
             panel.isReleasedWhenClosed = false
-            panel.animationBehavior = .utilityWindow
+            // Vega's own fade, quicker out than in.
+            panel.animationBehavior = .none
+            panel.alphaValue = 0
             panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             self.panel = panel
             // Measured before it is placed.
@@ -201,6 +203,11 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             place()
             window.addChildWindow(panel, ordered: .above)
             if takesKeys { panel.makeKeyAndOrderFront(nil) } else { panel.orderFront(nil) }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = NookDesign.Motion.popInDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
             watch(window, staysOpen: staysOpen)
         }
 
@@ -214,9 +221,16 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
             host = nil
             let wasKey = panel.isKeyWindow
             let parent = panel.parent
-            parent?.removeChildWindow(panel)
-            panel.orderOut(nil)
             if wasKey { parent?.makeKey() }
+            panel.ignoresMouseEvents = true
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = NookDesign.Motion.popOutDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().alphaValue = 0
+            } completionHandler: {
+                parent?.removeChildWindow(panel)
+                panel.orderOut(nil)
+            }
         }
 
         /// Where the arrow is, and which side of the pop-up it is on.
@@ -300,13 +314,15 @@ private struct SidebarPopupAnchor: NSViewRepresentable {
                     MainActor.assumeIsolated { self?.place() }
                 })
             }
+            // One that stays open still closes on Escape; the pointer decides the rest.
+            let events: NSEvent.EventTypeMask = staysOpen ? .keyDown : [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]
+            if let monitor = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
+                MainActor.assumeIsolated { self?.handle(event) ?? event }
+            }) { monitors.append(monitor) }
             guard !staysOpen else { return followPointer() }
             observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.close() }
             })
-            if let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown], handler: { [weak self] event in
-                MainActor.assumeIsolated { self?.handle(event) ?? event }
-            }) { monitors.append(monitor) }
         }
 
         /// Asks where the pointer is rather than waiting for hover events, which a window that is not key is never sent.

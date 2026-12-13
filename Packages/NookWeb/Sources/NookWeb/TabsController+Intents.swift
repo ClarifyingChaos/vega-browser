@@ -601,6 +601,24 @@ extension TabsController {
         perform(owner, "rename") { try $0.rename(itemID, customTitle: customTitle) }
     }
 
+    /// Tidy's groups: each tab's name, nil for none. All of them are in one space.
+    public func setGroupNames(_ names: [UUID: String?]) {
+        guard let first = names.keys.first, let owner = owner(ofItem: first) else { return }
+        perform(owner, "setGroupNames") { try $0.setGroupNames(names) }
+    }
+
+    /// Makes `itemID` a favorite, if it isn't one, that opens `partner` beside itself in a split.
+    public func addSplitToFavorites(_ itemID: UUID, partner: URL, in spaceID: UUID) {
+        if case .favorites? = item(itemID)?.parent {} else { pin(itemID, to: .favorites(spaceID: spaceID)) }
+        guard let owner = owner(ofItem: itemID) else { return }
+        perform(owner, "setSplitURL") { try $0.setSplitURL(itemID, partner) }
+    }
+
+    public func removeSplit(fromFavorite itemID: UUID) {
+        guard let owner = owner(ofItem: itemID) else { return }
+        perform(owner, "setSplitURL") { try $0.setSplitURL(itemID, nil) }
+    }
+
     /// A copy of a tab showing its current page, at the top of the window's tabs section like any new tab.
     /// The copy is selected.
     @discardableResult

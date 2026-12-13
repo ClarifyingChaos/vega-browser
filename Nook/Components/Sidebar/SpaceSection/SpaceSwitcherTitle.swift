@@ -116,7 +116,22 @@ struct SpaceFolderMenu: View {
         }
         if windowState.privateTree == nil, let space = tabs.space(spaceID) {
             VegaMenuDivider()
+            spaceLockItems(space)
+            VegaMenuDivider()
             SpaceTitleMenu(current: space, onNewSpace: onNewSpace)
+        }
+    }
+
+    @ViewBuilder
+    private func spaceLockItems(_ space: SpaceRecord) -> some View {
+        let lock = SpaceLock.shared
+        if lock.isLocked(space.id) {
+            Button("Unlock", nookIcon: "lock.open") { Task { await lock.unlock(space.id, name: space.name) } }
+        } else if lock.hasLock(space.id) {
+            Button("Lock Now", nookIcon: "lock") { lock.lockNow(space.id) }
+            Button("Remove Lock", nookIcon: "lock.open") { lock.remove(space.id) }
+        } else if !space.isAgent {
+            Button("Lock with Touch ID", nookIcon: "lock") { lock.add(space.id) }
         }
     }
 }

@@ -52,7 +52,9 @@ public struct SidebarDrag {
     /// `raw` is the unclamped width under the pointer; `velocity` is in width points per second.
     public mutating func update(raw: CGFloat, velocity: CGFloat, now: TimeInterval) -> Step {
         if raw < SidebarWidth.hide { snapped = false; return Step(width: 0, haptic: false) }
-        let free = Swift.min(Swift.max(raw, SidebarWidth.min), SidebarWidth.max)
+        // Past either limit the edge gives a little instead of stopping dead; `SidebarWidth.resolve` settles it on release.
+        let free = raw > SidebarWidth.max ? SidebarWidth.max + Self.give(raw - SidebarWidth.max)
+            : raw < SidebarWidth.min ? SidebarWidth.min - Self.give(SidebarWidth.min - raw) : raw
         guard abs(raw - SidebarWidth.standard) <= SidebarWidth.snap else {
             snapped = false
             released = false
@@ -70,6 +72,9 @@ public struct SidebarDrag {
         snapped = true
         return Step(width: SidebarWidth.standard, haptic: buzz(now))
     }
+
+    /// How far the edge follows a pointer that is `over` points past a limit: a third of it, at most 24.
+    static func give(_ over: CGFloat) -> CGFloat { Swift.min(over * 0.35, 24) }
 
     private mutating func buzz(_ now: TimeInterval) -> Bool {
         guard now - lastHaptic > Self.hapticInterval else { return false }

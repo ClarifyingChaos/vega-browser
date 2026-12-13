@@ -87,14 +87,12 @@ struct LibraryPushContainer<Content: View>: View {
     @Environment(\.windowButtonsAway) private var buttonsAway
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var nookSettings
-    /// Whether the window buttons show at rest (the sidebar, or its hover overlay, is out).
+    /// Whether the window buttons show at rest (the sidebar is out; the hover panel draws its own).
     let lightsVisible: Bool
-    var lightsShift: CGSize = .zero
     @ViewBuilder let content: Content
 
-    init(lightsVisible: Bool, lightsShift: CGSize = .zero, @ViewBuilder content: () -> Content) {
+    init(lightsVisible: Bool, @ViewBuilder content: () -> Content) {
         self.lightsVisible = lightsVisible
-        self.lightsShift = lightsShift
         self.content = content()
     }
 
@@ -114,12 +112,11 @@ struct LibraryPushContainer<Content: View>: View {
                 // is showing.
                 // Vega's own buttons stand in for the system's when a look needs them: stacked down the icon
                 // sidebar, glass, on hover, or mirrored on the right, where AppKit would not keep the green one.
-                let stacked = windowState.showsIconSidebar(nookSettings) && progress == 0
-                    && (windowState.isSidebarVisible || lightsShift != .zero)
+                let stacked = windowState.showsIconSidebar(nookSettings) && progress == 0 && windowState.isSidebarVisible
                 // Full screen too: the system's would come down on a bar of their own, over the sidebar's row.
                 let fullScreen = windowState.window?.styleMask.contains(.fullScreen) == true
                 let own = stacked || onRight || fullScreen || nookSettings.windowButtonStyle != .standard
-                TrafficLights(visible: !own && (lightsVisible || progress > 0), shift: lightsShift, alpha: abs(1 - 2 * progress))
+                TrafficLights(visible: !own && (lightsVisible || progress > 0), alpha: abs(1 - 2 * progress))
                     .frame(width: 0, height: 0)
                 LibraryPanel(width: width, shown: shown)
                 content
@@ -138,7 +135,7 @@ struct LibraryPushContainer<Content: View>: View {
                     }
                 }
                 // The floating sidebar lies over this view, so it carries its own (SidebarHoverOverlayView).
-                if own, !buttonsAway, lightsShift == .zero, lightsVisible || progress > 0 {
+                if own, !buttonsAway, lightsVisible || progress > 0 {
                     Color.clear
                         .allowsHitTesting(false)
                         .windowButtons(nookSettings.windowButtonStyle, stacked: stacked, onRight: onRight)
@@ -197,7 +194,7 @@ struct LibraryPanel: View {
                 .frame(maxHeight: .infinity)
                 .padding(.top, NookDesign.Spacing.sidebarTop)
                 // The library sits on the space's colour, so its words take the sidebar's.
-                .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) })
+                .sidebarPalette(for: windowState.spaceID.flatMap { tabs.space($0) })
                 // Trails the browser in, so it reads as underneath, fading in as it comes. No blur or
                 // scale: those flatten the AppKit views inside into a picture (see LibraryFade).
                 .offset(x: (onRight ? 1 : -1) * (width - shown) * 0.3)

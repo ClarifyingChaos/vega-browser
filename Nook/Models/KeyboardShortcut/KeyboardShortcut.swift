@@ -166,7 +166,7 @@ enum ShortcutAction: String, CaseIterable, Hashable, Codable {
         case .muteUnmuteAudio: return "Mute/Unmute Audio"
         case .installExtension: return "Install Extension"
         case .customizeSpaceGradient: return "Space Settings"
-        case .organizeTabs: return "Organize Tabs"
+        case .organizeTabs: return "Tidy Tabs"
         case .togglePinTab: return "Pin/Unpin Tab"
         case .stopLoading: return "Stop Loading"
         }

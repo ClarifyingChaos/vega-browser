@@ -279,7 +279,7 @@ public struct SpacesSettingsView: View {
                     NookDesign.Radius.shape(NookDesign.Radius.sm).fill(space.accentColor)
                     if space.icon.isEmpty {
                         Text(String(space.name.prefix(1)).uppercased())
-                            .font(NookDesign.Font.ui(13, .semibold))
+                            .font(NookDesign.Font.label)
                             .foregroundStyle(.white)
                     } else {
                         SpaceIcon(space.icon)
@@ -451,7 +451,7 @@ private struct ProfileDetailsSheet: View {
                 .vegaPopover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
                 #endif
                 TextField("Name", text: $name)
-                    .font(NookDesign.Font.ui(15, .semibold))
+                    .font(NookDesign.Font.title)
                     .textFieldStyle(.vega)
             }
             .padding([.top, .horizontal], NookDesign.Spacing.xl)

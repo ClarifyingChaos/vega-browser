@@ -23,11 +23,13 @@ struct ExtensionsSettingsView: View {
     @State private var pendingRemoval: InstalledExtension?
     @State private var consent: PendingConsent?
     @State private var isScanningSafari = false
+    /// The tested extension being downloaded, before its ask appears.
+    @State private var adding: String?
 
     var body: some View {
         Form {
             Section {
-                LabeledContent("Add an extension") {
+                LabeledContent("Add your own") {
                     HStack(spacing: NookDesign.Spacing.md) {
                         Button("From a File…", nookIcon: "folder.badge.plus") {
                             extensionManager.showExtensionInstallDialog(presenter: presentConsent)
@@ -40,6 +42,35 @@ struct ExtensionsSettingsView: View {
                     }
                     .fixedSize() // both names whole; the row's label gives way
                 }
+            }
+
+            Section {
+                ForEach(TestedExtension.all) { tested in
+                    HStack(spacing: NookDesign.Spacing.md) {
+                        Text(tested.letter)
+                            .font(NookDesign.Font.captionStrong)
+                            .foregroundStyle(.white)
+                            .frame(width: 20, height: 20)
+                            .background(tested.colour, in: NookDesign.Radius.shape(5))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
+                            Text(tested.name)
+                            Text(tested.note).font(NookDesign.Font.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if extensionManager.installedExtensions.contains(where: { $0.id == tested.id }) {
+                            Label("Added", nookIcon: "checkmark").foregroundStyle(.secondary)
+                        } else if adding == tested.id {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button("Add") { add(tested) }.disabled(adding != nil)
+                        }
+                    }
+                }
+            } header: {
+                Text("Tested in Vega")
+            } footer: {
+                Text("Checked by hand in each Vega release. Every other extension in the Chrome Web Store shows whether it works in Vega on its page.")
             }
 
             if sets.count > 1, let shownSet {
@@ -127,7 +158,7 @@ struct ExtensionsSettingsView: View {
                 onGrant: { answer(pending, granted: true) },
                 onDeny: { answer(pending, granted: false) }
             )
-            .frame(width: NookDesign.Size.dialogMaxWidth)
+            .padding(NookDesign.Spacing.xl) // the dialog card's padding; the view sets its own width
         }
         .task { await extensionManager.refreshSafariExtensions() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -151,6 +182,19 @@ struct ExtensionsSettingsView: View {
 
     private func install(_ info: ExtensionManager.SafariExtensionInfo) {
         extensionManager.installSafariExtension(info, presenter: presentConsent) { result in
+            guard case .failure(let error) = result else { return }
+            if case .cancelled = error { return }
+            extensionManager.showErrorAlert(error)
+        }
+    }
+
+    private func add(_ tested: TestedExtension) {
+        adding = tested.id
+        extensionManager.installFromWebStore(extensionId: tested.id, presenter: { request in
+            adding = nil
+            return await presentConsent(request)
+        }) { result in
+            adding = nil
             guard case .failure(let error) = result else { return }
             if case .cancelled = error { return }
             extensionManager.showErrorAlert(error)
@@ -358,4 +402,17 @@ struct ExtensionSetsSettingsView: View {
         )
         .id(set)
     }
+}
+
+/// Extensions checked by hand in Vega, each by its Chrome Web Store ID. Add one only once it is tried in a release.
+struct TestedExtension: Identifiable {
+    let id: String
+    let name: String
+    let note: String
+    let letter: String
+    let colour: Color
+
+    static let all = [
+        TestedExtension(id: "ddkjiahejlhfcafbddmgiahcphecmpfh", name: "uBlock Origin Lite", note: "Blocks ads and trackers", letter: "u", colour: Color(red: 0.5, green: 0, blue: 0)),
+    ]
 }

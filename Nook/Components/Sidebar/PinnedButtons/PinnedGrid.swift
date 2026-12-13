@@ -187,23 +187,24 @@ private struct PinnedTile: View {
             PinnedTabView(
                 tabName: tabs.title(for: item),
                 tabURL: url,
-                tabIcon: ItemFavicon(item: item, session: session),
+                tabIcon: FavoriteIcon(item: item, session: session),
                 isActive: tabs.selectedItemID(in: windowState) == item.id,
                 isUnloaded: session?.isUnloaded ?? true,
                 hasLeftPinnedURL: tabs.hasLeftHome(item.id),
                 onResetToPinnedURL: { tabs.resetToHome(item.id) },
+                badge: tabs.unreadCount(for: item),
                 action: {
                     FavoritePreview.shared.dismiss()
-                    tabs.select(item.id, in: windowState)
+                    browserManager.openFavorite(item.id, in: windowState)
                 }
             )
             .frame(maxWidth: .infinity)
             .anchorPreference(key: FavoritePreviewAnchorKey.self, value: .bounds) {
                 FavoritePreview.shared.itemID == item.id && FavoritePreview.shared.windowID == windowState.id ? $0 : nil
             }
-            // A page preview beside the tile, except on github.com, whose own card lists its pull requests.
+            // A page preview beside the tile, except where the favorite has a card of its own (pull requests, mail, posts).
             .anchorPreference(key: TabHoverAnchorKey.self, value: .bounds) {
-                browserManager.hoveredPinnedTabId == item.id && item.url?.host != "github.com" ? [item.id: $0] : [:]
+                browserManager.hoveredPinnedTabId == item.id && !FavoritePreview.hasOwnCard(item.url) && FavoritePreview.shared.itemID != item.id ? [item.id: $0] : [:]
             }
             .vegaContextMenu {
                 TabContextMenu(itemID: item.id, context: .favorite)

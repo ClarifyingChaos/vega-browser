@@ -27,6 +27,11 @@ struct SitePreferencesCheck {
         store.update("example.com") { $0.javaScript = nil; $0.mobileSite = nil }
         precondition(store.sites.isEmpty)
 
+        store.update("www.mail.com") { $0.opensApps = false }
+        precondition(store.prefs(for: "mail.com").opensApps == false && !store.prefs(for: "mail.com").isDefault, "never opens apps is kept")
+        store.update("mail.com") { $0.opensApps = nil }
+        precondition(store.prefs(for: "mail.com").isDefault)
+
         store.update("p.com") { $0.allowsPopups = true }
         precondition(store.prefs(for: "p.com").allowsPopups == true && store.prefs(for: "q.com").allowsPopups == nil, "pop-up choice is per site")
         store.update("p.com") { $0.allowsPopups = nil }

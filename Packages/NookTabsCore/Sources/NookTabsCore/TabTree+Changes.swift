@@ -117,6 +117,10 @@ extension TabTree {
         moving.order = placeKey(in: parent, after: after, excluding: id, change: &change, now: now)
         // Which pinned group it is in is decided where it lands, not where it was.
         if moving.parent != parent { moving.pinnedApart = nil }
+        // It joins the group of the tab it lands after; at the top, or anywhere but the Tabs section, none.
+        moving.groupName = { if case .tabs = parent { return after.flatMap { item($0) }?.groupName } else { return nil } }()
+        // Only a favorite opens a split.
+        if case .favorites = parent {} else { moving.splitURL = nil }
         moving.parent = parent
         moving.modifiedAt = now
         record(&change, item: moving)
@@ -133,6 +137,32 @@ extension TabTree {
         let trimmed = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
         target.customTitle = (trimmed?.isEmpty ?? true) ? nil : trimmed
         guard target != items[id] else { return Change() }
+        target.modifiedAt = now
+        var change = Change()
+        record(&change, item: target)
+        return change
+    }
+
+    /// Names the groups of loose tabs, as Tidy does. Nil takes a tab out of its group.
+    @discardableResult
+    public mutating func setGroupNames(_ names: [UUID: String?], now: Date = Date()) throws -> Change {
+        var change = Change()
+        for (id, name) in names {
+            guard var target = item(id), target.groupName != name else { continue }
+            target.groupName = name
+            target.modifiedAt = now
+            record(&change, item: target)
+        }
+        return change
+    }
+
+    /// The page a favorite opens beside itself; nil makes it a plain favorite.
+    @discardableResult
+    public mutating func setSplitURL(_ id: UUID, _ url: URL?, now: Date = Date()) throws -> Change {
+        guard var target = item(id) else { throw TreeError.missingItem }
+        guard case .favorites = target.parent, !target.isFolder else { throw TreeError.notATab }
+        guard target.splitURL != url else { return Change() }
+        target.splitURL = url
         target.modifiedAt = now
         var change = Change()
         record(&change, item: target)

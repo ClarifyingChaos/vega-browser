@@ -72,10 +72,11 @@ struct SidebarBottomBar: View {
             Button {
                 onMenuTap()
             } label: {
+                // Only the icon goes while the ring shows: a see-through button takes no clicks.
                 AnimatedIcon("inbox", fallback: "archivebox")
+                    .opacity(browserManager.downloadManager.activeDownloads.isEmpty ? 1 : 0)
             }
             .accessibilityLabel("Menu")
-            .opacity(browserManager.downloadManager.activeDownloads.isEmpty ? 1 : 0)
             .nookSidebarIconButtons()
             .anchorPreference(key: DownloadsButtonAnchorKey.self, value: .bounds) { $0 }
             .onHoverTracking { isHovered in

@@ -336,7 +336,10 @@ public final class TabsController {
     public var openProfiles: [ProfileSummary] { profiles.filter { !ProfileLock.shared.isLocked($0.id) } }
     public var openSpaces: [SpaceRecord] { orderedSpaces.filter { !ProfileLock.shared.isLocked(tree.dataStoreID(for: $0.id)) } }
     public func isLocked(_ window: BrowserWindowState) -> Bool { ProfileLock.shared.isLocked(profileID(of: window)) }
-    public func isLocked(item id: UUID) -> Bool { ProfileLock.shared.isLocked(spaceID(of: id).flatMap { tree.dataStoreID(for: $0) }) }
+    public func isLocked(item id: UUID) -> Bool {
+        let space = spaceID(of: id)
+        return SpaceLock.shared.isLocked(space) || ProfileLock.shared.isLocked(space.flatMap { tree.dataStoreID(for: $0) })
+    }
 
     /// The spaces of one profile, in order; every space when `storeID` is nil.
     public func spaces(ofProfile storeID: UUID?) -> [SpaceRecord] {
@@ -456,8 +459,10 @@ public final class TabsController {
         window.selectedItemID
     }
 
+    /// Nil while its space is locked, so nothing shows or acts on a page behind the lock.
     public func selectedSession(in window: BrowserWindowState) -> PageSession? {
-        window.selectedItemID.flatMap { session(for: $0) }
+        guard let id = window.selectedItemID, !SpaceLock.shared.isLocked(spaceID(of: id)) else { return nil }
+        return session(for: id)
     }
 
     /// The active window's selected page, when that window holds the live page. Commands never

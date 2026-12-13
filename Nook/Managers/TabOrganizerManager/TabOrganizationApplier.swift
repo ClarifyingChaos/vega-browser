@@ -26,52 +26,35 @@ enum TabOrganizationApplier {
 
     // MARK: - Apply
 
-    /// Execute the organization plan.
-    ///
-    /// - Parameters:
-    ///   - plan: The organization plan.
-    ///   - tabMapping: 1-based prompt indices to item ids.
-    ///   - spaceID: The space whose tabs section is organized.
-    ///   - tabs: The controller to run intents on.
-    /// - Returns: The combined undo change, for `TabsController.apply(_:)`.
+    /// Execute the plan: the groups in plan order from `after` on (nil = the top of the Tabs section), each tab
+    /// named with its group, then the tabs in no group in their old `order`. Returns the change that undoes it all.
     static func apply(
         plan: TabOrganizationPlan,
         tabMapping: [Int: UUID],
+        order: [Int],
+        after anchor: UUID?,
         spaceID: UUID,
         tabs: TabsController
     ) -> Change {
         let before = tabs.tree
-        let section = Parent.tabs(spaceID: spaceID)
-
-        // 1. Groups: new folders at the top of the tabs section, in plan order; an existing folder
-        // takes its tabs at the end. Folder order and tab order inside a folder are the sort.
-        var lastFolder: UUID?
-        for group in plan.groups {
-            let folderID: UUID
-            var lastTab: UUID?
-            if let existing = group.existingFolderID, tabs.item(existing) != nil {
-                folderID = existing
-                lastTab = tabs.children(of: .folder(itemID: existing)).last?.id
-            } else {
-                guard let created = tabs.createFolder(title: group.name, in: section, after: lastFolder) else { continue }
-                folderID = created
-                lastFolder = created
-            }
-            log.debug("Filing \(group.tabs.count) tabs into '\(group.name)'")
-            for index in group.tabs {
-                guard let itemID = tabMapping[index] else { continue }
-                tabs.move(itemID, to: .folder(itemID: folderID), after: lastTab)
-                lastTab = itemID
-            }
+        let grouped = plan.groups.flatMap(\.tabs)
+        let sequence = grouped + order.filter { !grouped.contains($0) }
+        var last = anchor
+        for index in sequence {
+            guard let itemID = tabMapping[index] else { continue }
+            tabs.move(itemID, to: .tabs(spaceID: spaceID), after: last)
+            last = itemID
         }
+        var names: [UUID: String?] = [:]
+        for index in order { if let id = tabMapping[index] { names[id] = .some(nil) } }
+        for group in plan.groups { for index in group.tabs { if let id = tabMapping[index] { names[id] = group.name } } }
+        tabs.setGroupNames(names)
 
-        // 2. Renames
         for rename in plan.renames {
             guard let itemID = tabMapping[rename.tab] else { continue }
             tabs.rename(itemID, rename.name)
         }
 
-        // 3. Duplicates
         let duplicates = plan.duplicates.compactMap { tabMapping[$0] }
         if !duplicates.isEmpty {
             tabs.close(duplicates, archive: false)

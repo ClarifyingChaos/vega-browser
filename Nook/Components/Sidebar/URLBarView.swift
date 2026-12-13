@@ -198,7 +198,7 @@ struct URLBarView: View {
                                 Text(displayPath(for: session)).foregroundStyle(.tertiary)
                                     .truncationMode(.tail)
                             }
-                            .font(NookDesign.Font.ui(13, .regular)) // FORK: Arc's address text (was 12 medium); a lighter color reads as Arc's lighter weight
+                            .font(NookDesign.Font.bodyRegular) // FORK: Arc's address text (was 12 medium); a lighter color reads as Arc's lighter weight
                             .lineLimit(1)
                             if let errors = devErrorCount(for: session) {
                                 Button {
@@ -416,8 +416,9 @@ struct URLBarView: View {
                 inlineSuggestionList
             }
         }
-        // FORK: glass with a lit edge; the solid #181818 card vanished over dark pages.
-        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius))
+        // FORK: glass with a lit edge; the solid #181818 card vanished over dark pages. In the bar's own colour, so it
+        // grows out of the bar and shrinks back into it without changing colour.
+        .nookGlassSurface(in: NookDesign.Radius.shape(NookDesign.Tab.panelRadius), tint: palette?.tile ?? NookDesign.Surface.field)
     }
 
     private var inlineSuggestionList: some View {

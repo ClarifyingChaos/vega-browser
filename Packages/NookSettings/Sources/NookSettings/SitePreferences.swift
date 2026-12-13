@@ -24,6 +24,10 @@ public struct SitePrefs: Codable, Equatable, Sendable {
     public var autoplay: SiteAutoplay?
     /// True removes the site's cookies and data once its last tab closes, and when Vega quits.
     public var forgetOnClose: Bool?
+    /// False stops the site asking to open other apps (Mail, Zoom); unset asks. Links a person clicks still open them.
+    public var opensApps: Bool?
+    /// False hides the unread count on the site's favourite.
+    public var unreadBadge: Bool?
 
     public init(javaScript: Bool? = nil, mobileSite: Bool? = nil, autoPiP: Bool? = nil, allowsPopups: Bool? = nil, autoplay: SiteAutoplay? = nil,
                 forgetOnClose: Bool? = nil) {
@@ -37,6 +41,7 @@ public struct SitePrefs: Codable, Equatable, Sendable {
 
     public var isDefault: Bool {
         javaScript == nil && mobileSite == nil && autoPiP == nil && allowsPopups == nil && autoplay == nil && forgetOnClose == nil
+            && opensApps == nil && unreadBadge == nil
     }
 }
 

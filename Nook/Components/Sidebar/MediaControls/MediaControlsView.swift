@@ -194,7 +194,7 @@ struct MediaControlsView: View {
                             }
                         } label: {
                             Text(Self.speedLabel(playbackRate))
-                                .font(NookDesign.Font.ui(11, .semibold))
+                                .font(NookDesign.Font.captionStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(Color.primary)
                                 .frame(minWidth: 30, minHeight: 20)

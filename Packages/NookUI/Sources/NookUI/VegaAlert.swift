@@ -26,6 +26,8 @@ public final class VegaAlert: NSObject {
 
     /// The icon in the tile beside the title; a destructive dialog has a bin when none is set.
     public var symbol: String?
+    /// The tile is red, for a dialog that reports a failure.
+    public var danger = false
     /// What the dialog acts on, shown as a row in a box.
     public var subject: (symbol: String, name: String, note: String)?
 
@@ -89,9 +91,10 @@ public final class VegaAlert: NSObject {
 
         var views: [NSView] = []
         if let symbol {
-            let tile = NSHostingView(rootView: DialogTile(symbol: symbol, destructive: destructive))
+            let tile = NSHostingView(rootView: DialogTile(symbol: symbol, destructive: destructive || danger))
             let head = NSStackView(views: [tile, words(width: Self.textWidth - 52)])
             head.spacing = 12
+            head.alignment = .top // the tile lines up with the top of the title
             views.append(head)
         } else {
             views.append(words(width: Self.textWidth))
@@ -472,12 +475,19 @@ public extension View {
                 isPresented.wrappedValue = false
             }
             // A sheet goes on the window itself, not on the popover that asked.
-            let key = NSApp.keyWindow
-            if let window = (key is NSPanel ? key?.parent : nil) ?? key ?? NSApp.mainWindow {
-                alert.beginSheetModal(for: window, completionHandler: finish)
-            } else {
-                finish(alert.runModal())
+            // A window still closing another sheet (a detail sheet that asked this question) can't take a second: wait for it.
+            @MainActor func show(_ retries: Int) {
+                let key = NSApp.keyWindow
+                if let window = (key is NSPanel ? key?.parent : nil) ?? key ?? NSApp.mainWindow {
+                    if window.attachedSheet != nil, retries > 0 {
+                        return DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { show(retries - 1) } }
+                    }
+                    alert.beginSheetModal(for: window, completionHandler: finish)
+                } else {
+                    finish(alert.runModal())
+                }
             }
+            show(20)
         }
     }
 }

@@ -30,6 +30,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
     override func mouseDown(with event: NSEvent) {
         // Store Option key state for Peek functionality
         owningSession?.isOptionKeyDown = event.modifierFlags.contains(.option)
+        splitClick = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .control
 
         owningSession?.activate()
         // Ensure this webview becomes first responder so it can receive menu events
@@ -104,9 +105,12 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
 
     /// Where the last right-click was, on screen: the page menu opens there, wherever the pointer has gone since.
     private var rightClick: CGPoint?
+    /// Control-click alone: on a link it opens the link in a split, in place of the menu.
+    private var splitClick = false
 
     override func rightMouseDown(with event: NSEvent) {
         rightClick = window?.convertPoint(toScreen: event.locationInWindow)
+        splitClick = false
         owningSession?.activate()
         // Ensure this webview becomes first responder so willOpenMenu gets called
         if window?.firstResponder != self {
@@ -631,6 +635,22 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
               payload.shouldProvideCustomMenu,
               let menu = pendingMenu else {
             return false
+        }
+
+        if splitClick, let url = payload.linkURL {
+            splitClick = false
+            let shown = ownMenu?.emptied ?? menu
+            ownMenu = nil
+            pendingMenu = nil
+            pendingPayload = nil
+            contextMenuFallbackWorkItem?.cancel()
+            contextMenuFallbackWorkItem = nil
+            owningSession?.pendingContextMenuPayload = nil
+            DispatchQueue.main.async { [weak self] in
+                shown.cancelTrackingWithoutAnimation()
+                self?.openLinkInSplitView(url)
+            }
+            return true
         }
 
         let items = WebContextMenuItem.buildMenuItems(for: payload, on: self, baseMenu: menu)

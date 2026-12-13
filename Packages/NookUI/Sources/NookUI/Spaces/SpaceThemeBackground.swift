@@ -23,6 +23,7 @@ public struct SpaceChromeBackground: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.nookPrivateChrome) private var darker
 
     public init(theme: SpaceTheme?, accent: Color, isActive: Bool, blursBehind: Bool = true) {
         self.theme = theme
@@ -33,7 +34,7 @@ public struct SpaceChromeBackground: View {
 
     public var body: some View {
         if let theme {
-            let chrome = SpaceChrome(theme, dark: colorScheme == .dark)
+            let chrome = SpaceChrome(theme, dark: colorScheme == .dark, darker: darker)
             let away: Color = chrome.dark ? .black : .white
             ZStack {
                 #if os(macOS)
@@ -118,24 +119,25 @@ extension SpaceRecord {
 
 extension SidebarPalette {
     init(_ chrome: SpaceChrome) {
-        func tint(_ tint: SpaceChrome.Tint, plus: Double = 0) -> Color { (tint.white ? Color.white : .black).opacity(tint.opacity + plus) }
+        func tint(_ tint: SpaceChrome.Tint, plus: Double = 0, times: Double = 1) -> Color { (tint.white ? Color.white : .black).opacity(min(0.6, tint.opacity * times + plus)) }
         let (tile, chosen) = (chrome.tile, chrome.selection)
         // Between the tile and the chosen one where they go the same way, so words read on it too.
         self.init(tile: tint(tile), tileHover: tint(tile, plus: tile.white == chosen.white ? max(0, chosen.opacity - tile.opacity) / 2 : 0),
-                  ground: tint(chrome.well), selection: tint(chosen), ink: Color(chrome.ink),
+                  ground: tint(chrome.well), selection: tint(chosen), chosenTile: tint(chosen, times: 1.7), ink: Color(chrome.ink),
                   second: Color(chrome.ink).opacity(chrome.inkSecondary), mark: Color(chrome.mark), backdrop: chrome.backdrop)
     }
 }
 
 /// Hands what it wraps the space's sidebar colours and text tints, in the appearance it is shown in.
 private struct SidebarPaletteScope: ViewModifier {
-    /// Nil where there are none: a private window, the Agent space.
+    /// Nil where there are none: the Agent space.
     let theme: SpaceTheme?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.nookPrivateChrome) private var darker
 
     func body(content: Content) -> some View {
         if let theme {
-            let palette = SidebarPalette(SpaceChrome(theme, dark: colorScheme == .dark))
+            let palette = SidebarPalette(SpaceChrome(theme, dark: colorScheme == .dark, darker: darker))
             content
                 .environment(\.nookSidebarPalette, palette)
                 .nookForeground(palette.ink, palette.second, palette.second)

@@ -81,6 +81,11 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     /// On a pinned section's own item: pinned below the space's folder rather than in it. Nil is in the folder, where
     /// everything pinned before this was; an older Vega ignores it and shows one list.
     public var pinnedApart: Bool?
+    /// A loose tab's group in the Tabs section, which Tidy names: a named separator sits over each run of one name.
+    /// Nil is in none; an older Vega ignores it.
+    public var groupName: String?
+    /// On a favorite: the page it opens beside itself in a split. Nil is a plain favorite; an older Vega ignores it.
+    public var splitURL: URL?
 
     public init(id: UUID = UUID(), parent: Parent, order: OrderKey, kind: ItemKind, customTitle: String? = nil, modifiedAt: Date = Date(), deletedAt: Date? = nil, live: LiveSource? = nil) {
         self.id = id

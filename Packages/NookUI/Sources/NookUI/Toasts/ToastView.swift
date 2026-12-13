@@ -29,10 +29,11 @@ struct ToastView<Content: View>: View {
 /// Custom toast transition matching FindBar animation exactly (opacity + blur)
 extension AnyTransition {
     static var toast: AnyTransition {
-        .modifier(
+        let fade = AnyTransition.modifier(
             active: ToastTransitionModifier(opacity: 0, blur: 8),
             identity: ToastTransitionModifier(opacity: 1, blur: 0)
         )
+        return .asymmetric(insertion: fade.animation(NookDesign.Motion.toastIn), removal: fade.animation(NookDesign.Motion.toastOut))
     }
 }
 

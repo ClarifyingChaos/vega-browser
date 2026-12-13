@@ -225,7 +225,7 @@ extension ExtensionManager {
                     )
                 },
                 footer: { EmptyView() }
-            )
+            ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
         }
     }
 
@@ -1117,7 +1117,7 @@ extension ExtensionManager {
                     )
                 },
                 footer: { EmptyView() }
-            )
+            ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
         }
     }
 }

@@ -65,7 +65,9 @@ enum PasswordScript {
       const openMenu = async (field) => {
         const pw = passwordFor(field);
         // A username-only first step (two-page sign-ins) still offers the saved username; the password comes on the next page.
-        if (!pw && !/username|email/i.test((field.autocomplete || '') + (field.type || ''))) return;
+        // Its own words count too: Crunchyroll's first step is a plain text box labelled "Email or Phone Number".
+        const words = [field.autocomplete, field.type, field.name, field.id, field.placeholder, field.getAttribute('aria-label'), ...Array.from(field.labels || []).map((l) => l.textContent)].join(' ');
+        if (!pw && !/user ?name|e-?mail|phone|identifier/i.test(words)) return;
         const list = await logins();
         if (!list.length || document.activeElement !== field) return;
         closeMenu();

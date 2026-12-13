@@ -71,6 +71,8 @@ private struct PasswordsContent: View {
     @State private var opened: SavedLogin?
     @State private var adding = false
     @State private var deleting: SavedLogin?
+    /// Asked about once the detail sheet has closed: the dialog can't open on a window that is still dismissing one.
+    @State private var deleteAfterClose: SavedLogin?
     @State private var importResult: String?
     /// Logins only an older Vega's Keychain items hold: they can't sync until imported again.
     @State private var waiting: [SavedLogin] = []
@@ -248,13 +250,13 @@ private struct PasswordsContent: View {
         }
         .onChange(of: profileID) { reload() }
         .vegaSheet(isPresented: $adding) { LoginEditor { save($0, $1, $2) } }
-        .vegaSheet(item: $opened) { login in
+        .vegaSheet(item: $opened, onDismiss: { deleting = deleteAfterClose; deleteAfterClose = nil }) { login in
             LoginDetail(login: login, vault: vault,
                         onChange: { reload() },
                         onOpen: { url in
                             if let window = browserManager.openBrowserWindow() { browserManager.tabs.open(url: url, in: window, placement: .newTab) }
                         },
-                        onDelete: { opened = nil; deleting = login })
+                        onDelete: { deleteAfterClose = login; opened = nil })
         }
         .nookConfirm("Delete the password for \u{201C}\(deleting?.username ?? "")\u{201D} on \(deleting?.host ?? "")?", message: "You can't undo this.",
                      confirm: "Delete Password", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {

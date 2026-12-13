@@ -8,37 +8,33 @@
 import SwiftUI
 import NookDesign
 
+/// The line over a space's tabs, and Tidy's line over each group: the group's name, if any, then the rule. Over the
+/// tabs, pointing at it shows Tidy and Clear on its right; the rule ripples while Tidy works.
 public struct SpaceSeparator: View {
-    @Binding var isHovering: Bool
-    let onClear: () -> Void
-    let onOrganize: (() -> Void)?
-    let isOrganizing: Bool
-    let tabCount: Int
-    let clearCount: Int
-    @State private var isClearHovered: Bool = false
-    @State private var isOrganizeHovered: Bool = false
+    let name: String?
+    let onTidy: (() -> Void)?
+    let onClear: (() -> Void)?
+    let isTidying: Bool
+    @State private var isHovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nookSidebarPalette) private var palette
 
-    public init(
-        isHovering: Binding<Bool>,
-        onClear: @escaping () -> Void,
-        onOrganize: (() -> Void)?,
-        isOrganizing: Bool,
-        tabCount: Int,
-        clearCount: Int
-    ) {
-        self._isHovering = isHovering
+    public init(name: String?, onTidy: (() -> Void)? = nil, onClear: (() -> Void)? = nil, isTidying: Bool = false) {
+        self.name = name
+        self.onTidy = onTidy
         self.onClear = onClear
-        self.onOrganize = onOrganize
-        self.isOrganizing = isOrganizing
-        self.tabCount = tabCount
-        self.clearCount = clearCount
+        self.isTidying = isTidying
     }
 
     public var body: some View {
-        let hasTabs = tabCount > 0
         HStack(spacing: 0) {
-            // The rule itself is the progress indicator: it ripples while the organizer works.
+            if let name {
+                Text(name)
+                    .font(NookDesign.Font.captionStrong)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.trailing, NookDesign.Spacing.sm)
+            }
             TimelineView(.animation(paused: !isWaving)) { timeline in
                 WaveLine(
                     amplitude: isWaving ? NookDesign.Size.waveAmplitude : 0,
@@ -47,69 +43,59 @@ public struct SpaceSeparator: View {
                         / NookDesign.Motion.wavePeriod * 2 * .pi
                 )
                 .stroke(
-                    isWaving ? NookDesign.Surface.accent : NookDesign.Surface.hairline,
+                    isWaving ? NookDesign.Surface.accent : palette?.line ?? NookDesign.Surface.hairline,
                     style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, lineCap: .round)
                 )
             }
-            .padding(.horizontal, NookDesign.Spacing.md)
+            .padding(.trailing, NookDesign.Spacing.md)
             .animation(NookDesign.Motion.settle, value: isWaving)
-            .animation(NookDesign.Motion.quick, value: isHovering)
 
-            // Organize button (trailing side)
-            if hasTabs && tabCount >= 5 && isHovering {
-                if isOrganizing {
-                    // Reduce Motion keeps the spinner in place of the wave.
-                    if reduceMotion {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .padding(.horizontal, NookDesign.Spacing.xs)
-                            .transition(.blur.animation(NookDesign.Motion.quick))
-                    }
-                } else if let onOrganize {
-                    Button(action: onOrganize) {
-                        HStack(spacing: NookDesign.Spacing.xs) {
-                            NookSymbol("wand.and.stars", size: 14)
-                                .font(NookDesign.Font.caption)
-                            Text("Organize")
-                                .font(NookDesign.Font.caption)
-                        }
-                        .foregroundStyle(isOrganizeHovered ? .primary : .tertiary)
-                        .padding(.horizontal, NookDesign.Spacing.xs)
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    .vegaHelp("Organize tabs with AI")
-                    .transition(.blur.animation(NookDesign.Motion.quick))
-                    .onHoverTracking { state in
-                        isOrganizeHovered = state
-                    }
+            if isTidying && reduceMotion {
+                // Reduce Motion keeps a spinner in place of the ripple.
+                ProgressView().controlSize(.mini).padding(.horizontal, NookDesign.Spacing.xs)
+            } else if isHovering {
+                if let onTidy, !isTidying {
+                    SeparatorButton(title: "Tidy", symbol: "wand.and.stars", help: "Sort these tabs into groups", action: onTidy)
                 }
-            }
-
-            // Clear button (trailing side)
-            if clearCount > 0 && isHovering {
-                Button(action: onClear) {
-                    HStack(spacing: NookDesign.Spacing.xs) {
-                        Image(systemName: "arrow.down")
-                            .font(NookDesign.Font.caption)
-                        Text("Clear")
-                            .font(NookDesign.Font.caption)
-                    }
-                    .foregroundStyle(isClearHovered ? .primary : .tertiary)
-                    .padding(.horizontal, NookDesign.Spacing.xs)
-                }
-                .buttonStyle(PlainButtonStyle())
-                .vegaHelp("Close every tab but the current one")
-                .transition(.blur.animation(NookDesign.Motion.quick))
-                .onHoverTracking { state in
-                    isClearHovered = state
+                if let onClear {
+                    SeparatorButton(title: "Clear", symbol: "arrow.down", help: "Close every tab but the current one", action: onClear)
                 }
             }
         }
-        .frame(height: NookDesign.Size.rowGlyph + NookDesign.Spacing.xxs)
+        .padding(.leading, NookDesign.Tab.iconInset)
+        .frame(height: NookDesign.Tab.groupHeader - NookDesign.Spacing.xs)
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .onHoverTracking { hovering in withAnimation(NookDesign.Motion.quick) { isHovering = hovering } }
+        .accessibilityElement(children: .contain)
     }
 
-    private var isWaving: Bool { isOrganizing && !reduceMotion }
+    private var isWaving: Bool { isTidying && !reduceMotion }
+}
+
+/// Caption words with an icon, quiet until pointed at.
+private struct SeparatorButton: View {
+    let title: String
+    let symbol: String
+    let help: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: NookDesign.Spacing.xs) {
+                Image(systemName: symbol)
+                Text(title)
+            }
+            .font(NookDesign.Font.caption)
+            .foregroundStyle(isHovered ? .primary : .tertiary)
+            .padding(.horizontal, NookDesign.Spacing.xs)
+        }
+        .buttonStyle(.plain)
+        .vegaHelp(help)
+        .transition(.blur.animation(NookDesign.Motion.quick))
+        .onHoverTracking { isHovered = $0 }
+    }
 }
 
 // MARK: - WaveLine

@@ -523,7 +523,11 @@ class KeyboardShortcutManager {
             case .newTab:
                 self.windowRegistry?.activeWindow?.commandPalette?.open()
             case .closeTab:
-                if let window, !window.isCommandPaletteVisible {
+                // Settings or another window of its own in front: Cmd+W closes that, not the browser window behind it.
+                if let key = NSApp.keyWindow, key.parent == nil, !(key is NSPanel), key.styleMask.contains(.closable),
+                   self.windowRegistry?.windows.values.contains(where: { $0.window === key }) == false {
+                    key.performClose(nil)
+                } else if let window, !window.isCommandPaletteVisible {
                     // The preview first; with no tab open (the empty space), Cmd+W closes the window.
                     if browserManager.peekManager.page(in: window.id) != nil {
                         browserManager.peekManager.dismissPeek(in: window.id)

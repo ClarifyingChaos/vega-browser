@@ -179,6 +179,8 @@ public enum NookDesign {
         public static let panelRadius: CGFloat = radius + Spacing.md
         /// Added above and below a folder's rows, to the card's own inset, so the folder's gap is even all round.
         public static let folderPad: CGFloat = Spacing.xs - verticalInset
+        /// Tidy's named separator over a group of tabs.
+        public static let groupHeader: CGFloat = 24
         /// A favicon from the side, and the title after it.
         public static var iconInset: CGFloat { (height - Size.favicon) / 2 }
         /// A close or unload button from the side.
@@ -274,12 +276,13 @@ public enum NookDesign {
         public static var fastEffects: Animation { ease(0.15) }       // hover, press, small colour changes
         public static var defaultEffects: Animation { ease(0.22) }    // fades of larger things
         public static var slowEffects: Animation { ease(0.32) }       // full-panel fades
-        public static var fastSpatial: Animation { ease(0.22) }       // small things moving: a row, a switch, a chip
-        public static var defaultSpatial: Animation { glide(0.34) }   // panels, reveal, fold
+        // Moves are springs: they land without bouncing and pick up from where they are when interrupted.
+        public static var fastSpatial: Animation { adapt(Animation.spring(response: 0.22, dampingFraction: 0.9)) }   // a row, a switch, a chip
+        public static var defaultSpatial: Animation { adapt(Animation.spring(response: 0.32, dampingFraction: 0.9)) } // panels, reveal, fold
         public static var slowSpatial: Animation { glide(0.5) }       // the largest moves
 
         public static var tabReorder: Animation { fastSpatial }
-        public static let tabCloseDuration: TimeInterval = 0.20
+        public static let tabCloseDuration: TimeInterval = 0.18
         public static var tabClose: Animation { adapt(Animation.easeOut(duration: tabCloseDuration)) }
         public static let tabLandingDuration: TimeInterval = 0.10
         public static var quick: Animation { fastEffects }      // hover, press
@@ -294,9 +297,15 @@ public enum NookDesign {
         public static let wavePeriod: TimeInterval = 1.6                 // seconds for the wave to travel one cycle
         public static var flight: Animation { adapt(Animation.easeIn(duration: 0.6)) }       // a download flying from the page to its button
         // The floating sidebar: a long glide with no bounce, and a short wait before it leaves so a slip does not close it.
-        public static var floatIn: Animation { slowSpatial }
-        public static var floatOut: Animation { defaultSpatial }
+        // The hidden sidebar: a spring that lands without bouncing, and a quicker, accelerating exit.
+        public static var floatIn: Animation { adapt(Animation.spring(response: 0.32, dampingFraction: 0.86)) }
+        public static var floatOut: Animation { adapt(Animation.timingCurve(0.4, 0, 1, 1, duration: 0.22)) }
         public static let floatLinger: TimeInterval = 0.18
+        // Pop-overs and toasts arrive quickly and leave quicker, accelerating away.
+        public static let popInDuration: TimeInterval = 0.26
+        public static let popOutDuration: TimeInterval = 0.16
+        public static var toastIn: Animation { adapt(Animation.spring(response: 0.26, dampingFraction: 1)) }
+        public static var toastOut: Animation { adapt(Animation.timingCurve(0.4, 0, 1, 1, duration: 0.18)) }
         public static var spaceBlend: Animation { adapt(Animation.smooth(duration: 0.35)) }   // the window colour, with the space pager
         public static let spaceBlendDuration: TimeInterval = 0.35
         /// Critically damped, so it never overshoots and a new move can interrupt it: for what a hand drives (drag reorder,
@@ -358,7 +367,7 @@ public enum NookDesign {
         public static let hairline = contrastAware(0.08, light: 0.16, increased: 0.5)
         public static let track = contrastAware(0.2, light: 0.22, increased: 0.4)   // an off switch, an unfilled bar
         /// Dim behind a modal panel such as the command palette (HIG: dim to focus).
-        public static let modalDim: Double = 0.18
+        public static let modalDim: Double = 0.10
         public static let unloadedOpacity: Double = 1   // FORK: Arc does not dim sleeping tabs (was 0.55)
 
         /// The label color at `normal` opacity, or `increased` when the user turns on Increase
@@ -386,7 +395,6 @@ public enum NookDesign {
         /// What a destructive menu row takes under the pointer.
         public static let dangerTint = Color(hex: "#FF6B61").opacity(0.3)
         public static let scrim = Color.black.opacity(0.5)                 // modal dimming behind a dialog
-        public static let privateTint = Color(red: 0.36, green: 0.22, blue: 0.62).opacity(0.38) // private window chrome
         /// The neutral accent a private window's chrome uses in place of a space's. Keep in step
         /// with `SpaceGradient.incognito`, which is the persisted form of the same color.
         public static let incognitoAccent = Color(hex: "#8E8E93")

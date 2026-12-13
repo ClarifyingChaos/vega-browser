@@ -483,12 +483,13 @@ struct SettingsAITab: View {
                             .font(NookDesign.Font.label)
 
                         if configService.config.activeProviderId == provider.id {
+                            // Settings' one tag style (as Search's "Privacy focused").
                             Text("Active")
-                                .font(NookDesign.Font.caption)
+                                .font(NookDesign.Font.micro)
                                 .foregroundStyle(.green)
                                 .padding(.horizontal, NookDesign.Spacing.sm)
                                 .padding(.vertical, NookDesign.Spacing.xxs)
-                                .background(NookDesign.Radius.shape(NookDesign.Radius.xs).fill(.green.opacity(0.15)))
+                                .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill(Color.green.opacity(NookDesign.Surface.tintOpacity)))
                         }
                     }
 

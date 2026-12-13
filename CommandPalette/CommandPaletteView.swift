@@ -81,7 +81,7 @@ struct CommandPaletteView: View {
     /// The bar's top left: centred on the page, moved as far as it was dragged, and always whole inside the window.
     private func place(in window: CGSize, moved: CGSize? = nil) -> CGSize {
         let page = page(in: window), moved = moved ?? CGSize(width: restX + drag.width, height: restY + drag.height)
-        let room = CGSize(width: window.width - effectiveCommandPaletteWidth, height: window.height - max(openHeight, 56))
+        let room = CGSize(width: window.width - effectiveCommandPaletteWidth, height: window.height - max(openHeight, 64))
         let edge = commandPaletteHorizontalPadding
         func inside(_ value: CGFloat, _ limit: CGFloat) -> CGFloat { max(edge, min(value, limit - edge)) }
         return CGSize(width: inside(page.midX - effectiveCommandPaletteWidth / 2 + moved.width, room.width),
@@ -197,7 +197,8 @@ struct CommandPaletteView: View {
 
     private static let shiftHoldDelay: Duration = .milliseconds(180)
 
-    let commandPaletteWidth: CGFloat = 500
+    let commandPaletteWidth: CGFloat = 680
+    private static let fieldFont = NookDesign.Font.ui(17, .medium)
     /// At most this many rows, so the list is read at a glance.
     private static let rowLimit = 6
     let commandPaletteHorizontalPadding: CGFloat = 10
@@ -209,19 +210,12 @@ struct CommandPaletteView: View {
         return windowState.window?.frame.width ?? NSApplication.shared.keyWindow?.frame.width ?? 0
     }
     
-    /// Check if the command palette fits in the window
-    private var isWindowTooNarrow: Bool {
-        let requiredWidth = commandPaletteWidth + (commandPaletteHorizontalPadding * 2)
-        return currentWindowWidth <= requiredWidth
-    }
-    
-    /// Caclulate the correct command palette width
+    /// The full width where the page has room for it; narrower pages shrink it to the page, down to the old 500 pt,
+    /// and only a window too narrow for that lets it reach over the sidebar.
     private var effectiveCommandPaletteWidth: CGFloat {
-        if isWindowTooNarrow {
-            return max(200, currentWindowWidth - (commandPaletteHorizontalPadding * 2))
-        } else {
-            return commandPaletteWidth
-        }
+        let pageRoom = page(in: CGSize(width: currentWindowWidth, height: 0)).width - 2 * NookDesign.Spacing.lg
+        let windowRoom = currentWindowWidth - 2 * commandPaletteHorizontalPadding
+        return max(200, min(commandPaletteWidth, max(pageRoom, min(500, windowRoom)), windowRoom))
     }
 
     var body: some View {
@@ -231,7 +225,9 @@ struct CommandPaletteView: View {
         return ZStack {
             // FORK: a light dim behind the palette, as for any modal task, so it stands apart
             // from the page however dark or busy that page is.
-            Color.black.opacity(NookDesign.Surface.modalDim)
+            // The page behind goes darker and slightly soft, so the palette reads first.
+            BackdropBlur(radius: 2)
+                .overlay(Color.black.opacity(NookDesign.Surface.modalDim))
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .backgroundDraggable(onClick: {
@@ -244,10 +240,11 @@ struct CommandPaletteView: View {
                         Image(systemName: leadingIconName)
                         .id(leadingIconName)
                         .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
-                        .font(NookDesign.Font.bodyRegular)
+                        // The field's own size, so icon and text share one centre line.
+                        .font(Self.fieldFont)
                         .foregroundStyle(Color.primary)
-                        .frame(width: 16)
-                        .frame(height: 40)
+                        .frame(width: 20)
+                        .frame(height: 48)
                         .contentShape(Rectangle().inset(by: -8))
                         .pointerStyle(.grabIdle)
                         .gesture(move)
@@ -281,13 +278,13 @@ struct CommandPaletteView: View {
                                 text: $text
                             )
                             .textFieldStyle(.plain)
-                            .font(NookDesign.Font.ui(15, .medium))
+                            .font(Self.fieldFont)
                             .foregroundColor(textFieldColor)
                             .tint(gradientColorManager.accentColor)
                             .overlay(alignment: .leading) {
                                 if let suffix = inlineCompletionSuffix {
                                     (Text(text).foregroundColor(.clear) + Text(suffix).foregroundColor(.secondary))
-                                        .font(NookDesign.Font.ui(15, .medium))
+                                        .font(Self.fieldFont)
                                         .lineLimit(1)
                                         .allowsHitTesting(false)
                                 }
@@ -527,7 +524,7 @@ struct CommandPaletteView: View {
                     // Rows keep the text roles on a neutral fill, so the chosen row reads on any accent.
                     row(for: suggestion, isSelected: selectedIndex == index, isLookup: index == lookupIndex)
                         .padding(.horizontal, 10)
-                        .frame(height: 36)
+                        .frame(height: 40)
                         .background(
                             selectedIndex == index
                                 ? NookDesign.Surface.selection

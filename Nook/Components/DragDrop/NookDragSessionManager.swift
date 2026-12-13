@@ -310,11 +310,22 @@ final class NookDragSessionManager: ObservableObject {
         (rows[index].depth > 0 && index > 0) || (index + 1 < rows.count && rows[index + 1].depth > rows[index].depth)
     }
 
-    /// Extra space above a ground's first row and below its last.
+    /// Extra space above a ground's first row and below its last, and above a row that starts a Tidy group.
     static func folderPadding(_ rows: [Row], _ index: Int) -> (top: CGFloat, bottom: CGFloat) {
-        guard isOnFolderGround(rows, index) else { return (0, 0) }
+        let header = groupHeader(rows, index) == nil ? 0 : NookDesign.Tab.groupHeader
+        guard isOnFolderGround(rows, index) else { return (header, 0) }
         let pad = NookDesign.Tab.folderPad
-        return (rows[index].depth == 0 ? pad : 0, index == rows.count - 1 || rows[index + 1].depth == 0 ? pad : 0)
+        return (header + (rows[index].depth == 0 ? pad : 0), index == rows.count - 1 || rows[index + 1].depth == 0 ? pad : 0)
+    }
+
+    /// The name on Tidy's separator over row `index` ("Other" for tabs in no group after a group), nil for none.
+    /// The first row's goes on the separator over the whole list instead.
+    static func groupHeader(_ rows: [Row], _ index: Int) -> String? {
+        let row = rows[index]
+        guard index > 0, row.section == .tabs, row.depth == 0, !row.item.isFolder else { return nil }
+        let previous = rows[..<index].last { $0.depth == 0 && !$0.item.isFolder }?.item.groupName
+        guard row.item.groupName != previous else { return nil }
+        return row.item.groupName ?? "Other"
     }
 
     /// Where row `index`'s slot starts, from the top of its list; `rows.count` is the end of the list.

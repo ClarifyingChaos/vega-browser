@@ -41,6 +41,30 @@ enum LiveFetch {
         return (data, status)
     }
 
+    /// GET with no cookies, for a site's public page or feed. One redirect is followed when it stays on the same site
+    /// (example.com to www.example.com). Returns the body and where it came from.
+    static func `public`(_ url: URL, redirects: Int = 1) async -> (Data, URL)? {
+        var request = URLRequest(url: url)
+        if let agent = PlatformUserAgent.custom { request.setValue(agent, forHTTPHeaderField: "User-Agent") }
+        guard let (bytes, response) = try? await session.bytes(for: request), let http = response as? HTTPURLResponse else { return nil }
+        if (300..<400).contains(http.statusCode), redirects > 0,
+           let location = http.value(forHTTPHeaderField: "Location"), let next = URL(string: location, relativeTo: url)?.absoluteURL,
+           next.scheme == "https", SiteFeed.sameSite(next, url) {
+            bytes.task.cancel()
+            return await `public`(next, redirects: redirects - 1)
+        }
+        // Read only up to the limit: a site cannot make a hover download more.
+        guard http.statusCode == 200, http.expectedContentLength <= SiteFeed.maxBytes else { bytes.task.cancel(); return nil }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > SiteFeed.maxBytes { bytes.task.cancel(); return nil }
+            }
+        } catch { return nil }
+        return (data, url)
+    }
+
     /// What github.com's own pages send with a JSON route request.
     static let gitHubJSONHeaders = [
         "Accept": "application/json",

@@ -214,7 +214,8 @@ extension BrowserManager: TabEventObserver {
 
         // FORK: the site's own choice wins over the setting.
         guard (SitePreferences.shared.prefs(for: previous?.url.host).autoPiP ?? nookSettings?.autoPictureInPicture) == true,
-            let previous, previous.isPlayingVideoWithSound || isInCall(previous),
+            // A call stays in its tab: its floating window is off until it works well.
+            let previous, previous.isPlayingVideoWithSound, !Calls.isCall(previous),
             !previous.isPrivate, !previous.hasPiPActive,
             // Another window or the other split pane may still be showing it.
             !tabs.isVisibleInAnyWindow(previous.itemID),
@@ -229,22 +230,13 @@ extension BrowserManager: TabEventObserver {
         guard let webView = getWebView(for: previous.itemID, in: windowState.id) ?? previous.assignedWebView
         else { return }
 
-        // A call with nothing to show is left in its tab: the system's window has none of its buttons.
-        let isCall = isInCall(previous)
         // Vega's player, which floats where there is no sidebar to dock in; the system's window only where it cannot.
         guard let controller = windowState.sidebarPiPController else {
-            if !isCall { PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true) }
-            return
+            return PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true)
         }
         controller.enter(session: previous, webView: webView, automatic: true) {
-            if !isCall { PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true) }
+            PiPManager.shared.enterAutomatically(previous, webView: webView, screened: true)
         }
-    }
-
-    /// On a call: the page has the camera or microphone, and shows a picture or is a meeting site.
-    private func isInCall(_ session: PageSession) -> Bool {
-        guard let webView = session.assignedWebView, CallControls.isCapturing(webView) else { return false }
-        return session.hasPlayingVideo || CallControls.isMeetingSite(session.url)
     }
 
     /// Ends any window's sidebar picture-in-picture of `itemID`.
@@ -337,6 +329,17 @@ extension BrowserManager: AlertPresenter {
         alert.beginSheetModal(for: window) {
             if alert.suppressionButton?.state == .on { onSuppress?() }
             completion($0 == .alertFirstButtonReturn)
+        }
+    }
+
+    func presentAppOpen(message: String, host: String, over webView: WKWebView, completion: @escaping (AppOpenAnswer) -> Void) {
+        let alert = pageDialog(host: host, fallbackTitle: "Open Another App", message: message, suppressible: false)
+        alert.buttons.first?.title = "Open"
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Never for This Site")
+        guard let window = webView.window else { return completion(.cancel) }
+        alert.beginSheetModal(for: window) {
+            completion($0 == .alertFirstButtonReturn ? .open : $0 == .alertThirdButtonReturn ? .never : .cancel)
         }
     }
 

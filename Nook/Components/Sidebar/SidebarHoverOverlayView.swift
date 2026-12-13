@@ -57,14 +57,9 @@ struct SidebarHoverOverlayView: View {
                         // FORK: the floating sidebar sits over the page, so it is a solid panel in the space's colour
                         // with a bright edge: through glass, its names got lost in whatever lay behind.
                         .modifier(FloatingSidebarSurface(theme: overlayChrome, accent: overlayAccent, radius: cornerRadius))
-                        // The system's buttons ride into the panel (WindowView); Vega's have to be part of it, or
-                        // the panel covers them.
+                        // Vega's own buttons, part of the panel, so they slide in and out with it.
                         .windowButtons(nookSettings.windowButtonStyle, stacked: windowState.showsIconSidebar(nookSettings),
-                                       onRight: nookSettings.sidebarPosition == .right,
-                                       shown: (windowState.showsIconSidebar(nookSettings) || nookSettings.sidebarPosition == .right
-                                               || windowState.window?.styleMask.contains(.fullScreen) == true
-                                               || nookSettings.windowButtonStyle != .standard)
-                                           && !buttonsAway)
+                                       onRight: nookSettings.sidebarPosition == .right, shown: !buttonsAway)
                         // A full screen window's menu bar pushes the whole panel down, not what is inside it.
                         .environment(\.menuBarCover, 0)
                         .nookElevation(.floating)
@@ -84,7 +79,7 @@ struct SidebarHoverOverlayView: View {
     }
 
     private var overlayChrome: SpaceTheme? {
-        guard !windowState.isIncognito, let spaceID = windowState.spaceID else { return nil }
+        guard let spaceID = windowState.spaceID else { return nil }
         return browserManager.tabs.space(spaceID)?.chromeTheme
     }
 
@@ -94,7 +89,7 @@ struct SidebarHoverOverlayView: View {
 }
 
 private struct FloatingSidebarSurface: ViewModifier {
-    /// Nil in a private window and the Agent space.
+    /// Nil in the Agent space.
     let theme: SpaceTheme?
     let accent: Color
     let radius: CGFloat

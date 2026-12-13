@@ -4,7 +4,7 @@
 //  Nook
 //
 //  Public coordinator for tab organization on the system language model.
-//  Collects the loose tabs, asks the model for folders and titles, applies the plan.
+//  Tidy: sorts the loose tabs into named groups (Apple Intelligence, else by site), shortens titles, applies the plan.
 //
 
 import Foundation
@@ -42,39 +42,31 @@ final class TabOrganizerManager {
     /// The change that reverts the last organization, applied with `TabsController.apply(_:)`.
     private var undoChange: Change?
 
-    // MARK: - Organize
+    // MARK: - Tidy
 
-    /// Run the full tab organization flow for a space's tabs section.
-    ///
-    /// 1. Collects the loose tabs (not in a folder) of the space's tabs section.
-    /// 2. Finds duplicates by URL.
-    /// 3. Asks the model for folders and short titles.
-    /// 4. Applies the plan.
+    /// Tidy, as in Arc: the loose tabs of a space's Tabs section are sorted into groups, each under a named
+    /// separator, long titles get short names and repeated pages close. Folders and what is in them are left alone.
+    /// Apple Intelligence names the groups when it is on; without it, tabs of one site make a group.
     func organizeTabs(in spaceID: UUID, using tabs: TabsController) async {
-        guard #available(macOS 26, *), isAvailable else { return }
         guard !isOrganizing else {
-            Self.log.warning("Organization already in progress, ignoring request")
+            Self.log.warning("Tidy already in progress, ignoring request")
             return
         }
         error = nil
 
-        guard let space = tabs.space(spaceID) else { return }
         let section = tabs.children(of: .tabs(spaceID: spaceID))
         let loose = section.filter { !$0.isFolder }
-
         guard loose.count >= 3 else {
-            error = "Need at least 3 unfiled tabs to organize (found \(loose.count))."
-            Self.log.info("Too few tabs to organize: \(loose.count)")
+            error = "Tidy needs at least 3 tabs outside folders (found \(loose.count))."
             return
         }
         guard loose.count <= Self.maxTabs else {
-            error = "Too many tabs (\(loose.count)). Maximum is \(Self.maxTabs)."
-            Self.log.info("Too many tabs to organize: \(loose.count)")
+            error = "Too many tabs (\(loose.count)). Tidy takes up to \(Self.maxTabs)."
             return
         }
 
         isOrganizing = true
-        Self.log.info("Starting tab organization for space '\(space.name)' with \(loose.count) tabs")
+        Self.log.info("Tidying \(loose.count) tabs")
 
         do {
             var mapping: [Int: UUID] = [:]
@@ -92,55 +84,49 @@ final class TabOrganizerManager {
                 if custom == nil, title.count > TabOrganizationModel.cleanTitleLength { renamable.insert(index) }
             }
 
-            let folderIDs = section.filter(\.isFolder).map(\.id)
-            let filed = folderIDs.flatMap { tabs.tree.subtree(of: $0) }
+            let filed = section.filter(\.isFolder).flatMap { tabs.tree.subtree(of: $0.id) }
                 .compactMap { id in tabs.session(for: id)?.url ?? tabs.item(id)?.url }
             let duplicates = TabOrganizationPlan.duplicates(in: inputs, filed: filed)
             let kept = inputs.filter { !duplicates.contains($0.index) }
-            // Up to 10 titles per folder, fewer when there are many folders, to keep the prompt bounded.
-            let perFolder = min(10, max(3, 48 / max(1, folderIDs.count)))
-            let folders = section.filter(\.isFolder).map { folder in
-                ExistingFolder(
-                    id: folder.id,
-                    name: folder.displayTitle,
-                    sampleTitles: tabs.children(of: .folder(itemID: folder.id)).filter { !$0.isFolder }.prefix(perFolder).map(\.displayTitle)
-                )
-            }
 
-            // Titles run beside the grouping. They are a bonus: an error there must not cost the grouping.
-            let log = Self.log
-            async let titled: [TabOrganizationPlan.Rename] = {
-                do {
-                    return try await TabOrganizationModel.renames(for: kept.filter { renamable.contains($0.index) })
-                } catch {
-                    log.error("Renames failed: \(error.localizedDescription)")
-                    return []
-                }
-            }()
-            let groups = try await TabOrganizationModel.groups(for: kept, existingFolders: folders)
-            let renames = await titled
+            var groups: [TabOrganizationPlan.Group] = []
+            var renames: [TabOrganizationPlan.Rename] = []
+            if #available(macOS 26, *), isAvailable {
+                // A second Tidy keeps the groups it made: they are offered by name, with a few of their titles.
+                let named = Dictionary(grouping: loose.filter { $0.groupName != nil }, by: { $0.groupName! })
+                let existing = named.map { ExistingFolder(id: UUID(), name: $0.key, sampleTitles: $0.value.prefix(5).map(\.displayTitle)) }
+                // Titles run beside the grouping. They are a bonus: an error there must not cost the grouping.
+                let log = Self.log
+                async let titled: [TabOrganizationPlan.Rename] = {
+                    do { return try await TabOrganizationModel.renames(for: kept.filter { renamable.contains($0.index) }) }
+                    catch { log.error("Renames failed: \(error.localizedDescription)"); return [] }
+                }()
+                groups = try await TabOrganizationModel.groups(for: kept, existingFolders: existing)
+                renames = await titled
+            } else {
+                groups = TabOrganizationPlan.bySite(kept)
+            }
             try Task.checkCancellation()
 
             let plan = TabOrganizationPlan(groups: groups, renames: renames, duplicates: duplicates)
-            Self.log.info("Organization plan ready: \(plan.groups.count) groups, \(plan.renames.count) renames, \(plan.duplicates.count) duplicates")
-
-            let undo = TabOrganizationApplier.apply(plan: plan, tabMapping: mapping, spaceID: spaceID, tabs: tabs)
-
+            let anchor = section.firstIndex { !$0.isFolder }.flatMap { $0 > 0 ? section[$0 - 1].id : nil }
+            let undo = TabOrganizationApplier.apply(plan: plan, tabMapping: mapping, order: kept.map(\.index), after: anchor, spaceID: spaceID, tabs: tabs)
             undoChange = undo.isEmpty ? nil : undo
             canUndo = undoChange != nil
-
-            Self.log.info("Organization applied")
-
+            lastTidied = canUndo ? kept.count : 0
+            Self.log.info("Tidy applied: \(plan.groups.count) groups, \(plan.renames.count) renames, \(plan.duplicates.count) duplicates")
         } catch is CancellationError {
-            // Cancellation is not an organization failure.
+            // Cancellation is not a failure.
         } catch {
-            let message = error.localizedDescription
-            self.error = message
-            Self.log.error("Organization failed: \(message)")
+            self.error = error.localizedDescription
+            Self.log.error("Tidy failed: \(error.localizedDescription)")
         }
 
         isOrganizing = false
     }
+
+    /// How many tabs the last Tidy sorted, for its Undo toast; 0 once undone or dismissed.
+    var lastTidied = 0
 
     // MARK: - Auto-Rename
 
@@ -192,6 +178,7 @@ final class TabOrganizerManager {
         tabs.apply(change)
         undoChange = nil
         canUndo = false
+        lastTidied = 0
         Self.log.info("Undo complete")
     }
 }

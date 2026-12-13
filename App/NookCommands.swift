@@ -381,16 +381,14 @@ struct NookCommands: Commands {
                 Button("Expand All Folders") { if let spaceID = window?.spaceID { browserManager.tabs.setAllFolders(open: true, space: spaceID) } }
                     .modifier(dynamicShortcut(.expandAllFolders))
                 Button(browserManager.isPinnedSectionCollapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs") { browserManager.togglePinnedSection() }
-                if tabOrganizerManager.isAvailable {
-                    Divider()
-                    Button("Organize Tabs") {
-                        if let spaceID = window?.spaceID {
-                            Task { await tabOrganizerManager.organizeTabs(in: spaceID, using: browserManager.tabs) }
-                        }
+                Divider()
+                Button("Tidy Tabs") {
+                    if let spaceID = window?.spaceID {
+                        Task { await tabOrganizerManager.organizeTabs(in: spaceID, using: browserManager.tabs) }
                     }
-                    .modifier(dynamicShortcut(.organizeTabs))
-                    .disabled(tabOrganizerManager.isOrganizing)
                 }
+                .modifier(dynamicShortcut(.organizeTabs))
+                .disabled(tabOrganizerManager.isOrganizing)
             }
             .disabled(noSpace)
             Divider()

@@ -108,8 +108,9 @@ struct IconSidebar: View {
     @ViewBuilder
     private func favorites(of spaceID: UUID) -> some View {
         let items = tabs.favorites(of: spaceID)
-        // There even when empty, to drop the first one on; a private window has none, as in the full sidebar.
-        if !windowState.isIncognito {
+        // There even when empty, to drop the first one on; a private window and a locked space have none, as in the
+        // full sidebar.
+        if !windowState.isIncognito, !SpaceLock.shared.isLocked(spaceID) {
             // The favorite on the page marks the cell as chosen; the cell keeps its own icon.
             let shown = items.first { $0.id == tabs.selectedItemID(in: windowState) }
             dropCell("Favorites", zone: .favorites(spaceID: spaceID), drop: { id in
@@ -138,7 +139,10 @@ struct IconSidebar: View {
                                                                       urlString: tabs.currentURL(for: item)?.absoluteString ?? ""),
                                                    icon: tabs.session(for: item.id)?.favicon,
                                                    zoneID: .favorites(spaceID: spaceID), manager: drag) {
-                                    FavoriteTile(palette: palette, selected: shown?.id == item.id, action: { choose(item.id) }) { favicon(item) }
+                                    FavoriteTile(palette: palette, selected: shown?.id == item.id, badge: tabs.unreadCount(for: item), action: {
+                                        flyout = nil
+                                        browserManager.openFavorite(item.id, in: windowState)
+                                    }) { favicon(item) }
                                     .vegaHelp(tabs.title(for: item))
                                     .accessibilityLabel(tabs.title(for: item))
                                     .vegaContextMenu { TabContextMenu(itemID: item.id, context: .favorite) }
@@ -394,14 +398,9 @@ struct IconSidebar: View {
         Binding(get: { flyout == which }, set: { if !$0, flyout == which { flyout = nil } })
     }
 
-    private func choose(_ id: UUID) {
-        flyout = nil
-        tabs.select(id, in: windowState)
-    }
-
     private func favicon(_ item: Item) -> some View {
-        ItemFavicon(item: item, session: tabs.session(for: item.id))
-            .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+        FavoriteIcon(item: item, session: tabs.session(for: item.id))
+            .frame(height: NookDesign.Size.favicon)
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
     }
 
@@ -464,12 +463,13 @@ private struct FavoriteTile<Icon: View>: View {
     /// The sidebar's; a pop-up is given none.
     let palette: SidebarPalette?
     let selected: Bool
+    var badge: Int?
     let action: () -> Void
     @ViewBuilder let icon: Icon
     @State private var isHovering = false
 
     private var fill: Color {
-        if let palette { return selected ? palette.selection : isHovering ? palette.tileHover : palette.tile }
+        if let palette { return selected ? palette.chosenTile : isHovering ? palette.tileHover : palette.tile }
         return selected ? NookDesign.Surface.selection : isHovering ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill
     }
 
@@ -480,8 +480,11 @@ private struct FavoriteTile<Icon: View>: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: NookDesign.Size.favoriteTile)
                 .background(shape.fill(fill))
+                .overlay { if selected, let palette { shape.strokeBorder(palette.ink.opacity(0.35), lineWidth: 1) } }
                 .contentShape(shape)
                 .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+                .unreadBadge(badge)
+                .environment(\.nookSidebarPalette, palette)
         }
         .buttonStyle(.plain)
         .onHoverTracking { isHovering = $0 }

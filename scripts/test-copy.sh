@@ -41,10 +41,16 @@ stop)
   defaults delete "$ID" 2>/dev/null || true
   rm -rf "$DIR" ~/Library/Preferences/"$ID".plist
   for d in "Application Support" Caches WebKit HTTPStorages "Saved Application State"; do rm -rf ~/Library/"$d"/"$ID"*; done
-  # The copy's own Keychain items, and nothing else: only services that start with its prefix.
+  # The copy's own Keychain items, and nothing else: services (sign-ins, keys) and security domains (saved logins)
+  # that start with its prefix.
   security dump-keychain 2>/dev/null | sed -n 's/.*"svce"<blob>="\('"$PREFIX"'[^"]*\)".*/\1/p' | sort -u | while read -r svc; do
     while security delete-generic-password -s "$svc" >/dev/null 2>&1; do :; done
   done
+  security dump-keychain 2>/dev/null | sed -n 's/.*"sdmn"<blob>="\('"$PREFIX"'[^"]*\)".*/\1/p' | sort -u | while read -r dom; do
+    while security delete-internet-password -d "$dom" >/dev/null 2>&1; do :; done
+  done
+  # WebKit's own key for the copy's site data.
+  security delete-generic-password -a "com.apple.WebKit.WebCrypto.master+$ID" >/dev/null 2>&1 || true
   echo "stopped and cleaned: $ID"
   ;;
 *) echo "usage: scripts/test-copy.sh start [app] | stop"; exit 1 ;;

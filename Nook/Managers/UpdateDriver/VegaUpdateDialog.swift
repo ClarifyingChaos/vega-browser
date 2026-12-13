@@ -133,7 +133,7 @@ struct VegaUpdateDialog: View {
             head("Vega is up to date", "You have \(model.current), the newest version.")
             foot { Button("OK", action: model.onClose).buttonStyle(.vegaProminent).keyboardShortcut(.defaultAction) }
         case .error:
-            HStack(spacing: NookDesign.Spacing.lg) {
+            HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
                 DialogTile(symbol: "exclamationmark.triangle", destructive: true)
                 words("Couldn’t update Vega", model.message)
             }
@@ -166,8 +166,9 @@ struct VegaUpdateDialog: View {
 
     /// The app's own icon, at the size of a dialog tile.
     private func head(_ title: String, _ sub: String?, trailing: (some View)? = nil as EmptyView?) -> some View {
-        HStack(spacing: NookDesign.Spacing.lg) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40).accessibilityHidden(true)
+        HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
+            // A macOS icon's art fills 824 of its 1024 points: drawn at 50 it is the 40 of every other dialog's tile.
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50).frame(width: 40, height: 40).accessibilityHidden(true)
             words(title, sub)
             trailing
         }

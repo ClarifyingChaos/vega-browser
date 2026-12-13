@@ -53,10 +53,15 @@ final class WebStoreScriptHandler: NSObject, WKScriptMessageHandler {
               origin.protocol == "https",
               let store = Self.storeHosts[origin.host.lowercased()],
               let body = message.body as? [String: Any],
-              body["action"] as? String == "installExtension",
+              let action = body["action"] as? String, action == "installExtension" || action == "checkCompatibility",
               let extensionId = body["extensionId"] as? String,
               store == .firefox ? Self.isValidAMOSlug(extensionId) : ExtensionStore.isValidExtensionID(extensionId)
         else { return }
+
+        if action == "checkCompatibility" {
+            Task { await answerCompatibility(of: extensionId, store: store, to: message.webView) }
+            return
+        }
 
         // The store page's own set, so a Separate profile installs into its own extensions.
         let session = (message.webView as? FocusableWKWebView)?.owningSession
@@ -76,20 +81,65 @@ final class WebStoreScriptHandler: NSObject, WKScriptMessageHandler {
                     in: nil,
                     contentWorld: Self.contentWorld
                 )
-                if case .failure(let error) = result, case .cancelled = error { return }
-                if case .failure(let error) = result {
-                    self?.showErrorNotification(error: error)
+                switch result {
+                case .success(let ext): extensionManager.showAdded(ext)
+                case .failure(.cancelled): return
+                case .failure(let error): self?.showErrorNotification(error: error)
                 }
             }
         }
     }
 
+    /// Answers already given this run, by store and ID, so going back to a page doesn't download it again.
+    private static var fits: [String: ExtensionFit] = [:]
+
+    /// Downloads the package as adding it would, reads what its manifest asks for and tells the page.
+    /// The page learns nothing it didn't send: only the answer and the words for it go back.
+    private func answerCompatibility(of extensionId: String, store: ExtensionStore, to webView: WKWebView?) async {
+        let key = "\(store)/\(extensionId)"
+        var fit = Self.fits[key]
+        if fit == nil, let download = await Self.download(extensionId, store: store) {
+            fit = await Self.manifest(inZip: download).map(ExtensionCompatibility.fit)
+            try? FileManager.default.removeItem(at: download)
+            Self.fits[key] = fit
+        }
+        let state = switch fit {
+        case .works: "works"
+        case .mostly: "mostly"
+        case .wont: "wont"
+        case nil: "unknown"
+        }
+        _ = try? await webView?.callAsyncJavaScript(
+            "window.dispatchEvent(new CustomEvent('nookCompatibility', { detail: { extensionId, state, text } }));",
+            arguments: ["extensionId": extensionId, "state": state, "text": fit.map(ExtensionCompatibility.summary) ?? ""],
+            in: nil, contentWorld: Self.contentWorld)
+    }
+
+    private static func download(_ extensionId: String, store: ExtensionStore) async -> URL? {
+        await withCheckedContinuation { continuation in
+            WebStoreDownloader.downloadExtension(extensionId: extensionId, store: store) { result in
+                continuation.resume(returning: try? result.get().file)
+            }
+        }
+    }
+
+    /// `manifest.json` from a package, read without unpacking the rest. Chrome allows comments in it.
+    private static func manifest(inZip zip: URL) async -> [String: Any]? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = ["-p", zip.path, "manifest.json"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let data = await Task.detached { pipe.fileHandleForReading.readDataToEndOfFile() }.value
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data, options: .json5Allowed)) as? [String: Any]
+    }
+
     private func showErrorNotification(error: Error) {
-        let alert = VegaAlert()
-        alert.messageText = "Installation Failed"
-        alert.informativeText = error.localizedDescription
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+        let alert = VegaAlert.couldNotAdd(error.localizedDescription)
         if let window = NSApp.keyWindow {
             alert.beginSheetModal(for: window)
         } else {

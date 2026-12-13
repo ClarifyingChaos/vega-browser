@@ -30,6 +30,16 @@ extension BrowserManager: TabActions {
         splitManager.enterSplit(with: itemID, placeOn: placeOnRight ? .right : .left, in: window)
     }
 
+    /// Selects a favorite; one saved from a split opens its partner page beside it, unless it is already in a split.
+    func openFavorite(_ itemID: UUID, in window: BrowserWindowState) {
+        tabs.select(itemID, in: window)
+        guard let url = tabs.item(itemID)?.splitURL,
+              window.split.map({ $0.leftItemID != itemID && $0.rightItemID != itemID }) ?? true,
+              let partner = tabs.open(url: url, in: window, placement: .background, from: itemID) else { return }
+        splitManager.enterSplit(with: partner, in: window)
+        window.backgroundOpened.removeAll { $0 == partner }
+    }
+
     func separateSplit(in window: BrowserWindowState) {
         splitManager.separate(in: window)
     }

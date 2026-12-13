@@ -81,6 +81,9 @@ public class Download: Identifiable {
     let icon: NSImage
     var startDate: Date
     var estimatedTimeRemaining: TimeInterval?
+    /// Bytes a second over the last few seconds, so a pause or a slow start does not skew it.
+    var bytesPerSecond: Double = 0
+    @ObservationIgnored var speedSample: (bytes: Int64, time: Date)?
     var downloadThumbnail: NSImage?
     /// Where it started, for the flight to the downloads button: the window, and the pointer in
     /// window coordinates when it began, which is where the click was. Nothing renders from these.
@@ -273,6 +276,10 @@ public class Download: Identifiable {
         formatter.unitsStyle = .abbreviated
         return formatter
     }()
+
+    var formattedSpeed: String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytesPerSecond), countStyle: .file) + "/s"
+    }
 
     var formattedTimeRemaining: String {
         guard let estimatedTimeRemaining = estimatedTimeRemaining else { return "Unknown" }
@@ -500,12 +507,20 @@ public class DownloadManager: NSObject {
         download.downloadedBytes = downloadedBytes
         download.fileSize = fileSize
 
-        // Calculate estimated time remaining
-        if let fileSize = fileSize, fileSize > 0, downloadedBytes > 0 {
-            let elapsed = Date().timeIntervalSince(download.startDate)
-            let bytesPerSecond = Double(downloadedBytes) / max(elapsed, 0.001)
-            let remainingBytes = max(0, fileSize - downloadedBytes)
-            download.estimatedTimeRemaining = Double(remainingBytes) / bytesPerSecond
+        // Speed from the bytes since the last sample, at most twice a second, smoothed.
+        let now = Date()
+        if let sample = download.speedSample {
+            let seconds = now.timeIntervalSince(sample.time)
+            if seconds >= 0.5 {
+                let recent = Double(max(downloadedBytes - sample.bytes, 0)) / seconds
+                download.bytesPerSecond = download.bytesPerSecond == 0 ? recent : download.bytesPerSecond * 0.7 + recent * 0.3
+                download.speedSample = (downloadedBytes, now)
+            }
+        } else {
+            download.speedSample = (downloadedBytes, now)
+        }
+        if let fileSize = fileSize, fileSize > 0, download.bytesPerSecond > 0 {
+            download.estimatedTimeRemaining = Double(max(0, fileSize - downloadedBytes)) / download.bytesPerSecond
         } else {
             download.estimatedTimeRemaining = nil
         }

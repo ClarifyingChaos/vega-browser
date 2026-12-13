@@ -31,7 +31,9 @@ enum TabSwitcher {
             window.tabSwitcher = state
             return
         }
-        guard let state = TabSwitcherState.start(items: Array(tabs.recentItems(in: window).prefix(maxTabs)), step: step) else { return }
+        // A locked space shows none of its pages, not even as Control-Tab's pictures.
+        guard !SpaceLock.shared.isLocked(window.spaceID),
+              let state = TabSwitcherState.start(items: Array(tabs.recentItems(in: window).prefix(maxTabs)), step: step) else { return }
         // A quick tap can let Control go before this runs: then it is a plain flip to the last tab.
         guard NSEvent.modifierFlags.contains(.control) else {
             tabs.select(state.highlighted, in: window)

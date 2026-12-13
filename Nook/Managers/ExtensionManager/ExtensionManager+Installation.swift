@@ -24,6 +24,8 @@ struct InstallConsent: Identifiable {
     let replacing: InstalledExtension?
     let permissions: [String]
     let hosts: [String]
+    /// What it asks for that Vega doesn't have.
+    var missing: [String] = []
     let isUpdate: Bool
     /// The install replaces, updates or carries an installed extension.
     let touchesInstalled: Bool
@@ -196,7 +198,7 @@ extension ExtensionManager {
                         )
                     },
                     footer: { EmptyView() }
-                )
+                ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
             }
         }
     }
@@ -377,6 +379,7 @@ extension ExtensionManager {
             let request = InstallConsent(
                 name: name, version: version, source: source, replacing: replaced,
                 permissions: consent.permissions, hosts: consent.hosts,
+                missing: ExtensionCompatibility.missing(in: staged.manifest),
                 isUpdate: predecessor != nil && !takesOver,
                 touchesInstalled: existing != nil || replaced != nil || legacyCopy != nil,
                 logo: staged.icon(for: .init(width: 64, height: 64)) ?? NSImage()
@@ -1038,6 +1041,7 @@ extension ExtensionManager {
                 switch result {
                 case .success(let ext):
                     Self.logger.info("Successfully installed extension: \(ext.name, privacy: .public)")
+                    self.showAdded(ext)
                 case .failure(.cancelled):
                     break
                 case .failure(let error):
@@ -1052,13 +1056,29 @@ extension ExtensionManager {
         showErrorAlert(details: error.localizedDescription)
     }
 
-    private func showErrorAlert(details: String) {
-        let alert = VegaAlert()
-        alert.messageText = "Extension Installation Failed"
-        alert.informativeText = details
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+    private func showErrorAlert(details: String, count: Int = 1) {
+        let alert = VegaAlert.couldNotAdd(details, count: count)
         alert.runModal()
+    }
+
+    /// After an install the person started: it is added, where to find it, and a switch to pin it.
+    func showAdded(_ ext: InstalledExtension) {
+        guard let bm = browserManagerRef, let settings = bm.nookSettings else { return }
+        let logo = ext.iconPath.flatMap(NSImage.init(contentsOfFile:)) ?? NSImage(named: "nook-logo-1024") ?? NSImage()
+        bm.showDialog {
+            StandardDialog(
+                header: { EmptyView() },
+                content: {
+                    ExtensionAddedView(name: ext.name, logo: logo, isPinned: settings.pinnedExtensionIDs.contains(ext.id),
+                                       onPin: { on in
+                                           settings.pinnedExtensionIDs.removeAll { $0 == ext.id }
+                                           if on { settings.pinnedExtensionIDs.append(ext.id) }
+                                       },
+                                       onDone: { bm.closeDialog() })
+                },
+                footer: { EmptyView() }
+            ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
+        }
     }
 
     struct ListInstallProgress {
@@ -1102,7 +1122,7 @@ extension ExtensionManager {
             listInstallProgress?.finished += 1
         }
         if !failures.isEmpty {
-            showErrorAlert(details: failures.joined(separator: "\n"))
+            showErrorAlert(details: failures.joined(separator: "\n"), count: failures.count)
         }
     }
 
@@ -1369,5 +1389,18 @@ final class ResumeOnce<T> {
 
     deinit {
         body?(fallback)
+    }
+}
+
+extension VegaAlert {
+    /// An install that failed: what went wrong, in Vega's dialog with a red alert tile.
+    static func couldNotAdd(_ details: String, count: Int = 1) -> VegaAlert {
+        let alert = VegaAlert()
+        alert.symbol = "exclamationmark.triangle"
+        alert.danger = true
+        alert.messageText = count > 1 ? "Couldn’t add \(count) extensions" : "Couldn’t add the extension"
+        alert.informativeText = details
+        alert.addButton(withTitle: "OK")
+        return alert
     }
 }

@@ -21,7 +21,7 @@ struct SavePasswordBar: View {
     var body: some View {
         if let pending = prompter.pending, pending.itemID == windowState.selectedItemID {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-                HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
                     DialogTile(symbol: "key.fill")
                     VStack(alignment: .leading, spacing: 1) {
                         Text(pending.isUpdate ? "Update password?" : "Save password?").font(NookDesign.Font.title)

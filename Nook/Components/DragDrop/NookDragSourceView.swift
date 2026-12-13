@@ -158,7 +158,7 @@ struct NookDragSourceView<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var space: SpaceRecord? {
-        windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }
+        windowState.spaceID.flatMap { tabs.space($0) }
     }
 
     var body: some View {

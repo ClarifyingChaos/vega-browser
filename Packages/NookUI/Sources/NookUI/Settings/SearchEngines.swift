@@ -52,20 +52,19 @@ struct SearchEngineList: View {
                     .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill(.quaternary))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                    HStack(spacing: NookDesign.Spacing.sm) {
-                        Text(name)
-                        if let tag {
-                            Text(tag)
-                                .font(NookDesign.Font.micro)
-                                .foregroundStyle(warns ? Color.orange : Color.green)
-                                .padding(.horizontal, NookDesign.Spacing.sm)
-                                .padding(.vertical, NookDesign.Spacing.xxs)
-                                .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill((warns ? Color.orange : Color.green).opacity(NookDesign.Surface.tintOpacity)))
-                        }
-                    }
+                    Text(name)
                     Text(detail).font(NookDesign.Font.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
+                // On the right, beside the choice, so names line up down the list.
+                if let tag {
+                    Text(tag)
+                        .font(NookDesign.Font.micro)
+                        .foregroundStyle(warns ? Color.orange : Color.green)
+                        .padding(.horizontal, NookDesign.Spacing.sm)
+                        .padding(.vertical, NookDesign.Spacing.xxs)
+                        .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill((warns ? Color.orange : Color.green).opacity(NookDesign.Surface.tintOpacity)))
+                }
                 Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(chosen ? NookDesign.Surface.accent : Color.secondary)
                     .accessibilityHidden(true)

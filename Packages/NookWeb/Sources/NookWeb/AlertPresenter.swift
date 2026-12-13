@@ -8,6 +8,9 @@
 
 import WebKit
 
+/// The answer to a page asking to open another app.
+public enum AppOpenAnswer { case open, cancel, never }
+
 @MainActor
 public protocol AlertPresenter: AnyObject {
     // `host` is the frame that asked, so an iframe cannot speak as the page embedding it. A
@@ -29,6 +32,8 @@ public protocol AlertPresenter: AnyObject {
     func presentQuestion(
         _ question: String, detail: String, allowTitle: String, denyTitle: String, over webView: WKWebView,
         completion: @escaping (Bool) -> Void)
+    /// A page's own (not clicked) request to open another app, with a way to stop the site asking.
+    func presentAppOpen(message: String, host: String, over webView: WKWebView, completion: @escaping (AppOpenAnswer) -> Void)
 }
 
 public extension AlertPresenter {
@@ -37,5 +42,9 @@ public extension AlertPresenter {
         completion: @escaping (Bool) -> Void
     ) {
         presentConfirm(message: question, host: "", over: webView, onSuppress: nil, completion: completion)
+    }
+
+    func presentAppOpen(message: String, host: String, over webView: WKWebView, completion: @escaping (AppOpenAnswer) -> Void) {
+        presentConfirm(message: message, host: host, over: webView, onSuppress: nil) { completion($0 ? .open : .cancel) }
     }
 }

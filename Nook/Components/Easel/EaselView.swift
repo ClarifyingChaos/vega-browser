@@ -86,7 +86,7 @@ struct EaselView: View {
             HStack {
                 Spacer()
                 let count = easel?.items.count ?? 0
-                Text(count == 1 ? "1 card" : "\(count) cards").font(NookDesign.Font.ui(11, .medium)).foregroundStyle(.secondary)
+                Text(count == 1 ? "1 card" : "\(count) cards").font(NookDesign.Font.caption).foregroundStyle(.secondary)
             }
             .padding(.trailing, 18)
         }
@@ -362,12 +362,12 @@ struct EaselCard: View {
                 .clipped()
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(item.text.isEmpty ? (pageHost.isEmpty ? "Page" : pageHost) : item.text)
-                    .font(NookDesign.Font.ui(13, .semibold)).foregroundStyle(.primary).lineLimit(2)
+                    .font(NookDesign.Font.label).foregroundStyle(.primary).lineLimit(2)
                 HStack(spacing: NookDesign.Spacing.xs) {
                     Image(systemName: "link").font(.system(size: 9, weight: .semibold))
                     Text(pageHost).lineLimit(1)
                 }
-                .font(NookDesign.Font.ui(11, .medium)).foregroundStyle(NookDesign.Surface.accent)
+                .font(NookDesign.Font.caption).foregroundStyle(NookDesign.Surface.accent)
             }
             .padding(.horizontal, NookDesign.Spacing.lg).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -388,7 +388,7 @@ struct EaselCard: View {
                 LinearGradient(colors: [NookDesign.Surface.accent.opacity(0.18), NookDesign.Surface.accent.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 VStack(spacing: NookDesign.Spacing.sm) {
                     Image(systemName: "globe").font(.system(size: 24, weight: .light)).foregroundStyle(NookDesign.Surface.accent.opacity(0.8))
-                    Text(pageHost).font(NookDesign.Font.ui(11, .medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(pageHost).font(NookDesign.Font.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
@@ -428,7 +428,7 @@ struct EaselCard: View {
                         }
                     }
                     Button { addTodo(after: todos.last?.id) } label: {
-                        Label("Add item", systemImage: "plus").font(NookDesign.Font.ui(12, .medium))
+                        Label("Add item", systemImage: "plus").font(NookDesign.Font.secondary)
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, NookDesign.Spacing.xxs)
                 }

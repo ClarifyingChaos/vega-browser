@@ -55,11 +55,8 @@ struct WindowView: View {
             // The window buttons sit in the sidebar's header, so they come and go with it, and
             // with the library while it is out (the container knows how far that is).
             LibraryPushContainer(
-                lightsVisible: windowState.isSidebarVisible || hoverSidebarManager.isOverlayVisible || nookSettings.topBarAddressView, // FORK: the toolbar has room for them
-                // FORK: in the hover panel the buttons sit inside it, as in Arc (the panel is inset 8 pt).
-                lightsShift: !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible
-                    ? CGSize(width: nookSettings.sidebarPosition == .left ? NookDesign.Spacing.md : -NookDesign.Spacing.md,
-                             height: NookDesign.Spacing.md) : .zero) {
+                // FORK: the toolbar has room for them. The hover panel draws its own, so they slide in with it.
+                lightsVisible: windowState.isSidebarVisible || nookSettings.topBarAddressView) {
                 SidebarWebViewStack()
             }
             .environmentObject(browserManager)
@@ -136,6 +133,13 @@ struct WindowView: View {
                 // Tab closure toast
                 if browserManager.showTabClosureToast && browserManager.tabClosureToastCount > 0 {
                     TabClosureToast()
+                }
+
+                // Tidy Tabs, in the window in front
+                if tabOrganizerManager.lastTidied > 0, windowRegistry.activeWindowId == windowState.id {
+                    TidyTabsToast(count: tabOrganizerManager.lastTidied,
+                                  onUndo: { tabOrganizerManager.undoLastOrganization(using: tabs) },
+                                  onClose: { tabOrganizerManager.lastTidied = 0 })
                 }
 
                 // Tidy Downloads rename, in the window it started from
@@ -273,6 +277,8 @@ struct WindowView: View {
         .modifier(FullScreenButtons(windowState: windowState))
         .environment(\.nookUsesDefaultSpaceTheme, spaceTheme == nil)
         .environment(\.vegaSpaceAccent, windowAccent)
+        // Private windows draw their space's colours darker, so they are never mistaken for a regular window.
+        .environment(\.nookPrivateChrome, windowState.isIncognito)
     }
 
     /// Accent of the space this window shows; nil for private windows, which keep their own look.
@@ -309,11 +315,11 @@ struct WindowView: View {
     }
 
     private var chromeSpace: SpaceRecord? {
-        guard !windowState.isIncognito, !showsAgentSpace else { return nil }
+        guard !showsAgentSpace else { return nil }
         return windowState.spaceID.flatMap { tabs.space($0) }
     }
 
-    /// The colour the sidebar is painted from. A private window has its own neutral one.
+    /// The colour the sidebar is painted from.
     private var windowAccent: Color {
         chromeSpace?.chromeColour ?? (windowState.isIncognito ? NookDesign.Surface.incognitoAccent : VegaTheme.shared.accent)
     }
@@ -348,8 +354,6 @@ struct WindowView: View {
         }
             .animation(NookDesign.Motion.spaceBlend, value: windowState.spaceID)
             .animation(NookDesign.Motion.standard, value: windowState.spaceDraftTheme == nil)
-            // Private windows tint all chrome so they are never mistaken for a regular window.
-            .overlay(windowState.isIncognito ? NookDesign.Surface.privateTint : Color.clear)
             // So is the Agent space, with its fixed gradient.
             .overlay(Rectangle().fill(NookDesign.Surface.agentGradient).opacity(showsAgentSpace && windowState.spaceDraftTheme == nil ? NookDesign.Surface.agentChromeOpacity : 0))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -495,7 +499,13 @@ struct WindowView: View {
                         .zIndex(2400)
                 }
 
-                WebsiteView()
+                Group {
+                    if let space = windowState.spaceID, SpaceLock.shared.isLocked(space) {
+                        SpaceLockedView(spaceID: space)
+                    } else {
+                        WebsiteView()
+                    }
+                }
                     .zIndex(2000)
                     // FORK: an open note covers the page, as History does.
                     .overlay {
@@ -574,8 +584,6 @@ struct WindowView: View {
 
 struct TrafficLights: NSViewRepresentable, Animatable {
     let visible: Bool
-    /// FORK: moves them with the floating sidebar, as Arc's ride inside its hover panel.
-    var shift: CGSize = .zero
     /// Fades them with whatever they belong to at the moment (the sidebar, then the library).
     var alpha: CGFloat = 1
 
@@ -589,7 +597,6 @@ struct TrafficLights: NSViewRepresentable, Animatable {
     func updateNSView(_ view: TrafficLightsView, context: Context) {
         view.visible = visible
         view.alpha = alpha
-        view.shift = shift
     }
 }
 
@@ -606,9 +613,6 @@ final class TrafficLightsView: NSView {
                 window?.standardWindowButton(type)?.alphaValue = alpha
             }
         }
-    }
-    var shift: CGSize = .zero {
-        didSet { if shift != oldValue { place() } }
     }
     private var exitingFullScreen = false
     private var observers: [any NSObjectProtocol] = []
@@ -675,11 +679,11 @@ final class TrafficLightsView: NSView {
         guard let window, !window.styleMask.contains(.fullScreen) else { return }
         let columns: [(NSWindow.ButtonType, CGFloat)] = [(.closeButton, 13), (.miniaturizeButton, 36), (.zoomButton, 59)]
         // The title row's centre line, measured from the window's top: the buttons' parent does not start exactly there.
-        let line = window.frame.height - NookDesign.Spacing.sidebarTop / 2 - shift.height
+        let line = window.frame.height - NookDesign.Spacing.sidebarTop / 2
         for (type, x) in columns {
             guard let button = window.standardWindowButton(type), let parent = button.superview else { continue }
             let centre = parent.convert(NSPoint(x: 0, y: line), from: nil).y
-            let target = NSPoint(x: x + shift.width, y: centre - button.frame.height / 2)
+            let target = NSPoint(x: x, y: centre - button.frame.height / 2)
             if button.frame.origin != target { button.setFrameOrigin(target) }
         }
     }

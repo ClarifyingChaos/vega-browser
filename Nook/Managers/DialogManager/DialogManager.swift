@@ -249,7 +249,7 @@ struct DialogHeader: View {
         self.subtitle = subtitle
     }
     var body: some View {
-        HStack(spacing: NookDesign.Spacing.lg) {
+        HStack(alignment: .top, spacing: NookDesign.Spacing.lg) { // the tile lines up with the top of the title
             DialogTile(symbol: icon, destructive: destructive)
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                 Text(title)

@@ -72,9 +72,12 @@ struct SpaceView: View {
         if isCompact { compactBody } else { fullBody }
     }
 
+    /// A locked space shows its title and nothing of what is in it.
+    private var spaceRows: [Row] { SpaceLock.shared.isLocked(spaceID) ? [] : tabs.rows(space: spaceID) }
+
     /// As the full list, in order: the space folder, what is pinned apart from it, New Tab, then the tabs.
     private var compactBody: some View {
-        let rows = tabs.rows(space: spaceID)
+        let rows = spaceRows
         let split = splitPair(in: rows)
         return ScrollView(.vertical) {
             VStack(spacing: NookDesign.Spacing.xs) {
@@ -168,7 +171,11 @@ struct SpaceView: View {
                     newTabButton
                 }
             }
-            .vegaContextMenu { newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id) }
+            .vegaContextMenu {
+                pasteAndGo
+                VegaMenuDivider()
+                newPinnedFolder(after: apart.last { $0.depth == 0 }?.item.id)
+            }
         }
         .onChange(of: dragSession.activeZone) { _, zone in
             // Between two places there is none: it stays as it was, or the rows it moves would open and close it.
@@ -179,6 +186,18 @@ struct SpaceView: View {
         .onChange(of: dragSession.isDragging) { pinOpen = false }
     }
 
+    /// On New Tab: what was copied, in a new tab in one step. An address goes there, anything else is searched.
+    @ViewBuilder
+    private var pasteAndGo: some View {
+        let pasted = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        Button(isLikelyURL(pasted) ? "Paste and Go" : "Paste and Search", nookIcon: "doc.on.clipboard") {
+            let template = browserManager.nookSettings?.resolvedSearchEngineTemplate ?? SearchProvider.google.queryTemplate
+            guard let url = URL(string: normalizeURL(pasted, queryTemplate: template)) else { return }
+            browserManager.tabs.open(url: url, in: windowState, placement: .newTab)
+        }
+        .disabled(pasted.isEmpty)
+    }
+
     /// On New Tab, so the pinned section can get a folder while it is still empty.
     private func newPinnedFolder(after: UUID?) -> some View {
         Button {
@@ -186,6 +205,18 @@ struct SpaceView: View {
         } label: {
             Label("New Pinned Folder", nookIcon: "folder.badge.plus")
         }
+    }
+
+    /// The line over today's tabs, as in Arc: the first group's name, and Tidy and Clear when pointed at.
+    private func tabsSeparator(_ rows: [Row]) -> some View {
+        let organizer = browserManager.tabOrganizerManager
+        let first = rows.first.flatMap { $0.depth == 0 && !$0.item.isFolder ? $0.item.groupName : nil }
+        let loose = rows.filter { $0.depth == 0 && !$0.item.isFolder }.count
+        return SpaceSeparator(
+            name: first,
+            onTidy: organizer.flatMap { organizer in loose >= 3 ? { Task { await organizer.organizeTabs(in: spaceID, using: tabs) } } : nil },
+            onClear: rows.isEmpty ? nil : { browserManager.clearToday() },
+            isTidying: organizer?.isOrganizing == true)
     }
 
     /// Between the sidebar's parts: a line in icons view, where nothing else tells them apart, else a gap.
@@ -335,14 +366,17 @@ struct SpaceView: View {
 
     @ViewBuilder
     private var fullBody: some View {
-        let rows = tabs.rows(space: spaceID)
+        let rows = spaceRows
         let regular = rows.filter { $0.section == .tabs }
         let split = splitPair(in: rows)
 
         ScrollView(.vertical) {
             VStack(spacing: NookDesign.Spacing.sectionGap) {
                 pinnedArea(rows: rows, split: split)
-                sectionList(.tabs(spaceID: spaceID), rows: regular, split: split, showsTail: true)
+                VStack(spacing: NookDesign.Spacing.xs) {
+                    tabsSeparator(regular)
+                    sectionList(.tabs(spaceID: spaceID), rows: regular, split: split, showsTail: true)
+                }
             }
             .frame(minWidth: 0, maxWidth: innerWidth, alignment: .leading)
             // Inset the rows, not the scroll viewport: the indicator belongs at the sidebar edge.
@@ -439,18 +473,25 @@ struct SpaceView: View {
                             ForEach(Array(zip(group.range, rows[group.range])), id: \.1.id) { index, row in
                                 let shaded = NookDragSessionManager.isOnFolderGround(rows, index)
                                 let pad = NookDragSessionManager.folderPadding(rows, index)
+                                let header = NookDragSessionManager.groupHeader(rows, index)
+                                let headerHeight = header == nil ? 0 : NookDesign.Tab.groupHeader
                                 let offset = dragSession.isFinishingDrag || gap != nil ? CGFloat(preview.rowOffset(for: row.id)) * NookDesign.Tab.stride : 0
                                 rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
                                     .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
                                     // A row's own fill stays inside its folder's ground.
                                     .padding(.horizontal, shaded && !isCompact ? NookDesign.Spacing.xs : 0)
-                                    .padding(.top, pad.top)
+                                    .padding(.top, pad.top - headerHeight)
                                     .padding(.bottom, pad.bottom)
                                     .background {
                                         if shaded {
                                             folderShade(top: row.depth == 0,
                                                         bottom: index == rows.count - 1 || rows[index + 1].depth == 0)
                                         }
+                                    }
+                                    // Tidy's separator sits above the row, outside a folder's ground.
+                                    .padding(.top, headerHeight)
+                                    .overlay(alignment: .top) {
+                                        if let header { SpaceSeparator(name: isCompact ? nil : header).frame(height: headerHeight) }
                                     }
                                     .transition(.asymmetric(
                                         insertion: .identity,
@@ -471,7 +512,7 @@ struct SpaceView: View {
                     LazyVStack(spacing: 0) { content }
                         // Keep row identities stable so remaining tabs slide into the gap.
                         // Apply the same layout animation to temporary and pinned rows.
-                        .animation(reduceMotion ? nil : NookDesign.Motion.tabClose, value: rows.map(\.id))
+                        .animation(reduceMotion ? nil : NookDesign.Motion.fastSpatial, value: rows.map(\.id))
                 }
                 // Room for the parted rows. The list pinned apart has it already, in the place to pin below it.
                 if !isSource, gap != nil, !rows.isEmpty, apart != true {

@@ -9,6 +9,7 @@
 import SwiftUI
 import NookTabsCore
 import NookWeb
+import NookSettings
 
 /// Which view shows the tab. The item's section (favorites, pinned, tabs) comes from the tree.
 public enum TabMenuContext {
@@ -200,6 +201,23 @@ public struct TabContextMenu: View {
             }
         }
 
+        // The left page becomes the favorite and keeps the right one's address.
+        if context == .split, let split = windowState?.split, let spaceID,
+           let partner = tabs.item(split.rightItemID).flatMap({ tabs.currentURL(for: $0) }) {
+            Button {
+                tabs.addSplitToFavorites(split.leftItemID, partner: partner, in: spaceID)
+            } label: {
+                Label("Add Split to Favorites", nookIcon: "rectangle.split.2x1")
+            }
+        }
+        if context == .favorite, item.splitURL != nil {
+            Button {
+                tabs.removeSplit(fromFavorite: itemID)
+            } label: {
+                Label("Open Without Split", nookIcon: "rectangle")
+            }
+        }
+
         if context != .favorite, let spaceID {
             addToFolderMenu(item, spaceID: spaceID)
 
@@ -214,6 +232,11 @@ public struct TabContextMenu: View {
             moveToSpaceMenu
         } else {
             favoriteToSpaceMenus
+            if let host = item.url?.host {
+                Toggle("Show Unread Count", isOn: Binding(
+                    get: { SitePreferences.shared.prefs(for: host).unreadBadge != false },
+                    set: { on in SitePreferences.shared.update(host) { $0.unreadBadge = on ? nil : false } }))
+            }
         }
     }
 

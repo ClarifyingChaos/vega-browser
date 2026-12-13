@@ -31,6 +31,9 @@ public struct SpaceTab: View {
     @State private var isResetHovering: Bool = false
     @State private var draftName: String = ""
     @State private var selectedOnPress = false
+    /// Fading out before it leaves the list; the rows close up after.
+    @State private var isClosing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isTextFieldFocused: Bool
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.tabActions) private var actions
@@ -265,6 +268,8 @@ public struct SpaceTab: View {
                 windowState.hoveredItemID = nil
             }
         }
+        .opacity(isClosing ? 0 : 1)
+        .allowsHitTesting(!isClosing)
         .onChange(of: isTextFieldFocused) { _, focused in
             if isRenaming && !focused { commitRename() }
         }
@@ -283,9 +288,17 @@ public struct SpaceTab: View {
 
     private func dismiss(unloading: Bool) {
         // FORK: a tab's own children stay as tabs when it closes; remove only an unloaded synced item.
-        if unloading { tabs.unload(item.id) } else if tabs.isSynced(item.id) { tabs.remove(item.id) } else { tabs.close(item.id) }
-        // The next row slides under the pointer; let it show its close button.
-        HoverResync.request(after: NookDesign.Motion.tabCloseDuration)
+        if unloading { return tabs.unload(item.id) }
+        guard !isClosing else { return }
+        let remove = { [tabs, item] in
+            if tabs.isSynced(item.id) { tabs.remove(item.id) } else { tabs.close(item.id) }
+            // The next row slides under the pointer; let it show its close button.
+            HoverResync.request(after: NookDesign.Motion.tabCloseDuration)
+        }
+        // The row fades where it is, then the rows below close the gap (Reduce Motion: at once).
+        guard !reduceMotion else { return remove() }
+        withAnimation(NookDesign.Motion.tabClose) { isClosing = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + NookDesign.Motion.tabCloseDuration, execute: remove)
     }
 
     private func badge<Icon: View>(_ title: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {

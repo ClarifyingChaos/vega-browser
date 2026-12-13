@@ -155,3 +155,35 @@ private enum IconPixels {
     }
 }
 #endif
+
+/// A favorite's icon; one saved from a split shows its partner page's icon beside it.
+public struct FavoriteIcon: View {
+    let item: Item
+    let session: PageSession?
+
+    public init(item: Item, session: PageSession?) {
+        self.item = item
+        self.session = session
+    }
+
+    public var body: some View {
+        if let url = item.splitURL {
+            // Two pages with a split view's divider between them.
+            HStack(spacing: NookDesign.Spacing.sm) {
+                square(ItemFavicon(item: item, session: session))
+                Capsule()
+                    .fill(.primary.opacity(0.22))
+                    .frame(width: 1.5, height: NookDesign.Size.favoriteFavicon + NookDesign.Spacing.xs)
+                square(ItemFavicon(item: Item(parent: item.parent, order: item.order, kind: .tab(url: url, pageTitle: "")), session: nil))
+            }
+        } else {
+            ItemFavicon(item: item, session: session)
+        }
+    }
+
+    private func square(_ icon: ItemFavicon) -> some View {
+        icon
+            .frame(width: NookDesign.Size.favoriteFavicon, height: NookDesign.Size.favoriteFavicon)
+            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
+    }
+}

@@ -38,9 +38,14 @@ public struct SpaceChrome: Hashable, Sendable {
         light: ["#C9C9C9", "#DDDDDD", "#E3E3E3", "#E4CCCB", "#CBCBE4", "#E4E4CC"].map { ThemeRGB(hex: $0)! },
         dark: ["#272727", "#3C3C3C", "#545454", "#542828", "#282854", "#555528"].map { ThemeRGB(hex: $0)! })
 
-    public init(_ theme: SpaceTheme, dark: Bool) {
-        let key = Key(points: theme.points, style: theme.style, intensity: theme.intensity, dark: dark)
-        self = Cache.shared.value(key) { SpaceChrome(stops: theme.stops(dark: dark), dark: dark, intensity: theme.intensity) }
+    /// `darker`: a private window's, every colour a darker shade so it is never taken for a regular window.
+    public init(_ theme: SpaceTheme, dark: Bool, darker: Bool = false) {
+        let key = Key(points: theme.points, style: theme.style, intensity: theme.intensity, dark: dark, darker: darker)
+        self = Cache.shared.value(key) {
+            let stops = theme.stops(dark: dark)
+            return SpaceChrome(stops: darker ? stops.map { let c = $0.oklch; return OKLCH(l: c.l * 0.55, c: c.c * 0.85, h: c.h).rgb } : stops,
+                               dark: dark, intensity: theme.intensity)
+        }
     }
 
     init(stops: [ThemeRGB], dark: Bool, intensity: Double) {
@@ -121,7 +126,7 @@ public struct SpaceChrome: Hashable, Sendable {
         return drawn > 0 && lost / drawn > 0.9
     }
 
-    private struct Key: Hashable { let points: [SpaceTheme.Point], style: SpaceTheme.Style, intensity: Double, dark: Bool }
+    private struct Key: Hashable { let points: [SpaceTheme.Point], style: SpaceTheme.Style, intensity: Double, dark: Bool, darker: Bool }
 
     /// Asked for on every draw; worked out once.
     private final class Cache: @unchecked Sendable {

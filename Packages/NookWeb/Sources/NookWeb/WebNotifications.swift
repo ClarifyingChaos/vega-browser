@@ -189,7 +189,9 @@ public final class WebNotificationCenter {
         let key = tag.isEmpty ? String(id) : "tag:" + tag
         let identifier = Self.prefix + session.itemID.uuidString + "\n" + key
         let content = UNMutableNotificationContent()
-        content.title = [title, body].filter { !$0.isEmpty }.joined(separator: " · ")
+        // From a locked space only the site shows: its message could be what the lock hides.
+        let locked = session.controller?.isLocked(item: session.itemID) == true
+        content.title = locked ? host : [title, body].filter { !$0.isEmpty }.joined(separator: " · ")
         if content.title.isEmpty { content.title = host }
         content.threadIdentifier = host
         content.userInfo = ["quiet": quiet]

@@ -11,6 +11,7 @@ import SwiftUI
 import WebKit
 import NookBlocker
 import NookTweaks
+import NookSettings
 // MARK: - WKNavigationDelegate
 extension PageSession: WKNavigationDelegate {
 
@@ -420,16 +421,19 @@ extension PageSession: WKNavigationDelegate {
             if clicked || (gesture && (scheme == "mailto" || scheme == "tel")) {
                 openWithSystem(url)
             } else if !externalAppConfirmPending, !jsDialogsSuppressed, let alerts = controller?.alerts {
+                // The target frame, not `sourceFrame`, which is nil for loads the app started.
+                let frameHost = navigationAction.targetFrame?.securityOrigin.host ?? ""
+                let host = frameHost.isEmpty ? (webView.url?.host ?? "") : frameHost
+                guard SitePreferences.shared.prefs(for: host).opensApps != false else { return }
                 externalAppConfirmPending = true
                 let message = systemAppName(for: url).map { "Open this link in \($0)?" } ?? "Open this link in another app?"
-                // The target frame, not `sourceFrame`, which is nil for loads the app started.
-                let host = navigationAction.targetFrame?.securityOrigin.host ?? ""
-                alerts.presentConfirm(
-                    message: message, host: host.isEmpty ? (webView.url?.host ?? "") : host, over: webView,
-                    onSuppress: nextDialogSuppressor()
-                ) { [weak self] in
+                alerts.presentAppOpen(message: message, host: host, over: webView) { [weak self] answer in
                     self?.externalAppConfirmPending = false
-                    if $0 { openWithSystem(url) }
+                    switch answer {
+                    case .open: openWithSystem(url)
+                    case .never: if !host.isEmpty { SitePreferences.shared.update(host) { $0.opensApps = false } }
+                    case .cancel: break
+                    }
                 }
             }
             return

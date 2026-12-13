@@ -46,11 +46,11 @@ struct SidebarResizeView: View {
                 let raw = startingWidth + delta * direction
                 // Dragged narrow, the sidebar becomes the icon sidebar; dragged wide again, the full one.
                 if raw >= SidebarWidth.hideRail, raw < SidebarWidth.toRail {
-                    if !settings.sidebarIconsOnly { withAnimation(NookDesign.Motion.standard) { settings.sidebarIconsOnly = true } }
+                    if !settings.sidebarIconsOnly { withAnimation(NookDesign.Motion.fastSpatial) { settings.sidebarIconsOnly = true } }
                     return
                 }
                 if raw >= SidebarWidth.toRail, settings.sidebarIconsOnly {
-                    withAnimation(NookDesign.Motion.standard) { settings.sidebarIconsOnly = false }
+                    withAnimation(NookDesign.Motion.fastSpatial) { settings.sidebarIconsOnly = false }
                 }
                 let step = drag.update(
                     raw: raw,
@@ -81,6 +81,14 @@ struct SidebarResizeView: View {
             },
             onEnd: {
                 if !didHide {
+                    // A drag past a limit gave a little; it settles back to the limit.
+                    let settled = min(max(windowState.sidebarWidth, SidebarWidth.min), SidebarWidth.max)
+                    if settled != windowState.sidebarWidth, !settings.sidebarIconsOnly {
+                        withAnimation(NookDesign.Motion.fastSpatial) {
+                            windowState.sidebarWidth = settled
+                            windowState.sidebarContentWidth = max(settled - 16, 0)
+                        }
+                    }
                     browserManager.updateSidebarWidth(windowState.sidebarWidth, for: windowState)
                     browserManager.saveSidebarWidthToDefaults()
                 }
@@ -96,7 +104,6 @@ struct SidebarResizeView: View {
         // background's drag surface and moved the whole window instead of resizing.
         .frame(width: 12)
         .offset(x: settings.sidebarPosition == .right ? -8 : 8)
-        .padding(.vertical, 10)
         .onDisappear {
             windowState.isSidebarResizeHovered = false
             DragLockManager.shared.endDrag(ownerID: sessionID)
@@ -153,7 +160,8 @@ struct SidebarResizeHandle: NSViewRepresentable {
             CATransaction.setDisableActions(true)
             // A 4 pt line in the middle of the gap, whatever the handle's hit width.
             let gapMid = bounds.midX + (bounds.width / 2 - 4) * (isRightOfSidebar ? 1 : -1)
-            indicator.frame = NSRect(x: gapMid - 2, y: bounds.minY, width: 4, height: bounds.height)
+            // The handle runs the full height so no part of the gap drags the window; only the line is inset.
+            indicator.frame = NSRect(x: gapMid - 2, y: bounds.minY + 10, width: 4, height: max(bounds.height - 20, 0))
             indicator.backgroundColor = callbacks?.color.cgColor
             CATransaction.commit()
         }
@@ -223,7 +231,15 @@ struct SidebarResizeHandle: NSViewRepresentable {
             guard !dragging, !waitsForPointerMovement else { return }
             setHovered(containsPointer(event))
         }
-        override func mouseExited(with event: NSEvent) { setHovered(false) }
+        override func mouseExited(with event: NSEvent) {
+            setHovered(false)
+            if !dragging { NSCursor.arrow.set() }
+        }
+        // The handle goes away mid-drag (dragged shut or to the icon sidebar) and gets no exit or mouseUp.
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            if newWindow == nil, hovered || dragging { NSCursor.arrow.set() }
+        }
         override func mouseMoved(with event: NSEvent) {
             guard !dragging else { return }
             waitsForPointerMovement = false

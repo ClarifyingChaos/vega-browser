@@ -215,6 +215,18 @@ public enum TidyTitles {
 
     /// A leading unread count: "(3) ", "(12+) ".
     private static let counter = re(#"^\(\d+\+?\)\s*"#)
+    /// The same count, captured, and Gmail's "Inbox (3) - …".
+    private static let unread = [re(#"^\((\d+)\+?\)\s"#), re(#"^Inbox \((\d+)\)"#)]
+
+    /// The unread count a site already puts in its title, for a favourite's badge. Nil when there is none.
+    public static func unreadCount(in title: String) -> Int? {
+        let range = NSRange(title.startIndex..., in: title)
+        for regex in unread {
+            if let match = regex.firstMatch(in: title, range: range), let r = Range(match.range(at: 1), in: title),
+               let n = Int(title[r]), n > 0 { return n }
+        }
+        return nil
+    }
 
     private static let googleSearchHosts = [
         "google.com", "google.co.uk", "google.ca", "google.com.au", "google.de", "google.fr", "google.es",

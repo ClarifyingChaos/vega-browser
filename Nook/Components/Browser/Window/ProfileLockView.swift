@@ -27,7 +27,7 @@ struct ProfileLockView: View {
     var body: some View {
         VStack(spacing: NookDesign.Spacing.lg) {
             ProfileAvatarView(id: profileID, size: 64)
-            Text(name).font(NookDesign.Font.ui(15, .semibold))
+            Text(name).font(NookDesign.Font.title)
             SecureField("Password", text: $password)
                 .textFieldStyle(.vega)
                 .frame(width: 260)

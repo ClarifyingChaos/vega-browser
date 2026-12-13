@@ -40,7 +40,7 @@ struct SpacesSideBarView: View {
         sidebarContent
             .marksSidebarEdge()
             // The parts outside the space pages: title row, address bar, bottom bar and the icon sidebar.
-            .sidebarPalette(for: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme)
+            .sidebarPalette(for: windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme)
             .contentShape(Rectangle())
             // Through a panel's cover: a hidden sidebar is held open by this.
             .onHoverTracking(throughCover: true) { state in
@@ -450,7 +450,7 @@ struct SpacesSideBarView: View {
     @ViewBuilder
     private func makeSpaceView(for space: SpaceRecord) -> some View {
         VStack(spacing: 0) {
-            if !windowState.isIncognito {
+            if !windowState.isIncognito, !SpaceLock.shared.isLocked(space.id) {
                 ResizableSpaceFavorites(spaceID: space.id)
                 .environmentObject(browserManager)
                 .environment(tabs)
@@ -481,7 +481,7 @@ struct SpacesSideBarView: View {
             .id(space.id)
             Spacer()
         }
-        .modifier(SpaceThemeScope(spaceID: space.id, isIncognito: windowState.isIncognito))
+        .modifier(SpaceThemeScope(spaceID: space.id))
         .environment(tabs)
     }
 
@@ -604,12 +604,11 @@ private struct ResizableSpaceFavorites: View {
 private struct SpaceThemeScope: ViewModifier {
     @Environment(TabsController.self) private var tabs
     let spaceID: UUID
-    let isIncognito: Bool
 
     func body(content: Content) -> some View {
         let space = tabs.space(spaceID)
         content
-            .sidebarPalette(for: isIncognito ? nil : space)
+            .sidebarPalette(for: space)
             .environment(\.nookUsesDefaultSpaceTheme, space?.theme == nil)
     }
 }

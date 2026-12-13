@@ -150,11 +150,14 @@ enum ExtensionSource {
         }
     }
 
-    var consentLine: String {
+    /// Where it comes from in one word, for the line under a dialog's title.
+    var shortName: String {
         switch self {
-        case .store(let store): "From the \(store.name)"
-        case .safari: appName.map { "From \($0)" } ?? "From a Safari extension"
-        case .file: "From a file"
+        case .store(.chrome): "Chrome"
+        case .store(.edge): "Edge"
+        case .store(.firefox): "Firefox"
+        case .safari: "Safari"
+        case .file: "File"
         }
     }
 

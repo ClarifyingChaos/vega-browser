@@ -1209,6 +1209,10 @@ class BrowserManager: ObservableObject {
         // before the hosting view exists: the sidebar's first render otherwise sees no private
         // tree, pages through the regular spaces, and keeps showing them.
         windowRegistry.register(windowState)
+        // It wears the colours of the space it was opened from, darker (`nookPrivateChrome`).
+        if let theme = windowRegistry.activeWindow?.spaceID.flatMap({ tabs.space($0) })?.chromeTheme, let id = windowState.spaceID {
+            tabs.setTheme(theme, forSpace: id)
+        }
         tabs.open(url: TabsController.homeURL, in: windowState, placement: .newTab)
 
         let newWindow = makeBrowserNSWindow(title: "Private - Vega")

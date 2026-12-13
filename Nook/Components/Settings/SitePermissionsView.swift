@@ -107,6 +107,13 @@ struct SitePermissionsView: View {
             triRow("Pop-ups", "arrow.up.forward.app", value: prefs.prefs(for: host).allowsPopups, on: "Allow", off: "Block") { v in
                 prefs.update(host) { $0.allowsPopups = v }
             }
+            // Only Ask or Never: letting a page open apps without asking is not offered.
+            row("Open other apps", "arrow.up.right.square", note: "When the page itself asks; links you click always work",
+                selection: Binding(get: { prefs.prefs(for: host).opensApps != false },
+                                   set: { v in prefs.update(host) { $0.opensApps = v ? nil : false } })) {
+                Text("Ask").tag(true)
+                Text("Never").tag(false)
+            }
         }
         Section("Content") {
             row("Forget when closed", "trash", note: "Signs you out 30 seconds after you close the last tab",
@@ -199,6 +206,7 @@ struct SitePermissionsView: View {
         if let js = site.javaScript { parts.append("JavaScript \(js ? "on" : "off")") }
         if let mobile = site.mobileSite { parts.append(mobile ? "Mobile site" : "Desktop site") }
         if let popups = site.allowsPopups { parts.append("Pop-ups \(popups ? "allowed" : "blocked")") }
+        if site.opensApps == false { parts.append("Never opens apps") }
         if let play = site.autoplay { parts.append(play.label) }
         if let pip = site.autoPiP { parts.append("PiP \(pip ? "on" : "off")") }
         if isAllowListed(host) { parts.append("Ads allowed") }

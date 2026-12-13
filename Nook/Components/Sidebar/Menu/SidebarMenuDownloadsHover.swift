@@ -153,9 +153,10 @@ struct SidebarMenuHoverDownloadItem: View {
                 // Bytes while they are moving; otherwise the state in a word.
                 Group {
                     if download.state == .downloading {
-                        Text(
-                            "\(download.formattedDownloadedSize)/\(download.formattedFileSize) • \(download.formattedTimeRemaining)"
-                        )
+                        // Speed and time left once there is enough to measure them.
+                        Text(download.bytesPerSecond > 0
+                             ? "\(download.formattedDownloadedSize)/\(download.formattedFileSize) • \(download.formattedSpeed) • \(download.formattedTimeRemaining)"
+                             : "\(download.formattedDownloadedSize)/\(download.formattedFileSize)")
                     } else {
                         Text(statusText)
                     }
@@ -175,14 +176,26 @@ struct SidebarMenuHoverDownloadItem: View {
                         if paused { DownloadManager.shared.resumeDownload(download.id) } else { DownloadManager.shared.pauseDownload(download.id) }
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(NookIconButtonStyle(size: 24))
-                    .vegaHelp(paused ? "Resume" : "Pause")
+                    .buttonStyle(NookIconButtonStyle())
+                    .vegaHelp(paused ? "Resume" : "Pause", atOnce: true)
                     Button("Cancel", nookIcon: "xmark") {
                         DownloadManager.shared.cancelDownload(download.id)
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(NookIconButtonStyle(size: 24))
-                    .vegaHelp("Cancel")
+                    .buttonStyle(NookIconButtonStyle())
+                    .vegaHelp("Cancel", atOnce: true)
+                }
+            } else if isHovering, let file {
+                // A finished file's two most used actions, without opening the menu.
+                HStack(spacing: NookDesign.Spacing.sm) {
+                    Button("Show in Finder", nookIcon: "folder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(NookIconButtonStyle())
+                        .vegaHelp("Show in Finder", atOnce: true)
+                    Button("Copy", nookIcon: "doc.on.doc") { copy(file) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(NookIconButtonStyle())
+                        .vegaHelp(isImage ? "Copy Image" : "Copy", atOnce: true)
                 }
             }
         }
@@ -218,15 +231,17 @@ struct SidebarMenuHoverDownloadItem: View {
         file.flatMap { UTType(filenameExtension: $0.pathExtension) }?.conforms(to: .image) ?? false
     }
 
+    private func copy(_ file: URL) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if isImage, let image = NSImage(contentsOf: file) { pasteboard.writeObjects([image]) }
+        else { pasteboard.writeObjects([file as NSURL]) }
+    }
+
     @ViewBuilder
     private var contextMenu: some View {
         if let file {
-            Button(isImage ? "Copy Image" : "Copy") {
-                let pasteboard = NSPasteboard.general
-                pasteboard.clearContents()
-                if isImage, let image = NSImage(contentsOf: file) { pasteboard.writeObjects([image]) }
-                else { pasteboard.writeObjects([file as NSURL]) }
-            }
+            Button(isImage ? "Copy Image" : "Copy") { copy(file) }
             VegaMenuDivider()
             Button("Send via iMessage") { NSSharingService(named: .composeMessage)?.perform(withItems: [file]) }
             Button("AirDrop") { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [file]) }

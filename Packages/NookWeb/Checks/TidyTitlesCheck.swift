@@ -16,6 +16,13 @@ struct TidyTitlesCheck {
     }
 
     static func main() {
+        // Unread counts for favourite badges: only the site's own counter, never a year or a subject's number.
+        precondition(TidyTitles.unreadCount(in: "(3) Inbox - Gmail") == 3)
+        precondition(TidyTitles.unreadCount(in: "(12+) Discord") == 12)
+        precondition(TidyTitles.unreadCount(in: "Inbox (5) - me@example.com - Gmail") == 5)
+        precondition(TidyTitles.unreadCount(in: "Invoice (2) - me@example.com - Gmail") == nil)
+        precondition(TidyTitles.unreadCount(in: "Inbox - Gmail") == nil && TidyTitles.unreadCount(in: "(0) Inbox") == nil)
+
         // Gmail: counter, address and product name go; the fragment names the folder.
         expect("(3) Inbox - Gmail", "https://mail.google.com/mail/u/0/#inbox", "Inbox")
         expect("Inbox (3) - me@example.com - Gmail", "https://mail.google.com/mail/u/0/#inbox", "Inbox")

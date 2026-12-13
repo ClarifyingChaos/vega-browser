@@ -10,6 +10,8 @@ public struct SidebarPalette: Equatable, Sendable {
     /// What a folder and the things in it sit on.
     public let ground: Color
     public let selection: Color
+    /// The chosen favorite: further from its neighbours than a chosen row, as they sit side by side.
+    public let chosenTile: Color
     /// Text, and the quieter level under it.
     public let ink: Color
     public let second: Color
@@ -18,11 +20,12 @@ public struct SidebarPalette: Equatable, Sendable {
     /// The darkest and lightest an icon can find itself on, as luminance.
     public let backdrop: ClosedRange<Double>
 
-    public init(tile: Color, tileHover: Color, ground: Color, selection: Color, ink: Color, second: Color, mark: Color, backdrop: ClosedRange<Double>) {
+    public init(tile: Color, tileHover: Color, ground: Color, selection: Color, chosenTile: Color, ink: Color, second: Color, mark: Color, backdrop: ClosedRange<Double>) {
         self.tile = tile
         self.tileHover = tileHover
         self.ground = ground
         self.selection = selection
+        self.chosenTile = chosenTile
         self.ink = ink
         self.second = second
         self.mark = mark
@@ -50,4 +53,6 @@ extension View {
 extension EnvironmentValues {
     /// Nil in private windows, the Agent space and anything opened beside the sidebar.
     @Entry public var nookSidebarPalette: SidebarPalette?
+    /// In a private window: its space's colours are drawn darker.
+    @Entry public var nookPrivateChrome = false
 }

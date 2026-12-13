@@ -164,7 +164,7 @@ struct NotificationAskOverlay: View {
                         takesKeys: false) {
             if let session, let host = session.notificationAsk {
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
-                    HStack(spacing: NookDesign.Spacing.lg) {
+                    HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
                         (session.favicon ?? Image(systemName: "globe"))
                             .resizable().scaledToFit()
                             .frame(width: 40, height: 40)

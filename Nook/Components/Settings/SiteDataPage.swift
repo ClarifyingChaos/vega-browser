@@ -107,11 +107,11 @@ struct SiteDataRow: View {
                     Spacer(minLength: NookDesign.Spacing.md)
                     if let tag {
                         Text(tag)
-                            .font(NookDesign.Font.captionStrong)
+                            .font(NookDesign.Font.micro)
                             .foregroundStyle(.orange)
-                            .padding(.horizontal, NookDesign.Spacing.md)
+                            .padding(.horizontal, NookDesign.Spacing.sm)
                             .padding(.vertical, NookDesign.Spacing.xxs)
-                            .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill(Color.orange.opacity(0.18)))
+                            .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill(Color.orange.opacity(NookDesign.Surface.tintOpacity)))
                     }
                     Text(detail).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                     if !size.isEmpty { Text(size).foregroundStyle(.secondary).monospacedDigit().frame(width: 72, alignment: .trailing) }

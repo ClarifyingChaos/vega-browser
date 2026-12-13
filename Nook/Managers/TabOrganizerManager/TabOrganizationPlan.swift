@@ -31,7 +31,7 @@ struct TabOrganizationPlan {
 
     struct Group {
         let name: String
-        /// Set when the tabs go into a folder that already exists.
+        /// Set when the model matched a group that already exists; Tidy goes by the name.
         let existingFolderID: UUID?
         let tabs: [Int]
     }
@@ -45,6 +45,26 @@ struct TabOrganizationPlan {
     let renames: [Rename]
     /// Tabs to close because an earlier tab shows the same page.
     let duplicates: [Int]
+
+    // MARK: - By site
+
+    /// Tidy without Apple Intelligence: two or more tabs of one site make a group named for it, in the order
+    /// each site first appears.
+    /// shortcut: the name is the label before the last ("docs.google.com" is Google, "bbc.co.uk" is Co); upgrade with a public-suffix list if names look wrong.
+    static func bySite(_ inputs: [TabInput]) -> [Group] {
+        var order: [String] = [], tabs: [String: [Int]] = [:]
+        for input in inputs {
+            let labels = (input.url.host?.lowercased() ?? "").split(separator: ".")
+            guard labels.count >= 2 else { continue }
+            let site = String(labels[labels.count - 2])
+            if tabs[site] == nil { order.append(site) }
+            tabs[site, default: []].append(input.index)
+        }
+        return order.compactMap { site in
+            guard let indices = tabs[site], indices.count >= 2 else { return nil }
+            return Group(name: site.prefix(1).uppercased() + site.dropFirst(), existingFolderID: nil, tabs: indices)
+        }
+    }
 
     // MARK: - Duplicates
 
