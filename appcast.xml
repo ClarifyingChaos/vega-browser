@@ -4,32 +4,47 @@
     <title>Vega</title>
     <link>https://github.com/ClarifyingChaos/vega-browser</link>
     <item>
-      <title>Vega 1.9.15</title>
-      <pubDate>Sat, 05 Dec 2026 11:57:41 +0000</pubDate>
-      <sparkle:version>173</sparkle:version>
-      <sparkle:shortVersionString>1.9.15</sparkle:shortVersionString>
+      <title>Vega 1.9.16</title>
+      <pubDate>Sun, 13 Dec 2026 15:11:09 +0000</pubDate>
+      <sparkle:version>174</sparkle:version>
+      <sparkle:shortVersionString>1.9.16</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
       <description sparkle:format="markdown"><![CDATA[
 ### Changes
 
-- **Notifications:** sites like WhatsApp Web, Slack and Gmail can tell you about a message or a call. A site asks first; choose Allow (banner and sound), Quietly (straight to Notification Center) or Block. Change it any time in Site Controls or Settings > Privacy > Notifications. Click a notification to open its tab.
-- **Sites that notify keep running** in the background, so a call still rings. Turn this off in Settings > Privacy.
-- **Menu bar:** every command is in the menu bar, grouped into File, Edit, View, Tabs, History, Spaces, Privacy, Extensions, Window and Help, with submenus to keep each menu short. Tabs has New Tab, Close Other Tabs, Reopen Closed Tab, Move Tab to and more.
-- **Spaces:** drag to reorder them in the Library and in Settings, as you drag tabs. A dashed outline shows where a space will land.
-- **Icon sidebar:** the address bar sits above the page.
+- **Lock a space with Touch ID:** right-click a space's name and choose Lock with Touch ID. A locked space hides its favorites, tabs, address and pages until you unlock it, and locks again when your Mac sleeps or locks, or after 15 minutes unused.
+- **Favorites as a split:** right-click a split and choose Add Split to Favorites. The favorite shows both icons and opens both pages side by side. Open Without Split turns it back into a plain favorite.
+- **Control-click a link** to open it in a split. ⌥-click still opens a preview.
+- **Gmail on hover:** rest the pointer on your Gmail favorite to see your unread mail and a Compose button. Sites with a feed show their newest posts.
+- **Unread counts** on favorites like Gmail, in your space's color. Turn them off for a site in Site Controls.
+- **Tidy:** sort today's tabs under named separators, with or without Apple Intelligence. Undo puts them back.
+- **Downloads** show speed and time left. Hover a finished file for Show in Finder and Copy.
+- **Never for This Site** when a page tries to open another app.
+- **Paste and Go** on the New Tab row's menu.
+- **New tab:** a wider box with bigger text; the page behind dims and softens.
+- **Motion:** the hidden sidebar slides in with its window buttons, the sidebar edge gives a little past its limits, closing tabs fade before the list closes up, and pop-ups and messages leave quicker than they arrive.
+- **Extensions:** every extension in the Chrome Web Store shows whether it works in Vega. New Add and Added dialogs, and Settings > Extensions lists extensions tested in Vega.
+- **Private windows** take the colors of the space they came from, darker.
+- Calls stay in their tab instead of floating.
 
 ### Fixes
 
-- **Switch Sidebar View (⌥⌘S):** gets its keys back on Macs where it had none.
-- **Settings > AI:** the "…" menu no longer opens an empty pill.
-- **Settings > Spaces:** the space rows line up with the rest of the page.
+- ⌘W with Settings in front closes Settings, not the browser window behind it.
+- The Library opens while a file downloads.
+- Resizing the sidebar no longer moves the window, and the left-right cursor no longer sticks.
+- Escape closes the icon sidebar's favorites and downloads.
+- The expanded address bar matches the sidebar's color.
+- The new tab box's icon lines up with its text.
+- Deleting a password from its detail page asks first, as it should.
+- Saved usernames are offered on sign-in pages that ask for an email or phone number first.
+- Settings: tags share one style; "Privacy focused" sits beside the choice.
 
 ### Privacy and security
 
-- Notifications are only for secure (https) sites, from the page itself, never from frames inside it. Private windows never ask.
-- Each site is asked once; its answer stands until you change it. Turning off "Sites can ask to send notifications" blocks every site.
-- What a site sends is cut to a short length, and nothing it sends leaves this Mac.]]></description>
-      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.15/Vega-1.9.15.dmg" type="application/octet-stream" sparkle:edSignature="mE+3vIzBl1clglJK3pQ880g8FxRW9NRR6rc2O9MF5+MLhNYBIMdVPIo4wGY/0C6yJC/kd7qrAnMx1ypl2YibAQ==" length="26099615" />
+- A locked space shows nothing in Control-Tab, the icon sidebar or the favorite card, and its notifications show only the site's name, not the message.
+- Gmail on hover reads Gmail's own feed with your space's sign-in, only when you rest the pointer, and sends nothing anywhere else. Other sites' posts come from the site's own feed, without your sign-in, and stop at 2 MB.
+- The space lock is kept on this Mac only. Like the profile lock, it keeps people at your Mac out; it doesn't encrypt your data.]]></description>
+      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.16/Vega-1.9.16.dmg" type="application/octet-stream" sparkle:edSignature="v+LDzMieH1cF81sxiXCshFRiKRHBVXLQSlTPoKk8IVz/HQgFmZFSeBNqfLQNWvd51yAdGUVO44Xy0YRPFAFTAQ==" length="26422703" />
     </item>
   </channel>
 </rss>
