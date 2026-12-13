@@ -6,6 +6,43 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.16 (2026-12-13)
+
+### Changes
+
+- **Lock a space with Touch ID:** right-click a space's name and choose Lock with Touch ID. A locked space hides its favorites, tabs, address and pages until you unlock it, and locks again when your Mac sleeps or locks, or after 15 minutes unused.
+- **Favorites as a split:** right-click a split and choose Add Split to Favorites. The favorite shows both icons and opens both pages side by side. Open Without Split turns it back into a plain favorite.
+- **Control-click a link** to open it in a split. ⌥-click still opens a preview.
+- **Gmail on hover:** rest the pointer on your Gmail favorite to see your unread mail and a Compose button. Sites with a feed show their newest posts.
+- **Unread counts** on favorites like Gmail, in your space's color. Turn them off for a site in Site Controls.
+- **Tidy:** sort today's tabs under named separators, with or without Apple Intelligence. Undo puts them back.
+- **Downloads** show speed and time left. Hover a finished file for Show in Finder and Copy.
+- **Never for This Site** when a page tries to open another app.
+- **Paste and Go** on the New Tab row's menu.
+- **New tab:** a wider box with bigger text; the page behind dims and softens.
+- **Motion:** the hidden sidebar slides in with its window buttons, the sidebar edge gives a little past its limits, closing tabs fade before the list closes up, and pop-ups and messages leave quicker than they arrive.
+- **Extensions:** every extension in the Chrome Web Store shows whether it works in Vega. New Add and Added dialogs, and Settings > Extensions lists extensions tested in Vega.
+- **Private windows** take the colors of the space they came from, darker.
+- Calls stay in their tab instead of floating.
+
+### Fixes
+
+- ⌘W with Settings in front closes Settings, not the browser window behind it.
+- The Library opens while a file downloads.
+- Resizing the sidebar no longer moves the window, and the left-right cursor no longer sticks.
+- Escape closes the icon sidebar's favorites and downloads.
+- The expanded address bar matches the sidebar's color.
+- The new tab box's icon lines up with its text.
+- Deleting a password from its detail page asks first, as it should.
+- Saved usernames are offered on sign-in pages that ask for an email or phone number first.
+- Settings: tags share one style; "Privacy focused" sits beside the choice.
+
+### Privacy and security
+
+- A locked space shows nothing in Control-Tab, the icon sidebar or the favorite card, and its notifications show only the site's name, not the message.
+- Gmail on hover reads Gmail's own feed with your space's sign-in, only when you rest the pointer, and sends nothing anywhere else. Other sites' posts come from the site's own feed, without your sign-in, and stop at 2 MB.
+- The space lock is kept on this Mac only. Like the profile lock, it keeps people at your Mac out; it doesn't encrypt your data.
+
 ## Vega 1.9.15 (2026-12-05)
 
 ### Changes
