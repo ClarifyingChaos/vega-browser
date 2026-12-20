@@ -358,9 +358,9 @@ extension PageSession: WKUIDelegate {
     /// Handle requests for camera/microphone capture authorization
     public func webView(
         _ webView: WKWebView,
-        requestMediaCaptureAuthorization type: WKMediaCaptureType,
-        for origin: WKSecurityOrigin,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
         initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
         decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
         // A reader page is one nobody sees. It gets no camera or microphone, whatever the person
@@ -388,7 +388,29 @@ extension PageSession: WKUIDelegate {
         } else if policies.allSatisfy({ $0 == .allow }) {
             decisionHandler(.grant)
         } else {
+            if !isPrivate { rememberAllow(needed, for: origin.host, on: webView) }
             decisionHandler(.prompt)
+        }
+    }
+
+    /// WebKit's prompt does not report the answer. Capture of the asked kind starting after it means
+    /// Allow, so that is saved and the site is not asked again; a refusal is not saved, like Chrome's dismiss.
+    private func rememberAllow(_ needed: [SitePermission], for host: String, on webView: WKWebView) {
+        let save = { [weak self] in
+            guard let self, let settings = controller?.settings else { return }
+            captureAnswerWatch = []
+            for p in needed where settings.permission(p, for: host) == .ask { settings.setPermission(p, to: .allow, for: host) }
+        }
+        captureAnswerWatch = []
+        if needed.contains(.camera) {
+            captureAnswerWatch.append(webView.observe(\.cameraCaptureState) { v, _ in
+                if v.cameraCaptureState != .none { Task { @MainActor in save() } }
+            })
+        }
+        if needed.contains(.microphone) {
+            captureAnswerWatch.append(webView.observe(\.microphoneCaptureState) { v, _ in
+                if v.microphoneCaptureState != .none { Task { @MainActor in save() } }
+            })
         }
     }
 }

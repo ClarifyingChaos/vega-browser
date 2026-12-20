@@ -117,16 +117,17 @@ struct SpaceView: View {
             if !inFolder.isEmpty {
                 sectionList(.pinned(spaceID: spaceID), rows: inFolder, split: split, showsTail: false)
                     // Rows stay inside the folder as it opens and closes. A dragged one may leave it.
-                    .clipShape(Rectangle().inset(by: dragSession.isDragging ? -4000 : 0))
+                    .clipShape(FoldClip(clips: !dragSession.isDragging))
             }
         }
         .padding(.horizontal, isCompact ? 0 : NookDesign.Spacing.xs)
         .padding(.top, NookDesign.Spacing.xxs)
-        .padding(.bottom, NookDesign.Spacing.xxs + (endsOnGround ? NookDesign.Tab.folderPad : 0))
+        // A folder's ground is as wide as this one, so a folder ending the list ends with it (its own 4 pt below is taken back).
+        .padding(.bottom, endsOnGround ? -NookDesign.Tab.folderPad : NookDesign.Spacing.xxs)
         .frame(maxWidth: .infinity)
         .background {
-            folderShade(top: true, bottom: true,
-                        radius: NookDesign.Tab.folderRadius + (endsOnGround ? NookDesign.Spacing.xs : 0))
+            // The same corners whatever it holds or however far it opens (owner, 2026-12-17).
+            folderShade(top: true, bottom: true)
         }
         // On its title and the ground around its rows; each row has its own.
         .vegaContextMenu {
@@ -260,8 +261,9 @@ struct SpaceView: View {
     }
 
     /// The darker ground a folder and what is in it sit on: the space's, and any open folder's.
-    private func folderShade(top: Bool, bottom: Bool, radius: CGFloat = NookDesign.Tab.folderRadius) -> some View {
-        UnevenRoundedRectangle(topLeadingRadius: top ? radius : 0, bottomLeadingRadius: bottom ? radius : 0,
+    private func folderShade(top: Bool, bottom: Bool) -> some View {
+        let radius = NookDesign.Tab.folderRadius
+        return UnevenRoundedRectangle(topLeadingRadius: top ? radius : 0, bottomLeadingRadius: bottom ? radius : 0,
                                       bottomTrailingRadius: bottom ? radius : 0, topTrailingRadius: top ? radius : 0, style: .continuous)
             .fill(palette?.ground ?? Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08))
             .frame(width: isCompact ? NookDesign.Size.chromeControl + NookDesign.Spacing.md : nil)
@@ -444,6 +446,8 @@ struct SpaceView: View {
         // The pinned section is two lists: the space folder's, and the one pinned apart from it.
         let apart: Bool? = if case .pinned = section { if case .apart = zone { true } else { false } } else { nil }
         let zone = zone ?? .section(section)
+        // The space folder's own list sits on the space's ground: a folder's ground in it is as wide as that one.
+        let onSpaceGround = apart == false && !isCompact
         let position = dragSession.dropPosition?.zone == zone ? dragSession.dropPosition : nil
         let isSource = dragSession.isDragging && dragSession.sourceZone == zone
         let isDestination = position != nil || (isSource && dragSession.dropPosition == nil && dragSession.activeZone == zone)
@@ -478,16 +482,20 @@ struct SpaceView: View {
                                 let offset = dragSession.isFinishingDrag || gap != nil ? CGFloat(preview.rowOffset(for: row.id)) * NookDesign.Tab.stride : 0
                                 rowView(row, zone: zone, split: split, isDropTarget: position == DropPosition(zone: zone, index: index, placement: .into))
                                     .padding(.leading, isCompact ? 0 : CGFloat(row.depth) * NookDesign.Spacing.folderIndent)
-                                    // A row's own fill stays inside its folder's ground.
-                                    .padding(.horizontal, shaded && !isCompact ? NookDesign.Spacing.xs : 0)
-                                    .padding(.top, pad.top - headerHeight)
-                                    .padding(.bottom, pad.bottom)
+                                    // A row's own fill stays 4 pt inside its folder's ground.
+                                    .padding(.horizontal, shaded && !isCompact && !onSpaceGround ? NookDesign.Spacing.xs : 0)
+                                    .padding(.top, pad.top - headerHeight - pad.outsideTop)
+                                    .padding(.bottom, pad.bottom - pad.outsideBottom)
                                     .background {
                                         if shaded {
                                             folderShade(top: row.depth == 0,
                                                         bottom: index == rows.count - 1 || rows[index + 1].depth == 0)
+                                                .padding(.horizontal, onSpaceGround ? -NookDesign.Spacing.xs : 0)
                                         }
                                     }
+                                    // The ground keeps 4 pt from its neighbours, as it does from its own rows.
+                                    .padding(.top, pad.outsideTop)
+                                    .padding(.bottom, pad.outsideBottom)
                                     // Tidy's separator sits above the row, outside a folder's ground.
                                     .padding(.top, headerHeight)
                                     .overlay(alignment: .top) {
@@ -503,7 +511,8 @@ struct SpaceView: View {
                                     .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: offset)
                             }
                         }
-                        .clipShape(Rectangle().inset(by: group.folds && !dragSession.isDragging ? 0 : -4000))
+                        // Rows clip as the folder closes; its ground, wider than its rows, never does.
+                        .clipShape(FoldClip(clips: group.folds && !dragSession.isDragging))
                     }
                 }
                 if dragSession.isDragging {
@@ -711,4 +720,11 @@ private struct OpeningSlot: ViewModifier {
             .opacity(open ? 1 : 0)
             .onAppear { withAnimation(NookDesign.Motion.fastSpatial) { open = true } }
     }
+}
+
+/// Clips top and bottom only: rows go under a folder's edge as it opens or closes, and a ground wider than its rows
+/// is never cut at the sides.
+private struct FoldClip: Shape {
+    let clips: Bool
+    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: -4000, dy: clips ? 0 : -4000)) }
 }

@@ -310,12 +310,16 @@ final class NookDragSessionManager: ObservableObject {
         (rows[index].depth > 0 && index > 0) || (index + 1 < rows.count && rows[index + 1].depth > rows[index].depth)
     }
 
-    /// Extra space above a ground's first row and below its last, and above a row that starts a Tidy group.
-    static func folderPadding(_ rows: [Row], _ index: Int) -> (top: CGFloat, bottom: CGFloat) {
+    /// Extra space above a ground's first row and below its last, and above a row that starts a Tidy group. A ground
+    /// is 4 pt round its rows and 4 pt from what is next to it: `outside` is the part of `top` and `bottom` beyond it.
+    static func folderPadding(_ rows: [Row], _ index: Int)
+        -> (top: CGFloat, bottom: CGFloat, outsideTop: CGFloat, outsideBottom: CGFloat) {
         let header = groupHeader(rows, index) == nil ? 0 : NookDesign.Tab.groupHeader
-        guard isOnFolderGround(rows, index) else { return (header, 0) }
+        guard isOnFolderGround(rows, index) else { return (header, 0, 0, 0) }
         let pad = NookDesign.Tab.folderPad
-        return (header + (rows[index].depth == 0 ? pad : 0), index == rows.count - 1 || rows[index + 1].depth == 0 ? pad : 0)
+        let top = rows[index].depth == 0 ? pad : 0
+        let bottom = index == rows.count - 1 || rows[index + 1].depth == 0 ? pad : 0
+        return (header + top * 2, bottom * 2, top, bottom)
     }
 
     /// The name on Tidy's separator over row `index` ("Other" for tabs in no group after a group), nil for none.

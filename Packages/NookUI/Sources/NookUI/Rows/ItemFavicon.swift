@@ -119,9 +119,10 @@ private struct CrispIcon: View {
                     // On a plate it is smaller, so its own edge is seen on it.
                     let side = plate == nil ? edge : edge * 0.76
                     Image(nsImage: source.resampled(pixels: Int((side * scale).rounded()), scale: scale))
-                        .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)) // FORK: rounded icons
+                        // FORK: rounded icons, the same corner at every size (owner, 2026-12-17).
+                        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
                         .frame(width: edge, height: edge)
-                        .background(plate ?? .clear, in: RoundedRectangle(cornerRadius: edge * 0.22, style: .continuous))
+                        .background(plate ?? .clear, in: NookDesign.Radius.shape(NookDesign.Radius.xs))
                 }
             }
     }

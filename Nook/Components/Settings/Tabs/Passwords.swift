@@ -392,17 +392,17 @@ private struct SiteIcon: View {
             if let image {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
                     .padding(size * 0.14)
-                    .background(.background, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+                    .background(.background, in: NookDesign.Radius.shape(NookDesign.Radius.md))
             } else {
                 Text(host.first.map { String($0).uppercased() } ?? "?")
                     .font(NookDesign.Font.ui(size * 0.45, .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(NookDesign.Surface.accent.gradient, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+                    .background(NookDesign.Surface.accent.gradient, in: NookDesign.Radius.shape(NookDesign.Radius.md))
             }
         }
         .frame(width: size, height: size)
-        .overlay(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .overlay(NookDesign.Radius.shape(NookDesign.Radius.md).strokeBorder(.separator, lineWidth: 0.5))
         .accessibilityHidden(true)
         .task(id: host) {
             image = FaviconCache.shared.image(for: host)

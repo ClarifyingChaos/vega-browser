@@ -58,6 +58,8 @@ public final class PageSession: NSObject, Identifiable {
     @ObservationIgnored var gatePassedURL: URL?
     /// Rules a reader page's view gets before it loads anything: nothing on this network.
     @ObservationIgnored var readerRules: WKContentRuleList?
+    /// Watches for capture after WebKit's camera or microphone prompt, to save an Allow.
+    @ObservationIgnored var captureAnswerWatch: [NSKeyValueObservation] = []
 
     // MARK: - Page State
 
@@ -465,6 +467,8 @@ public final class PageSession: NSObject, Identifiable {
         (webView as? SessionWebView)?.owningSession = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        // A misnamed optional delegate method is never called and WebKit falls back silently: site camera and mic rules would not apply.
+        assert(responds(to: #selector(WKUIDelegate.webView(_:requestMediaCapturePermissionFor:initiatedByFrame:type:decisionHandler:))))
         webView.allowsBackForwardNavigationGestures = true
         webView.allowsMagnification = true
         setupThemeColorObserver(for: webView)

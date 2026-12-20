@@ -168,6 +168,28 @@ struct SidebarResizeHandle: NSViewRepresentable {
 
         override var mouseDownCanMoveWindow: Bool { false }
 
+        /// The window this handle made still, to give back. In the title band macOS moves the window on a press
+        /// before any view sees it, so the window is still while the pointer is on the handle.
+        private weak var heldWindow: NSWindow?
+        /// With Vega in the background the handle gets no hover events, so it watches the pointer's moves itself.
+        private var pointerWatch: [Any] = []
+
+        private func holdWindow(_ hold: Bool) {
+            if hold, let window, window.isMovable, heldWindow == nil {
+                window.isMovable = false
+                heldWindow = window
+            } else if !hold, let held = heldWindow {
+                held.isMovable = true
+                heldWindow = nil
+            }
+        }
+
+        private func pointerOnHandle() -> Bool {
+            guard let window else { return false }
+            let point = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+            return bounds.intersection(visibleRect).contains(point)
+        }
+
         private func containsPointer(_ event: NSEvent) -> Bool {
             guard let window, event.window === window, window.isKeyWindow else { return false }
             return bounds.intersection(visibleRect).contains(convert(event.locationInWindow, from: nil))
@@ -176,6 +198,7 @@ struct SidebarResizeHandle: NSViewRepresentable {
         private func setHovered(_ inside: Bool) {
             guard inside != hovered else { return }
             hovered = inside
+            holdWindow(inside || dragging)
             callbacks?.onHover(inside || dragging)
             (inside || dragging ? NSCursor.resizeLeftRight : NSCursor.arrow).set()
             pendingAppearance?.cancel()
@@ -214,6 +237,7 @@ struct SidebarResizeHandle: NSViewRepresentable {
 
         deinit {
             pendingAppearance?.cancel()
+            pointerWatch.forEach(NSEvent.removeMonitor)
         }
 
         override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
@@ -232,6 +256,7 @@ struct SidebarResizeHandle: NSViewRepresentable {
             setHovered(containsPointer(event))
         }
         override func mouseExited(with event: NSEvent) {
+            holdWindow(dragging) // also a hold from the background, never hovered here
             setHovered(false)
             if !dragging { NSCursor.arrow.set() }
         }
@@ -239,6 +264,18 @@ struct SidebarResizeHandle: NSViewRepresentable {
         override func viewWillMove(toWindow newWindow: NSWindow?) {
             super.viewWillMove(toWindow: newWindow)
             if newWindow == nil, hovered || dragging { NSCursor.arrow.set() }
+            holdWindow(false)
+            pointerWatch.forEach(NSEvent.removeMonitor)
+            pointerWatch = []
+            guard newWindow != nil else { return }
+            let follow = { [weak self] in
+                guard let self, !self.dragging, NSApp.isActive == false else { return }
+                self.holdWindow(self.pointerOnHandle())
+            }
+            pointerWatch = [
+                NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { _ in follow() },
+                NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { follow(); return $0 },
+            ].compactMap { $0 }
         }
         override func mouseMoved(with event: NSEvent) {
             guard !dragging else { return }
@@ -270,6 +307,7 @@ struct SidebarResizeHandle: NSViewRepresentable {
             dragging = false
             waitsForPointerMovement = true
             hovered = false
+            holdWindow(false)
             pendingAppearance?.cancel()
             pendingAppearance = nil
             callbacks?.onHover(false)
