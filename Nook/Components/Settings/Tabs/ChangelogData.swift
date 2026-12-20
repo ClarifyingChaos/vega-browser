@@ -6,6 +6,35 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.18 (2026-12-20)
+
+### New
+
+- **Chromium for sites that need Chrome:** turn it on for one site in Site Controls, or for all sites in Settings > General > Web engine. Vega downloads it once (about 155 MB) the first time you choose it. These tabs say "Chromium" and look and work like the rest of Vega. WebKit stays the default.
+- **Screen sharing in Chromium tabs:** Vega's own picker for a tab, a window or the entire screen, with previews and Share audio. The sidebar shows what is shared, with Share This Tab Instead and Stop Sharing.
+- **Call window in Chromium tabs:** leave a call's tab and the meeting site's own small window opens, with its own buttons. Vega asks the first time.
+- **Extensions in Chromium tabs:** extensions from the Chrome Web Store and Edge Add-ons run there too, pop-ups included. They keep separate settings from the ones in WebKit tabs.
+- **Open Link in Incognito Window** in the right-click menu.
+
+### Fixes
+
+- Dragging the sidebar's edge no longer moves the window.
+- Folders have even spacing, and corners keep their shape at every size.
+- A paused download can be resumed or cancelled.
+
+### Privacy and security
+
+- Sites you allow to use the camera or microphone are remembered, and Vega's camera and microphone choices for a site now apply.
+- Zoom in a private window is no longer saved with the site's name.
+- Chromium runs in its own sandboxed processes, and its cookies are encrypted with a Keychain key of its own.
+- Chromium's own background calls to Google are off, apart from its security lists.
+- Clearing cookies or website data clears Chromium's copies too. Private windows keep nothing on disk.
+- Chromium and its updates install only when their signature and contents pass Vega's checks.
+
+### Known limits
+
+- In Chromium tabs, printing one part of a page prints the whole page, and View Source and Translate are missing from the right-click menu.
+
 ## Vega 1.9.17 (2026-12-13)
 
 ### Changes
