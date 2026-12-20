@@ -31,6 +31,7 @@ extension WKWebView {
 public typealias AudioDeviceListenerProc = AudioObjectPropertyListenerProc
 
 public typealias PlatformImage = NSImage
+public typealias PlatformView = NSView
 public typealias PlatformColor = NSColor
 
 extension PlatformImage {
@@ -97,6 +98,7 @@ extension WKWebView {
 }
 
 public typealias PlatformImage = UIImage
+public typealias PlatformView = UIView
 public typealias PlatformColor = UIColor
 
 extension Image {

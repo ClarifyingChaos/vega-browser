@@ -825,6 +825,7 @@ public final class TabsController {
         if window.privateTree != nil {
             for itemID in Array(window.privateSessions.keys) { endSession(itemID) }
             window.privateTree = nil
+            if let profile = window.ephemeralProfile { Self.dropPrivateInChromium?(profile.id) }
             return
         }
         let others = regularWindows.filter { $0.id != window.id }

@@ -31,6 +31,12 @@ public struct SettingsGeneralTab: View {
 
     public init() {}
 
+    /// Set by the app: "Installed", with Chromium's version once known, or nil when Chromium is not there.
+    @MainActor public static var chromiumStatus: () -> String? = { nil }
+    /// Set by the app: asks and downloads Chromium if it is not there, then runs the closure.
+    @MainActor public static var getChromium: (@escaping () -> Void) -> Void = { _ in }
+    @State private var chromiumGot = false
+
     public var body: some View {
         @Bindable var settings = nookSettings
         Form {
@@ -88,6 +94,54 @@ public struct SettingsGeneralTab: View {
             } header: {
                 Text("Tabs")
             }
+
+            #if os(macOS)
+            // FORK: Chromium for every site (approved mockup docs/mockups/chromium-all-sites.html). A site's own
+            // choice in Site Controls still wins; Vega's own pages stay in WebKit.
+            do {
+                let chromium = Self.chromiumStatus()
+                let sites = SitePreferences.shared.sites.values
+                let exceptions = sites.filter { $0.chromium == !settings.chromiumForAllSites }.count
+                Section {
+                    LabeledContent {
+                        VegaPicker("Load sites in", selection: Binding(
+                            get: { settings.chromiumForAllSites },
+                            set: { on in
+                                guard on else { return settings.chromiumForAllSites = false }
+                                Self.getChromium { settings.chromiumForAllSites = true }
+                            })) {
+                            Text("WebKit").tag(false)
+                            Text("Chromium").tag(true)
+                        }
+                        .labelsHidden().fixedSize()
+                    } label: {
+                        VegaLabel("Load sites in", "Chromium is for sites that only work in Chrome.")
+                    }
+                    LabeledContent("Chromium") {
+                        if let chromium { Text(chromium).foregroundStyle(.secondary) }
+                        else { Button("Download\u{2026}") { Self.getChromium { chromiumGot.toggle() } } }
+                    }
+                    .id(chromiumGot)
+                    // A real button, so VoiceOver and keyboard users can open it too.
+                    Button { NotificationCenter.default.post(name: .vegaShowChromiumSites, object: nil) } label: {
+                        HStack {
+                            Text(settings.chromiumForAllSites ? "Sites kept in WebKit" : "Sites set to Chromium")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(exceptions)").foregroundStyle(.secondary)
+                            NookSymbol("chevron.right", size: 16)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                } header: {
+                    Text("Web engine")
+                }
+            }
+            #endif
 
             Section {
                 #if os(macOS)
@@ -561,4 +615,6 @@ private struct DownloadsSection: View {
 extension Notification.Name {
     /// Settings asks the app to show the setup steps again.
     public static let vegaRunSetup = Notification.Name("VegaRunSetup")
+    /// Opens the list of sites whose engine differs from Settings › General › Web engine.
+    public static let vegaShowChromiumSites = Notification.Name("VegaShowChromiumSites")
 }

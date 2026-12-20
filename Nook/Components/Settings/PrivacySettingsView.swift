@@ -365,6 +365,8 @@ struct PrivacySettingsView: View {
         for dataStore in dataStores {
             await dataStore.removeData(ofTypes: dataTypes, modifiedSince: Date.distantPast)
         }
+        // Sign-ins went: Chromium's copies go too.
+        if dataTypes.contains(WKWebsiteDataTypeCookies) { await ChromiumEngine.shared.forget(sites: nil) }
     }
     
         

@@ -20,7 +20,10 @@ import OSLog
 
 private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Nook", category: "AdvancedRules")
 
-enum ScriptletResources {
+public enum ScriptletResources {
+
+    /// Chromium's helper reads it by itself.
+    public static var file: URL? { Bundle.module.url(forResource: "scriptlets", withExtension: "json", subdirectory: "Resources") }
 
     /// JSON array of `adblock::resources::Resource`, or nil when there is none.
     static func json() -> String? {
@@ -29,7 +32,7 @@ enum ScriptletResources {
         // nothing, which is where the whole app stood before September 2026.
         return nil
         #else
-        guard let url = Bundle.module.url(forResource: "scriptlets", withExtension: "json", subdirectory: "Resources"),
+        guard let url = file,
               let data = try? Data(contentsOf: url),
               let text = String(data: data, encoding: .utf8)
         else {

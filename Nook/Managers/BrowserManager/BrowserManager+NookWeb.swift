@@ -153,7 +153,7 @@ extension BrowserManager: TabEventObserver {
     }
 
     func tabActivated(new session: PageSession, previous: PageSession?) {
-        zoomManager.showZoomLevel(for: session.webView)
+        zoomManager.showZoomLevel(for: session)
         let extensions = ExtensionSetRegistry.shared.manager(for: session)
         extensions?.notifyTabActivated(new: session, previous: previous)
         // The tab left behind belongs to another set: that set sees it deselected.
@@ -211,6 +211,22 @@ extension BrowserManager: TabEventObserver {
         // system window Nook opened for it.
         exitSidebarPiP(showing: session.itemID)
         PiPManager.shared.leaveAutomatic(session)
+        (session.chromium as? ChromiumTabPage)?.returnToCall()
+
+        // A call in Chromium: the meeting site's own window, with its own buttons, as in Chrome.
+        if let previous, let page = previous.chromium as? ChromiumTabPage {
+            guard let host = previous.url.host, !previous.isPrivate, !tabs.isVisibleInAnyWindow(previous.itemID) else { return }
+            let choice = SitePreferences.shared.prefs(for: host).autoPiP
+            if choice == true || choice == nil && CallWindowAsk.allowedThisTime.contains(host) {
+                page.leaveCall()
+            } else if choice == nil, Calls.isMeetingSite(previous.url) {
+                Task {
+                    guard await page.offersCallWindow(), !tabs.isVisibleInAnyWindow(previous.itemID) else { return }
+                    CallWindowAsk.show(host: host, page: page.id, on: windowState.window?.screen) { page.leaveCall() }
+                }
+            }
+            return
+        }
 
         // FORK: the site's own choice wins over the setting.
         guard (SitePreferences.shared.prefs(for: previous?.url.host).autoPiP ?? nookSettings?.autoPictureInPicture) == true,
@@ -306,12 +322,12 @@ extension BrowserManager: AlertPresenter {
     }
 
     func presentAlert(
-        message: String, host: String, over webView: WKWebView,
+        message: String, host: String, over view: NSView,
         onSuppress: (() -> Void)?, completion: @escaping () -> Void
     ) {
         let alert = pageDialog(
             host: host, fallbackTitle: "JavaScript Alert", message: message, suppressible: onSuppress != nil)
-        guard let window = webView.window else { return completion() }
+        guard let window = view.window else { return completion() }
         alert.beginSheetModal(for: window) { _ in
             if alert.suppressionButton?.state == .on { onSuppress?() }
             completion()
@@ -319,32 +335,32 @@ extension BrowserManager: AlertPresenter {
     }
 
     func presentConfirm(
-        message: String, host: String, over webView: WKWebView,
+        message: String, host: String, over view: NSView,
         onSuppress: (() -> Void)?, completion: @escaping (Bool) -> Void
     ) {
         let alert = pageDialog(
             host: host, fallbackTitle: "JavaScript Confirm", message: message, suppressible: onSuppress != nil)
         alert.addButton(withTitle: "Cancel")
-        guard let window = webView.window else { return completion(false) }
+        guard let window = view.window else { return completion(false) }
         alert.beginSheetModal(for: window) {
             if alert.suppressionButton?.state == .on { onSuppress?() }
             completion($0 == .alertFirstButtonReturn)
         }
     }
 
-    func presentAppOpen(message: String, host: String, over webView: WKWebView, completion: @escaping (AppOpenAnswer) -> Void) {
+    func presentAppOpen(message: String, host: String, over view: NSView, completion: @escaping (AppOpenAnswer) -> Void) {
         let alert = pageDialog(host: host, fallbackTitle: "Open Another App", message: message, suppressible: false)
         alert.buttons.first?.title = "Open"
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Never for This Site")
-        guard let window = webView.window else { return completion(.cancel) }
+        guard let window = view.window else { return completion(.cancel) }
         alert.beginSheetModal(for: window) {
             completion($0 == .alertFirstButtonReturn ? .open : $0 == .alertThirdButtonReturn ? .never : .cancel)
         }
     }
 
     func presentQuestion(
-        _ question: String, detail: String, allowTitle: String, denyTitle: String, over webView: WKWebView,
+        _ question: String, detail: String, allowTitle: String, denyTitle: String, over view: NSView,
         completion: @escaping (Bool) -> Void
     ) {
         let alert = VegaAlert()
@@ -352,12 +368,12 @@ extension BrowserManager: AlertPresenter {
         alert.informativeText = detail
         alert.addButton(withTitle: allowTitle)
         alert.addButton(withTitle: denyTitle)
-        guard let window = webView.window else { return completion(false) }
+        guard let window = view.window else { return completion(false) }
         alert.beginSheetModal(for: window) { completion($0 == .alertFirstButtonReturn) }
     }
 
     func presentPrompt(
-        prompt: String, defaultText: String?, host: String, over webView: WKWebView,
+        prompt: String, defaultText: String?, host: String, over view: NSView,
         onSuppress: (() -> Void)?, completion: @escaping (String?) -> Void
     ) {
         let alert = pageDialog(
@@ -366,7 +382,7 @@ extension BrowserManager: AlertPresenter {
         let textField = VegaDialogField(frame: NSRect(x: 0, y: 0, width: 328, height: 32))
         textField.stringValue = defaultText ?? ""
         alert.accessoryView = textField
-        guard let window = webView.window else { return completion(nil) }
+        guard let window = view.window else { return completion(nil) }
         alert.beginSheetModal(for: window) {
             if alert.suppressionButton?.state == .on { onSuppress?() }
             completion($0 == .alertFirstButtonReturn ? textField.stringValue : nil)
@@ -374,7 +390,7 @@ extension BrowserManager: AlertPresenter {
     }
 
     func presentOpenPanel(
-        allowsMultipleSelection: Bool, allowsDirectories: Bool, over webView: WKWebView,
+        allowsMultipleSelection: Bool, allowsDirectories: Bool, over view: NSView,
         completion: @escaping ([URL]?) -> Void
     ) {
         let openPanel = NSOpenPanel()
@@ -388,7 +404,7 @@ extension BrowserManager: AlertPresenter {
             let finish: (NSApplication.ModalResponse) -> Void = { response in
                 completion(response == .OK ? openPanel.urls : nil)
             }
-            if let window = webView.window {
+            if let window = view.window {
                 openPanel.beginSheetModal(for: window, completionHandler: finish)
             } else {
                 openPanel.begin(completionHandler: finish)

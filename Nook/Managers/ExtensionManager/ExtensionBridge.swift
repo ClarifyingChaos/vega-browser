@@ -174,6 +174,8 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
 
     private var tabs: TabsController { browserManager.tabs }
     private var session: PageSession? { detached ?? tabs.session(for: itemID) }
+    /// Nil for a WebKit page and in a private window, where Chromium runs no extensions.
+    var chromiumPage: ChromiumTabPage? { isPrivate ? nil : session?.chromium as? ChromiumTabPage }
 
     /// The page while it is still a Peek or mini window page; nil once adopted as a tab.
     var detached: PageSession? { detachedPage.flatMap { $0.isDetached ? $0 : nil } }

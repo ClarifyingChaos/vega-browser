@@ -77,6 +77,7 @@ public final class NookSettingsService {
     private let lookupEnabledKey = "settings.lookupEnabled"
     private let autoPictureInPictureKey = "settings.autoPictureInPicture"
     private let nestTabsFromLinksKey = "settings.nestTabsFromLinks"
+    private let chromiumForAllSitesKey = "settings.chromiumForAllSites"
     private let sponsorBlockEnabledKey = "settings.sponsorBlockEnabled"
     private let sponsorBlockCategoryOptionsKey = "settings.sponsorBlockCategoryOptions"
     private let externalLinksInMiniWindowKey = "settings.externalLinksInMiniWindow"
@@ -596,6 +597,11 @@ public final class NookSettingsService {
     }
 
     /// A tab opened from a link sits under the page that opened it.
+    /// FORK: every site loads in Chromium (Settings › General › Web engine); a site's own choice still wins.
+    public var chromiumForAllSites: Bool {
+        didSet { userDefaults.set(chromiumForAllSites, forKey: chromiumForAllSitesKey) }
+    }
+
     public var nestTabsFromLinks: Bool {
         didSet {
             userDefaults.set(nestTabsFromLinks, forKey: nestTabsFromLinksKey)
@@ -871,6 +877,7 @@ public final class NookSettingsService {
         self.lookupEnabled = userDefaults.bool(forKey: lookupEnabledKey)
         self.autoPictureInPicture = userDefaults.bool(forKey: autoPictureInPictureKey)
         self.nestTabsFromLinks = userDefaults.bool(forKey: nestTabsFromLinksKey)
+        self.chromiumForAllSites = userDefaults.bool(forKey: chromiumForAllSitesKey)
         self.sponsorBlockEnabled = userDefaults.bool(forKey: sponsorBlockEnabledKey)
         if let sbData = userDefaults.data(forKey: sponsorBlockCategoryOptionsKey),
            let sbDecoded = try? JSONDecoder().decode([String: String].self, from: sbData) {

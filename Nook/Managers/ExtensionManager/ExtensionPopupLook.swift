@@ -17,7 +17,7 @@ import NookWeb
 @MainActor
 enum ExtensionPopupLook {
     /// Dresses a popover already on screen. `anchor` is its button, on screen.
-    static func apply(to popover: NSPopover, webView: WKWebView, anchor: CGRect, fill: Color) {
+    static func apply(to popover: NSPopover, webView: NSView, anchor: CGRect, fill: Color) {
         guard let frame = webView.superview, let window = frame.window else { return }
         frame.subviews.compactMap { $0 as? Backing }.forEach { $0.removeFromSuperview() }
         // The system's glass sits beside the web view in the popover's frame.
@@ -30,7 +30,7 @@ enum ExtensionPopupLook {
         webView.layer?.cornerRadius = NookDesign.Tab.radius
         webView.layer?.cornerCurve = .continuous
         webView.layer?.masksToBounds = true
-        dress(webView)
+        if let webView = webView as? WKWebView { dress(webView) }
         DispatchQueue.main.async { [weak backing] in backing?.pad() }
         window.invalidateShadow()
     }
@@ -43,7 +43,7 @@ enum ExtensionPopupLook {
         }
     }
 
-    private static let script = """
+    static let script = """
     const root = document.documentElement, body = document.body || root;
     const clear = e => { const s = getComputedStyle(e); return s.backgroundImage === 'none' && /rgba\\(.*, 0\\)$|^transparent$/.test(s.backgroundColor); };
     if (!clear(root) || !clear(body)) return false;
@@ -87,7 +87,7 @@ enum ExtensionPopupLook {
         /// Grows the popover round the page's own size, so the page keeps that size inside the padding.
         func pad() {
             guard let popover, let webView, let frame = webView.superview, popover.contentSize != padded, rounds < 12 else { return }
-            rounds += 1
+            if webView is WKWebView { rounds += 1 }  // A Chromium page's size is its content's own.
             let page = popover.contentSize
             padded = CGSize(width: page.width + 2 * Self.padding, height: page.height + 2 * Self.padding)
             popover.contentSize = padded

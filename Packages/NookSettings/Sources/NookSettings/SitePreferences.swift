@@ -3,7 +3,7 @@
 //  SitePreferences.swift
 //  NookSettings
 //
-//  FORK: per-site settings kept by host: JavaScript, mobile site, automatic Picture-in-Picture.
+//  FORK: per-site settings kept by host: JavaScript, mobile site, automatic Picture-in-Picture, Chromium.
 //  A missing value means "use the app's default", so a site only stores what was changed.
 //
 
@@ -28,6 +28,8 @@ public struct SitePrefs: Codable, Equatable, Sendable {
     public var opensApps: Bool?
     /// False hides the unread count on the site's favourite.
     public var unreadBadge: Bool?
+    /// True loads the site in Chromium instead of WebKit.
+    public var chromium: Bool?
 
     public init(javaScript: Bool? = nil, mobileSite: Bool? = nil, autoPiP: Bool? = nil, allowsPopups: Bool? = nil, autoplay: SiteAutoplay? = nil,
                 forgetOnClose: Bool? = nil) {
@@ -41,7 +43,7 @@ public struct SitePrefs: Codable, Equatable, Sendable {
 
     public var isDefault: Bool {
         javaScript == nil && mobileSite == nil && autoPiP == nil && allowsPopups == nil && autoplay == nil && forgetOnClose == nil
-            && opensApps == nil && unreadBadge == nil
+            && opensApps == nil && unreadBadge == nil && chromium == nil
     }
 }
 

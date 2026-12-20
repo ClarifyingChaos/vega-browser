@@ -123,8 +123,8 @@ extension BrowserModel: PageSessionDelegate {
 // MARK: - AlertPresenter
 
 extension BrowserModel: AlertPresenter {
-    private func present(_ alert: UIAlertController, over webView: WKWebView, cancel: @escaping () -> Void) {
-        guard let root = webView.window?.rootViewController else { return cancel() }
+    private func present(_ alert: UIAlertController, over view: UIView, cancel: @escaping () -> Void) {
+        guard let root = view.window?.rootViewController else { return cancel() }
         var top = root
         while let next = top.presentedViewController { top = next }
         top.present(alert, animated: true)
@@ -147,26 +147,26 @@ extension BrowserModel: AlertPresenter {
     }
 
     func presentAlert(
-        message: String, host: String, over webView: WKWebView,
+        message: String, host: String, over view: UIView,
         onSuppress: (() -> Void)?, completion: @escaping () -> Void
     ) {
         let alert = pageDialog(host: host, message: message, onSuppress: onSuppress, dismissed: completion)
         alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completion() })
-        present(alert, over: webView, cancel: completion)
+        present(alert, over: view, cancel: completion)
     }
 
     func presentConfirm(
-        message: String, host: String, over webView: WKWebView,
+        message: String, host: String, over view: UIView,
         onSuppress: (() -> Void)?, completion: @escaping (Bool) -> Void
     ) {
         let alert = pageDialog(host: host, message: message, onSuppress: onSuppress) { completion(false) }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completion(false) })
         alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completion(true) })
-        present(alert, over: webView) { completion(false) }
+        present(alert, over: view) { completion(false) }
     }
 
     func presentPrompt(
-        prompt: String, defaultText: String?, host: String, over webView: WKWebView,
+        prompt: String, defaultText: String?, host: String, over view: UIView,
         onSuppress: (() -> Void)?, completion: @escaping (String?) -> Void
     ) {
         let alert = pageDialog(host: host, message: prompt, onSuppress: onSuppress) { completion(nil) }
@@ -175,11 +175,11 @@ extension BrowserModel: AlertPresenter {
         alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak alert] _ in
             completion(alert?.textFields?.first?.text)
         })
-        present(alert, over: webView) { completion(nil) }
+        present(alert, over: view) { completion(nil) }
     }
 
     func presentOpenPanel(
-        allowsMultipleSelection: Bool, allowsDirectories: Bool, over webView: WKWebView,
+        allowsMultipleSelection: Bool, allowsDirectories: Bool, over view: UIView,
         completion: @escaping ([URL]?) -> Void
     ) {
         completion(nil)   // ponytail: UIDocumentPickerViewController arrives with downloads

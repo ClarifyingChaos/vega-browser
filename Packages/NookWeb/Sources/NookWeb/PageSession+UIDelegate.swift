@@ -14,21 +14,14 @@ import NookSettings
 import NookTweaks
 extension PageSession {
     func isLikelyOAuthOrExternalWindow(url: URL, windowFeatures: WKWindowFeatures) -> Bool {
-        if OAuthDetector.isLikelyOAuthPopupURL(url) { return true }
+        let sized = (windowFeatures.width?.doubleValue ?? 0) > 0 && (windowFeatures.height?.doubleValue ?? 0) > 0
+        return isLikelyOAuthOrExternalWindow(url: url, sized: sized)
+    }
 
-        // If the popup has explicit dimensions AND is cross-origin, it's likely a sign-in window.
-        // Same-origin popups with dimensions (e.g. log viewers, help windows) should open normally.
-        if let width = windowFeatures.width, let height = windowFeatures.height,
-            width.doubleValue > 0 && height.doubleValue > 0
-        {
-            let currentHost = self.url.host?.lowercased()
-            let popupHost = url.host?.lowercased()
-            if currentHost != popupHost {
-                return true
-            }
-        }
-
-        return false
+    /// A sign-in window: by its address, or opened at a size on another site. Same-site sized pop-ups (log viewers,
+    /// help windows) open normally.
+    func isLikelyOAuthOrExternalWindow(url: URL, sized: Bool) -> Bool {
+        OAuthDetector.isLikelyOAuthPopupURL(url) || (sized && self.url.host?.lowercased() != url.host?.lowercased())
     }
 
     // MARK: - Peek Detection

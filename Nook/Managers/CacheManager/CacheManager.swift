@@ -51,7 +51,9 @@ class CacheManager: ObservableObject {
 
     /// Removes everything a store holds for the site `host` belongs to.
     static func clearSiteData(host: String, in store: WKWebsiteDataStore) async {
+        let sites = await siteRecords(host: host, in: store).map(\.displayName)
         await remove(WKWebsiteDataStore.allWebsiteDataTypes(), host: host, in: store)
+        await ChromiumEngine.shared.forget(sites: Array(Set(sites + [host.lowercased()])))
     }
 
     private static func remove(_ types: Set<String>, host: String, in store: WKWebsiteDataStore) async {

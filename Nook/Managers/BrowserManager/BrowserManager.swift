@@ -18,6 +18,7 @@ import WebKit
 import NookBlocker
 import NookDesign
 import NookSettings
+import NookUI
 import NookTweaks
 import NookWeb
 
@@ -492,6 +493,28 @@ class BrowserManager: ObservableObject {
         self.tabs.sessionDelegate = self
         self.tabs.tabEvents = self
         self.tabs.alerts = self
+        ChromiumEngine.shared.install(tabs: tabs)
+        ChromiumEngine.shared.blocks = { [weak self] session, host in self?.contentBlockerManager.blocks(in: session, host: host) ?? false }
+        ChromiumEngine.shared.forAllSites = { [weak self] in self?.nookSettings?.chromiumForAllSites == true }
+        SettingsGeneralTab.chromiumStatus = {
+            guard ChromiumEngine.shared.isAvailable else { return nil }
+            return ChromiumEngine.shared.version.map { "Installed · " + $0.split(separator: ".").prefix(2).joined(separator: ".") } ?? "Installed"
+        }
+        SettingsGeneralTab.getChromium = { ChromiumDownload.shared.get(over: nil, then: $0) }
+        ChromiumEngine.shared.savedZoom = { [weak self] in self?.zoomManager.savedZoom(for: $0, isPrivate: $1) ?? 1 }
+        ChromiumEngine.shared.openInNewWindow = { [weak self] url, session, incognito in
+            if incognito { self?.createIncognitoWindow(opening: url) } else { self?.openInNewWindow(url, from: session) }
+        }
+        ChromiumEngine.shared.showTab = { [weak self] session in
+            guard let self, let window = tabs.window(for: session) ?? windowRegistry.mostRecentRegularWindow else { return }
+            tabs.select(session.itemID, in: window)
+            activateBrowserWindow(window)
+        }
+        ChromiumEngine.shared.frontWindow = { [weak self] session in
+            guard let self, let window = tabs.window(for: session) else { return nil }
+            activateBrowserWindow(window)
+            return window.window
+        }
         // FORK: the app's one notification delegate from the start, so a site's notification can bring its tab forward.
         UNUserNotificationCenter.current().delegate = ExtensionNotificationCenter.shared
         WebNotificationCenter.shared.open = { [weak self] itemID in
@@ -1189,9 +1212,18 @@ class BrowserManager: ObservableObject {
 
     // MARK: - Incognito Window
 
+    /// Opens `url` in a new regular window on `session`'s space (a link's Open in New Window, in WebKit or Chromium).
+    func openInNewWindow(_ url: URL, from session: PageSession?) {
+        guard let spaceID = session.flatMap({ tabs.window(for: $0) })?.spaceID, let window = createNewWindow() else { return }
+        tabs.setSpace(spaceID, in: window)
+        if let id = tabs.open(url: url, in: window, placement: .newTab), let opener = session?.itemID {
+            tabs.inheritGuard(id, from: opener)
+        }
+    }
+
     /// Create a new incognito/private browsing window
     @discardableResult
-    func createIncognitoWindow() -> BrowserWindowState? {
+    func createIncognitoWindow(opening url: URL = TabsController.homeURL) -> BrowserWindowState? {
         guard let windowRegistry = windowRegistry,
               let webViewCoordinator = webViewCoordinator else {
             #if DEBUG
@@ -1213,7 +1245,7 @@ class BrowserManager: ObservableObject {
         if let theme = windowRegistry.activeWindow?.spaceID.flatMap({ tabs.space($0) })?.chromeTheme, let id = windowState.spaceID {
             tabs.setTheme(theme, forSpace: id)
         }
-        tabs.open(url: TabsController.homeURL, in: windowState, placement: .newTab)
+        tabs.open(url: url, in: windowState, placement: .newTab)
 
         let newWindow = makeBrowserNSWindow(title: "Private - Vega")
         let contentView = windowContent(ContentView(windowState: windowState), windowRegistry: windowRegistry, webViewCoordinator: webViewCoordinator)

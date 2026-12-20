@@ -22,6 +22,7 @@ enum WebContextMenuItem {
 
     case linkOpenInNewTab
     case linkOpenInNewWindow
+    case linkOpenInIncognito
     case linkOpenInSplitView
     case linkSaveAs
     case linkCopy
@@ -68,7 +69,7 @@ enum WebContextMenuItem {
     private static func section(for payload: WebContextMenuPayload) -> [WebContextMenuItem] {
         switch payload {
         case .link:
-            return [.linkOpenInNewTab, .linkOpenInNewWindow, .linkOpenInSplitView, .separator, .linkSaveAs, .linkCopy]
+            return [.linkOpenInNewTab, .linkOpenInNewWindow, .linkOpenInIncognito, .linkOpenInSplitView, .separator, .linkSaveAs, .linkCopy]
         case .image:
             return [.imageOpenInNewTab, .separator, .imageSaveToDownloads, .imageSaveAs, .separator, .imageCopyAddress, .systemImageCopy]
         case .textSelection:
@@ -146,12 +147,16 @@ enum WebContextMenuItem {
         case .pageForward: return "Forward"
         case .pageReload: return "Reload Page"
         case .pageCopyAddress: return "Copy Page Address"
-        case .pageTranslate: return webView.owningSession?.isTranslated == true ? "Show Original" : "Translate Page"
+        // shortcut: Translate and View Source are WebKit's; a Chromium page leaves them out until it has its own.
+        case .pageTranslate:
+            if webView.owningSession?.chromium != nil { return nil }
+            return webView.owningSession?.isTranslated == true ? "Show Original" : "Translate Page"
         case .pagePrint: return "Print…"
-        case .pageViewSource: return "View Page Source"
+        case .pageViewSource: return webView.owningSession?.chromium != nil ? nil : "View Page Source"
         case .linkOpenInNewTab: return "Open Link in New Tab"
         // A new window is a regular one, so a private page leaves it out.
         case .linkOpenInNewWindow: return webView.owningSession?.isPrivate == true ? nil : "Open Link in New Window"
+        case .linkOpenInIncognito: return "Open Link in Incognito Window"
         case .linkOpenInSplitView: return "Open Link in Split View"
         case .linkSaveAs: return "Save Link As…"
         case .linkCopy: return "Copy Link"
@@ -180,7 +185,9 @@ enum WebContextMenuItem {
     private func isEnabled(context: FocusableWKWebView) -> Bool {
         switch self {
         case .pageBack: return context.canGoBack || context.owningSession?.canGoBackOrReturn == true
-        case .pageForward: return context.canGoForward
+        case .pageForward:
+            guard let session = context.owningSession, session.chromium != nil else { return context.canGoForward }
+            return session.canGoForward
         case .pageTranslate: return context.owningSession?.canTranslate == true
         default: return true
         }
@@ -192,11 +199,11 @@ enum WebContextMenuItem {
         case .pageBack:
             if let session = webView.owningSession { session.goBack(in: webView) } else { webView.goBack() }
         case .pageForward:
-            webView.goForward()
+            if let session = webView.owningSession, session.chromium != nil { session.goForward() } else { webView.goForward() }
         case .pageTranslate:
             webView.owningSession?.toggleTranslation()
         case .pageReload:
-            webView.reload()
+            if let session = webView.owningSession, session.chromium != nil { session.refresh() } else { webView.reload() }
         case .pageCopyAddress:
             if let url = payload.pageURL ?? webView.owningSession?.url { webView.copyAddress(url, toast: "Copied Current URL") }
         case .linkOpenInNewTab:
@@ -204,12 +211,16 @@ enum WebContextMenuItem {
                 webView.openLinkInNewTab(url)
             }
         case .pagePrint:
-            webView.nookPrint()
+            if let chromium = webView.owningSession?.chromium { chromium.print() } else { webView.nookPrint() }
         case .pageViewSource:
             webView.showPageSource()
         case .linkOpenInNewWindow:
             if let url = payload.linkURL {
                 webView.openLinkInNewWindow(url)
+            }
+        case .linkOpenInIncognito:
+            if let url = payload.linkURL {
+                webView.openLinkInIncognito(url)
             }
         case .linkOpenInSplitView:
             if let url = payload.linkURL {
@@ -326,16 +337,14 @@ extension FocusableWKWebView {
 
     /// Opens `url` in a new regular window on the page's space.
     func openLinkInNewWindow(_ url: URL) {
-        guard mayOpenLink(url), let browserManager,
-              let spaceID = owningSession.flatMap({ browserManager.tabs.window(for: $0) })?.spaceID,
-              let window = browserManager.createNewWindow() else {
-            return
-        }
+        guard mayOpenLink(url) else { return }
+        browserManager?.openInNewWindow(url, from: owningSession)
+    }
 
-        browserManager.tabs.setSpace(spaceID, in: window)
-        if let id = browserManager.tabs.open(url: url, in: window, placement: .newTab), let opener = owningSession?.itemID {
-            browserManager.tabs.inheritGuard(id, from: opener)
-        }
+    /// Opens `url` in a new incognito window.
+    func openLinkInIncognito(_ url: URL) {
+        guard mayOpenLink(url) else { return }
+        browserManager?.createIncognitoWindow(opening: url)
     }
 
     /// Opens `url` as a trail child and pairs it with the window's selection.

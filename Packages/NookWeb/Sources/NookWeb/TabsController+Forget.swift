@@ -13,6 +13,13 @@ import NookTabsCore
 import WebKit
 
 extension TabsController {
+    /// Set by the app: forgets these sites (nil: every site) in Chromium's profiles too, and waits until it has.
+    @MainActor public static var forgetInChromium: (([String]?) async -> Void)?
+    /// Set by the app: deletes a deleted space's profile data in Chromium.
+    @MainActor public static var dropInChromium: ((UUID) async -> Void)?
+    /// Set by the app: a private window closed, so its in-memory Chromium profile goes.
+    @MainActor public static var dropPrivateInChromium: ((UUID) -> Void)?
+
     /// Long enough for Reopen Closed Tab to bring a page back still signed in.
     static let forgetDelay: Duration = .seconds(30)
 
@@ -43,15 +50,21 @@ extension TabsController {
         guard !marked.isEmpty else { return }
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
         let profiles = allSpaceProfiles
+        var forgotten: Set<String> = []
         for store in profiles.map(\.dataStore) + [.default()] {
             let records = await store.dataRecords(ofTypes: types)
             // Read after the wait above: a tab opened in the meantime keeps its site.
             let open = evenOpen ? [] : openHosts
             let gone = records.filter { ForgetSites.forgets(record: $0.displayName, marked: marked, openHosts: open) }
+            forgotten.formUnion(gone.map(\.displayName))
             guard !gone.isEmpty else { continue }
             await store.removeData(ofTypes: types, for: gone)
             // The saved copy of session cookies follows at once, or a quit would bring them back at the next launch.
             await profiles.first { $0.dataStore === store }?.saveSessionCookiesNow()
         }
+        // Chromium's copies too, and a marked site only Chromium kept (WebKit has no record of it).
+        let open = evenOpen ? [] : openHosts
+        forgotten.formUnion(marked.filter { site in !open.contains { $0 == site || $0.hasSuffix("." + site) } })
+        if !forgotten.isEmpty { await Self.forgetInChromium?(forgotten.sorted()) }
     }
 }

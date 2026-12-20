@@ -103,6 +103,9 @@ public final class BlockerEngine {
 
     /// The parsed engine, saved so a launch with unchanged lists skips the parse (0.3 s).
     /// One file: a 32-byte key, then `Engine::serialize` bytes.
+    /// FORK: where the engine is saved, which Vega's Chromium helper loads to block in Chromium pages.
+    public nonisolated static var savedFile: URL { cacheFile }
+
     nonisolated private static var cacheFile: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return appSupport.appendingPathComponent("\(Bundle.main.bundleIdentifier ?? "Nook")/ContentBlocker/Cache/engine.dat")

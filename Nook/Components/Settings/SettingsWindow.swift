@@ -175,6 +175,7 @@ enum SettingsSubPane: Hashable {
     case cookies
     case cache
     case sitePermissions
+    case chromiumSites
 
     @MainActor @ViewBuilder
     func view(_ browserManager: BrowserManager) -> some View {
@@ -189,6 +190,13 @@ enum SettingsSubPane: Hashable {
                     .padding(.top, NookDesign.Spacing.xl)
                 // Or the page scrolls up under the button.
                 SitePermissionsView().clipped()
+            }
+        case .chromiumSites:
+            VStack(alignment: .leading, spacing: 0) {
+                SettingsBackButton()
+                    .padding(.leading, VegaFormStyle.pageMargin)
+                    .padding(.top, NookDesign.Spacing.xl)
+                ChromiumSitesView().clipped()
             }
         }
     }
@@ -218,6 +226,9 @@ private struct SettingsDetailPane: View {
                 }
             }
             .environment(\.showSettingsSubPane) { path.append($0) }
+            .onReceive(NotificationCenter.default.publisher(for: .vegaShowChromiumSites)) { _ in
+                if tab == .general { path.append(.chromiumSites) }
+            }
             // FORK: AppKit focuses a page's first text field, all of it selected, so the next keys
             // typed replaced a space's name. Nothing takes focus until it is clicked, as in System Settings.
             .task(id: tab) {

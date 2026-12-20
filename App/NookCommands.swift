@@ -186,7 +186,9 @@ struct NookCommands: Commands {
     @CommandsBuilder private var editMenu: some Commands {
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") {
-                if KeyboardShortcutManager.textHasFocus, NSApp.keyWindow?.firstResponder?.undoManager?.canUndo == true {
+                // A Chromium page keeps its edits in the helper, so its Undo always goes to the page.
+                let responder = NSApp.keyWindow?.firstResponder
+                if KeyboardShortcutManager.textHasFocus, responder is ChromiumPageView || responder?.undoManager?.canUndo == true {
                     NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
                 } else if let window {
                     browserManager.tabs.undoLast(in: window)
@@ -553,6 +555,7 @@ struct NookCommands: Commands {
                     for dataStore in dataStores {
                         await dataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
                     }
+                    await ChromiumEngine.shared.forget(sites: nil)
                 }
             }
         }

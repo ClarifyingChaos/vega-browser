@@ -117,6 +117,9 @@ public final class ContentBlockerManager: NSObject {
         !isEnabled || isSiteExempt(session, host: host)
     }
 
+    /// FORK: whether the blocker applies to a page on `host` (a Chromium page, whose web view is not the one shown).
+    public func blocks(in session: any BlockablePage, host: String?) -> Bool { !isExempt(session, host: host) }
+
     public func shouldApplyBlocking(to session: any BlockablePage) -> Bool {
         !isExempt(session, host: session.webView?.url?.host)
     }

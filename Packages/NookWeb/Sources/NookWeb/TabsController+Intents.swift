@@ -851,7 +851,10 @@ extension TabsController {
            !tree.orderedSpaces.contains(where: { tree.dataStoreID(for: $0.id) == profile.id }) {
             // Its cookies and logins go with it, since no other space uses this data store.
             forgetProfile(profile.id)
-            Task { await profile.clearAllData() }
+            Task {
+                await profile.clearAllData()
+                await Self.dropInChromium?(profile.id)
+            }
             // The Agent space may have borrowed its logins from this one.
             if let agent = agentSpaceID { unloadPagesOnWrongDataStore(items(inSpace: agent).map(\.id)) }
         }

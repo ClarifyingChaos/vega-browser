@@ -51,6 +51,8 @@ public class Download: Identifiable {
     var download: WKDownload?
     /// FORK: what WebKit needs to carry on a paused download where it stopped.
     @ObservationIgnored var resumeData: Data?
+    /// FORK: a Chromium page's download: tells Chromium to "cancel", "pause" or "resume" it.
+    @ObservationIgnored var chromium: ((String) -> Void)?
     let originalURL: URL
     let suggestedFilename: String
     let destinationPreference: DestinationPreference
@@ -365,10 +367,11 @@ public class DownloadManager: NSObject {
         })
     }
 
-    /// The hover card's peek: running first, then finished downloads, captures and screenshots, then failed, newest first, four at most.
+    /// The hover card's peek: running and paused first (a paused one's Resume is there), then finished downloads,
+    /// captures and screenshots, then failed, newest first, four at most.
     var recentDownloads: [Download] {
         let newestFirst = allDownloads.filter { !ProfileLock.shared.isLocked($0.origin.profileID) }
-        let ranked = newestFirst.filter { $0.state == .downloading || $0.state == .pending }
+        let ranked = newestFirst.filter { $0.state == .downloading || $0.state == .pending || $0.state == .paused }
             + recentFiles(newestFirst.filter { $0.state == .completed })
             + newestFirst.filter { $0.state == .failed }
         return Array(ranked.prefix(4))
@@ -455,7 +458,12 @@ public class DownloadManager: NSObject {
     /// FORK: stops a download and keeps what WebKit needs to continue it later. A site that does not support
     /// ranges gives no resume data; the download is then paused but starts over when resumed.
     func pauseDownload(_ id: UUID) {
-        guard let download = downloads[id], download.state == .downloading, let wk = download.download else { return }
+        guard let download = downloads[id], download.state == .downloading else { return }
+        if let chromium = download.chromium {
+            updateDownloadState(id, state: .paused)
+            return chromium("pause")
+        }
+        guard let wk = download.download else { return }
         downloadDelegates[id]?.stopProgressObservation()
         updateDownloadState(id, state: .paused)
         wk.cancel { data in
@@ -465,6 +473,10 @@ public class DownloadManager: NSObject {
 
     func resumeDownload(_ id: UUID) {
         guard let download = downloads[id], download.state == .paused else { return }
+        if let chromium = download.chromium {
+            updateDownloadState(id, state: .downloading)
+            return chromium("resume")
+        }
         guard let webView = resumeWebView(download.origin) else {
             // A private window's data went with the window; there is nothing to resume it in.
             updateDownloadState(id, state: .failed, error: NSError(domain: "Vega", code: 2,
@@ -495,6 +507,44 @@ public class DownloadManager: NSObject {
         updateDownloadState(id, state: .cancelled)
         download.resumeData = nil
         download.download?.cancel()
+        download.chromium?("cancel")
+    }
+
+    /// FORK: a Chromium page's download. Vega picks its file as for WebKit's (folder, name rules, Ask each time);
+    /// Chromium writes it and reports through `chromiumUpdated`. `control` gives Chromium the file (nil: cancel) or an action.
+    func addChromiumDownload(url: URL, suggestedFilename: String, mimeType: String, expectedLength: Int64, origin: DownloadOrigin,
+                             window: NSWindow?, control: @escaping (_ action: String, _ file: URL?) -> Void) -> Download {
+        let model = Download(download: nil, originalURL: url, suggestedFilename: suggestedFilename, origin: origin)
+        model.chromium = { control($0, nil) }
+        model.sourceWindow = window
+        model.launchPoint = window?.mouseLocationOutsideOfEventStream
+        let delegate = DownloadDelegate(downloadManager: self, download: model, wkDownload: nil)
+        downloads[model.id] = model
+        downloadDelegates[model.id] = delegate
+        let response = URLResponse(url: url, mimeType: mimeType.isEmpty ? nil : mimeType,
+                                   expectedContentLength: Int(expectedLength), textEncodingName: nil)
+        delegate.decide(response: response, suggestedFilename: suggestedFilename) { control("save", $0) }
+        return model
+    }
+
+    /// FORK: what Chromium reports on its download: "progress", "paused", "complete", "canceled" or "failed".
+    func chromiumUpdated(_ id: UUID, state: String, received: Int64, total: Int64) {
+        guard let download = downloads[id] else { return }
+        let size = total > 0 ? total : nil
+        switch state {
+        case "complete":
+            updateDownloadProgress(id, progress: 1, downloadedBytes: received, fileSize: size)
+            if let file = download.destinationURL { Self.setQuarantineAttribute(on: file) }
+            updateDownloadState(id, state: .completed)
+        case "canceled": updateDownloadState(id, state: .cancelled)
+        case "failed":
+            updateDownloadState(id, state: .failed, error: NSError(domain: "Vega", code: 3,
+                userInfo: [NSLocalizedDescriptionKey: "The download stopped before it finished."]))
+        case "progress":
+            updateDownloadProgress(id, progress: size.map { min(1, Double(received) / Double($0)) } ?? 0,
+                                   downloadedBytes: received, fileSize: size)
+        default: break  // Paused: Vega already shows it, from the person's own pause.
+        }
     }
 
     // MARK: - Download Updates
@@ -531,7 +581,9 @@ public class DownloadManager: NSObject {
             return
         }
 
-        guard download.state == .pending || download.state == .downloading else { return }
+        // A paused download goes on, or is cancelled; before, it stayed "Paused" for good.
+        guard download.state == .pending || download.state == .downloading
+            || (download.state == .paused && state != .completed) else { return }
         let started = download.state == .pending && state == .downloading
         download.state = state
         download.error = error
@@ -684,7 +736,8 @@ public class DownloadManager: NSObject {
 private class DownloadDelegate: NSObject, WKDownloadDelegate {
     weak var downloadManager: DownloadManager?
     let download: Download
-    private let wkDownload: WKDownload
+    /// Nil for a Chromium download: Chromium writes the file and reports its progress.
+    private let wkDownload: WKDownload?
     private var progressObservations: [NSKeyValueObservation] = []
     private var lastPublish: ContinuousClock.Instant?
     private var trailingPublish: Task<Void, Never>?
@@ -692,7 +745,7 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
     /// WebKit asked where to save it: from here on the download is waiting on a person or making progress.
     private var destinationAsked = false
 
-    init(downloadManager: DownloadManager, download: Download, wkDownload: WKDownload, resumed: Bool = false) {
+    init(downloadManager: DownloadManager, download: Download, wkDownload: WKDownload?, resumed: Bool = false) {
         self.downloadManager = downloadManager
         self.download = download
         self.wkDownload = wkDownload
@@ -709,7 +762,8 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(60))
             guard let self, !self.destinationAsked, self.download.state == .pending else { return }
-            self.wkDownload.cancel { _ in }
+            self.wkDownload?.cancel { _ in }
+            self.download.chromium?("cancel")
             self.downloadManager?.updateDownloadState(self.download.id, state: .failed,
                 error: NSError(domain: "Vega", code: 1, userInfo: [NSLocalizedDescriptionKey: "The site never sent this file."]))
         }
@@ -735,9 +789,17 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
             case .proceed(let url):
                 completionHandler(url)
             case .cancel:
-                self.wkDownload.cancel()
+                self.wkDownload?.cancel()
                 completionHandler(nil)
             }
+        }
+    }
+
+    /// FORK: a Chromium download asks where its file goes, as WebKit's does; nil cancels it.
+    func decide(response: URLResponse, suggestedFilename: String, completion: @escaping (URL?) -> Void) {
+        destinationAsked = true
+        decideDestination(response: response, suggestedFilename: suggestedFilename) {
+            if case .proceed(let file) = $0 { completion(file) } else { completion(nil) }
         }
     }
 
@@ -845,7 +907,7 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
 
     private func startProgressObservation() {
         stopProgressObservation()
-        let progress = wkDownload.progress
+        guard let progress = wkDownload?.progress else { return }
         // Progress is KVO-compliant; WebKit supplies byte counts without disk polling.
         progressObservations = [
             progress.observe(\.completedUnitCount, options: [.initial, .new]) { [weak self] _, _ in
@@ -883,8 +945,7 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
     }
 
     private func publishProgress() {
-        guard download.state == .downloading else { return }
-        let progress = wkDownload.progress
+        guard download.state == .downloading, let progress = wkDownload?.progress else { return }
         let completed = max(0, progress.completedUnitCount)
         let total = progress.totalUnitCount > 0 ? progress.totalUnitCount : download.fileSize
         let fraction = total.flatMap { $0 > 0 ? min(1, Double(completed) / Double($0)) : nil } ?? 0

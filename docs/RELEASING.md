@@ -18,6 +18,14 @@ Run it from a clean `main`. It:
 
 Release notes: add a `## Vega X.Y.Z` section to `VEGA_CHANGELOG.md` before releasing and the script uses it; `RELEASE_NOTES=notes.md` overrides it, and with neither GitHub writes notes from the commits.
 
+## Vega Chromium
+
+Vega downloads its Chromium helper (`Chromium/`) the first time someone chooses it, and updates it by itself. It is published apart from Vega, only when it changed:
+
+1. Raise `CFBundleVersion` in `Chromium/Info.plist.in` (updates go by it).
+2. `Chromium/build.sh KIT`, with KIT the unpacked minimal CEF build.
+3. `Chromium/publish.sh OLDEST_VEGA_BUILD --publish`: the oldest Vega build that can use it. It makes a GitHub release and puts the signed `chromium.json` beside the update feed.
+
 ## Keys and accounts
 
 | What | Where | Notes |

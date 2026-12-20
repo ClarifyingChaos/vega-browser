@@ -66,7 +66,7 @@ extension BrowserManager {
             let host = currentTab.url.host
         else { return }
         // Use the WebView that's actually visible in the current window, else the tab's default one.
-        (frontWebView ?? currentTab.webView)?.reloadFromOrigin()
+        if let chromium = currentTab.chromium { chromium.hardReload() } else { (frontWebView ?? currentTab.webView)?.reloadFromOrigin() }
         Task { await cacheManager.clearCache(host: host) }
     }
 
@@ -173,6 +173,7 @@ extension BrowserManager {
             return
         }
 
+        if let chromium = currentTab.chromium { return chromium.showDevTools(at: nil) }
         // `_inspector` is WebKit SPI with no public spelling; the alert covers a WebKit without it.
         let webView = currentTab.activeWebView
         let selector = NSSelectorFromString("_inspector")
@@ -198,6 +199,7 @@ extension BrowserManager {
 
     /// The print panel for the active window's page, a PDF included.
     func printCurrentPage() {
+        if let chromium = frontPage?.chromium { return chromium.print() }
         frontWebView?.nookPrint()
     }
 
@@ -237,27 +239,21 @@ extension BrowserManager {
 
     // MARK: - Zoom Management
 
-    /// Zoom in for the current tab
-    func zoomInCurrentTab() {
-        guard let webView = frontWebView else { return }
+    func zoomInCurrentTab() { zoomFrontPage(.up) }
+    func zoomOutCurrentTab() { zoomFrontPage(.down) }
+    func resetZoomCurrentTab() { zoomFrontPage(nil) }
 
-        zoomManager.zoomIn(for: webView)
-        shouldShowZoomPopup = true
-    }
-
-    /// Zoom out for the current tab
-    func zoomOutCurrentTab() {
-        guard let webView = frontWebView else { return }
-
-        zoomManager.zoomOut(for: webView)
-        shouldShowZoomPopup = true
-    }
-
-    /// Reset zoom to 100% for the current tab
-    func resetZoomCurrentTab() {
-        guard let webView = frontWebView else { return }
-
-        zoomManager.resetZoom(for: webView)
+    /// The front page one step in or out, or back to 100%: the view this window shows, or the Chromium page.
+    private func zoomFrontPage(_ direction: ZoomDirection?) {
+        if let page = frontPage, page.chromium != nil {
+            zoomManager.zoom(page, direction)
+        } else if let webView = frontWebView {
+            switch direction {
+            case .up?: zoomManager.zoomIn(for: webView)
+            case .down?: zoomManager.zoomOut(for: webView)
+            case nil: zoomManager.resetZoom(for: webView)
+            }
+        } else { return }
         shouldShowZoomPopup = true
     }
 
@@ -266,7 +262,7 @@ extension BrowserManager {
     func restoreZoom(on webView: WKWebView) {
         zoomManager.restoreZoom(for: webView)
         // A background tab navigating must not move the readout off the tab being looked at.
-        zoomManager.showZoomLevel(for: tabs.activeWindowSession?.webView)
+        zoomManager.showZoomLevel(for: tabs.activeWindowSession)
     }
 
 }

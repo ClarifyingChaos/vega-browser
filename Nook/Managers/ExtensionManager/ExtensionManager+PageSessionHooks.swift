@@ -57,6 +57,14 @@ extension ExtensionManager {
     /// `popupPopover` would build and load a new popup, hence the weak reference.
     func performAction(_ context: WKWebExtensionContext, for tab: ExtensionTabAdapter?) {
         let tab = tab.flatMap { $0.isPrivate && !context.hasAccessToPrivateData ? nil : $0 }
+        // Over a Chromium page, the copy of it running there.
+        if let page = tab?.chromiumPage, let id = extensionContexts.first(where: { $0.value === context })?.key,
+           let url = ChromiumExtensions.shared.popup(of: id, profile: page.profile) {
+            ChromiumExtensionPopup.open(url, over: page) { [weak self] popover, view in
+                if let button = self?.show(popover, for: id) { self?.dress(popover, page: view, button: button) }
+            }
+            return
+        }
         if let popover = shownPopover, !popover.isShown {
             context.action(for: tab)?.closePopup()
             shownPopover = nil

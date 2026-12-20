@@ -405,7 +405,7 @@ extension PageSession: WKNavigationDelegate {
         }
         // The main frame, or no frame yet: a provider may finish in a window it opens.
         if navigationAction.targetFrame?.isMainFrame != false, let url = navigationAction.request.url,
-           navigationInterceptor?(url) == true {
+           navigationInterceptor?(url) == true || chromium != nil || routeToChromium(url) {
             decisionHandler(.cancel)
             return
         }
@@ -726,6 +726,7 @@ extension PageSession {
     public typealias FindCompletion = @Sendable (FindResult) -> Void
 
     public func findInPage(_ text: String, completion: @escaping FindCompletion) {
+        if let chromium { return chromium.find(text, backward: false, completion: completion) }
         // Use the WebView that's actually visible in the current window
         let targetWebView: WKWebView?
         if let activeWindowId = controller?.windowRegistry.activeWindow?.id,
@@ -852,6 +853,7 @@ extension PageSession {
     }
 
     public func findNextInPage(completion: @escaping FindCompletion) {
+        if let chromium { return chromium.find(nil, backward: false, completion: completion) }
         // Use the WebView that's actually visible in the current window
         let targetWebView: WKWebView?
         if let activeWindowId = controller?.windowRegistry.activeWindow?.id,
@@ -929,6 +931,7 @@ extension PageSession {
     }
 
     public func findPreviousInPage(completion: @escaping FindCompletion) {
+        if let chromium { return chromium.find(nil, backward: true, completion: completion) }
         // Use the WebView that's actually visible in the current window
         let targetWebView: WKWebView?
         if let activeWindowId = controller?.windowRegistry.activeWindow?.id,
@@ -1006,6 +1009,7 @@ extension PageSession {
     }
 
     public func clearFindInPage() {
+        if let chromium { return chromium.stopFinding() }
         // Use the WebView that's actually visible in the current window
         let targetWebView: WKWebView?
         if let activeWindowId = controller?.windowRegistry.activeWindow?.id,
