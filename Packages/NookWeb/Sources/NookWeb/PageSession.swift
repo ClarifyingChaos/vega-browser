@@ -49,6 +49,8 @@ public final class PageSession: NSObject, Identifiable {
     /// an extension's sign-in flow stops at its redirect address, which is never loaded.
     @ObservationIgnored public var navigationInterceptor: ((URL) -> Bool)?
     public var isDetached: Bool { detachedProfile != nil }
+    /// Set while Chromium shows this page instead of WebKit.
+    public internal(set) var chromium: ChromiumPage?
     /// A background reader page for Look It Up: quiet in every way an agent page is, and it
     /// opens no popup and starts no download.
     @ObservationIgnored public internal(set) var isQuiet = false
@@ -633,6 +635,8 @@ public final class PageSession: NSObject, Identifiable {
     func tearDown() {
         hasPiPActive = false
         unload()
+        // Now, not when the session is let go of: its sound and any share of it would go on for seconds.
+        chromium?.close()
         savedHistory = nil
         isAudioMuted = false
         if webStoreHandler != nil {
@@ -699,6 +703,12 @@ public final class PageSession: NSObject, Identifiable {
     }
 
     public func load(_ newURL: URL) {
+        if let chromium {
+            url = newURL
+            loadingState = .didStartProvisionalNavigation
+            chromium.load(newURL)
+            return
+        }
         // A view shows web pages or one extension's pages. Crossing over takes a new view.
         // A popup's view is WebKit's and stays as it is.
         if primaryWebView != nil, !isPopupHost, !isReplacingView {
@@ -745,11 +755,13 @@ public final class PageSession: NSObject, Identifiable {
     /// to go back to, the tab closes and the tab that opened it shows.
     public func goBack(in view: WKWebView? = nil) {
         // The failed page never entered WebKit's history: Back means the page under the error.
-        if loadError != nil, hasCommittedPage {
+        if loadError != nil, hasCommittedPage, chromium == nil {
             loadError = nil
             return
         }
-        if let view = view ?? primaryWebView, view.canGoBack {
+        if let chromium, canGoBack {
+            chromium.goBack()
+        } else if chromium == nil, let view = view ?? primaryWebView, view.canGoBack {
             view.goBack()
         } else if !canGoBack, let controller, let window = controller.window(for: self) {
             controller.returnToOpener(itemID, in: window)
@@ -761,10 +773,12 @@ public final class PageSession: NSObject, Identifiable {
 
     public func goForward() {
         guard canGoForward else { return }
+        if let chromium { return chromium.goForward() }
         primaryWebView?.goForward()
     }
 
     public func refresh() {
+        if let chromium { return chromium.reload() }
         if let loadError {
             load(loadError.url)
             return
@@ -789,6 +803,7 @@ public final class PageSession: NSObject, Identifiable {
     }
 
     public func stop() {
+        chromium?.stop()
         primaryWebView?.stopLoading()
         loadingState = .idle
     }
@@ -812,6 +827,8 @@ public final class PageSession: NSObject, Identifiable {
 
     /// Back to the page under the error page, or closes a page that has none.
     public func leaveFailedLoad() {
+        // Chromium keeps its failed page in history, under Vega's error page.
+        if let chromium, canGoBack { loadError = nil; return chromium.goBack() }
         if hasCommittedPage { loadError = nil } else { closeUncommittedPage() }
     }
 

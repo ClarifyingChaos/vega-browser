@@ -15,7 +15,7 @@ import UserNotifications
 import WebKit
 
 /// The page's side, in every top frame at document start. Kept from the start, before the page can replace it.
-enum WebNotificationScript {
+public enum WebNotificationScript {
     static let source = """
     // Nook notifications (the prefix marks it as Vega's own, so every tab gets it)
     (function() {
@@ -79,6 +79,26 @@ enum WebNotificationScript {
         } });
     })();
     """
+
+    /// The same script for a Chromium page's main frame, which has no WebKit handler: its port is a queue the helper
+    /// takes requests from and answers. It carries the page's own print too. Nothing named webkit appears, so sites do not take Chromium for Safari.
+    public static let chromiumSource = """
+    (() => {
+        // The page's own print: Chrome's preview opens in a window nobody sees and holds the page for good.
+        // shortcut: a frame prints the whole page, until Chromium can make a PDF of one frame.
+        if (window.top !== window) { window.print = () => { try { window.top.print(); } catch (e) {} }; return; }
+        let next = 0, wake = null; const waiting = new Map(), queue = [];
+        Object.defineProperty(globalThis, '__vegaNotifyNext', { value: () =>
+            queue.length ? Promise.resolve(queue.shift()) : new Promise(done => { wake = done; }) });
+        Object.defineProperty(globalThis, '__vegaNotifyReply', { value: (id, value) => {
+            const done = waiting.get(id); waiting.delete(id); if (done) done(value); } });
+        const vegaNotifyPort = { postMessage: msg => new Promise(done => {
+            const id = ++next; waiting.set(id, done);
+            const item = JSON.stringify({ id, msg });
+            if (wake) { const w = wake; wake = null; w(item); } else queue.push(item);
+        }) };
+        window.print = () => { vegaNotifyPort.postMessage({ op: 'print' }); };
+    """ + source.replacingOccurrences(of: "window.webkit.messageHandlers.vegaNotify", with: "vegaNotifyPort") + "\n})();\n"
 }
 
 /// The tab's side. Only the top frame of the page the tab shows is heard, and its origin is WebKit's, not the page's word.
@@ -153,17 +173,28 @@ extension PageSession {
         notificationAskReplies = []
     }
 
+    /// A Chromium page's notification script, from its main frame; `url` is the helper's word for the page, not the page's.
+    public func chromiumNotification(_ body: [String: Any], url: URL, reply: @escaping (Any?) -> Void) {
+        guard url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty, let op = body["op"] as? String else {
+            return reply("denied")
+        }
+        notificationMessage(op, body, host: host) { value, _ in reply(value) }
+    }
+
     /// Tells the page its answer changed in Site Controls or Settings.
     public func notificationChoiceChanged() {
         guard let host = url.host else { return }
         let state = Self.notificationState(notificationPolicy(host))
-        webView?.evaluateJavaScript("window.__vegaNotifyEvent && __vegaNotifyEvent(\(state.debugDescription), 'state')",
-                                    in: nil, in: .page, completionHandler: nil)
+        tellNotificationScript("window.__vegaNotifyEvent && __vegaNotifyEvent(\(state.debugDescription), 'state')")
     }
 
     func notificationEvent(_ id: Int, _ type: String) {
-        webView?.evaluateJavaScript("window.__vegaNotifyEvent && __vegaNotifyEvent(\(id), '\(type)')",
-                                    in: nil, in: .page, completionHandler: nil)
+        tellNotificationScript("window.__vegaNotifyEvent && __vegaNotifyEvent(\(id), '\(type)')")
+    }
+
+    private func tellNotificationScript(_ expression: String) {
+        if let chromium { return chromium.runInPage(expression) }
+        webView?.evaluateJavaScript(expression, in: nil, in: .page, completionHandler: nil)
     }
 }
 

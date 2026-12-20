@@ -749,6 +749,7 @@ struct TabCompositorWrapper: NSViewRepresentable {
     /// placeholder (reused from `existing` when it already stands in for this item).
     private func pageView(for session: PageSession, reusing existing: [NSView]) -> NSView {
         let tabs = browserManager.tabs
+        if let chromium = session.chromium as? ChromiumTabPage { return chromium.view }
         guard tabs.isPageShownElsewhere(session.itemID, from: windowState) else {
             return webView(for: session, windowId: windowState.id)
         }

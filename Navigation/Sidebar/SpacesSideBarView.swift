@@ -164,6 +164,11 @@ struct SpacesSideBarView: View {
                 .padding(.horizontal, NookDesign.Spacing.sidebarInset)
             }
 
+            // FORK: what a Chromium page is being shown.
+            SharingBar()
+                .environment(windowState)
+                .environment(tabs)
+
             // FORK: the password manager's "Save password?".
             SavePasswordBar()
                 .environment(windowState)

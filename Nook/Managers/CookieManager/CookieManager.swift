@@ -69,19 +69,23 @@ class CookieManager: ObservableObject {
         for cookie in domainCookies {
             await dataStore.httpCookieStore.deleteCookieAsync(cookie)
         }
-        
+        await ChromiumEngine.shared.forget(sites: [domain.lowercased()], cookiesOnly: true)
         await loadCookies() // Refresh the list
     }
     
     /// Every cookie a page on `host` is sent, the ones its parent domain set included.
     func deleteCookies(sentTo host: String) async {
         let host = host.lowercased()
+        var domains: Set<String> = [host]
         for cookie in await dataStore.httpCookieStore.allCookiesAsync() {
             let domain = cookie.domain.lowercased()
             if domain == host || (domain.hasPrefix(".") && ("." + host).hasSuffix(domain)) {
                 await dataStore.httpCookieStore.deleteCookieAsync(cookie)
+                domains.insert(String(domain.drop { $0 == "." }))
             }
         }
+        // Chromium's copies: its cookies for the same domains (their subdomains' too; those come back from WebKit).
+        await ChromiumEngine.shared.forget(sites: domains.sorted(), cookiesOnly: true)
         await loadCookies()
     }
 
@@ -91,6 +95,7 @@ class CookieManager: ObservableObject {
         for cookie in httpCookies {
             await dataStore.httpCookieStore.deleteCookieAsync(cookie)
         }
+        await ChromiumEngine.shared.forget(sites: nil, cookiesOnly: true)
         
         await loadCookies() // Refresh the list
     }
@@ -123,6 +128,9 @@ class CookieManager: ObservableObject {
                 await dataStore.httpCookieStore.deleteCookieAsync(httpCookie)
             }
         }
+        // Chromium's copies: every cookie of those domains (any it shares with WebKit come back as pages open).
+        let domains = Set(highRiskCookies.map { String($0.domain.lowercased().drop { $0 == "." }) })
+        if !domains.isEmpty { await ChromiumEngine.shared.forget(sites: domains.sorted(), cookiesOnly: true) }
         
         await loadCookies()
     }

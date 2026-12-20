@@ -72,6 +72,7 @@ extension BrowserManager {
     private func pauseLockedMedia() {
         for session in tabs.sessions where tabs.isLocked(item: session.itemID) {
             session.webView?.closeAllMediaPresentations(completionHandler: nil)
+            (session.chromium as? ChromiumTabPage)?.returnToCall()
             // A call goes on behind the lock: pausing it would cut the person off.
             if !Calls.isCall(session) { session.webView?.pauseAllMediaPlayback(completionHandler: nil) }
         }

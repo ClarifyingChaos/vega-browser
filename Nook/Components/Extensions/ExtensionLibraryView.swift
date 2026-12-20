@@ -117,6 +117,13 @@ struct ExtensionLibraryView: View {
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .padding(.top, NookDesign.Spacing.xs)
 
+            // Chromium runs the store's copies in normal windows only (ChromiumExtensions).
+            if let tab = currentTab, tab.chromium != nil, tab.isPrivate {
+                Text("Extensions don’t run in private Chromium tabs.")
+                    .font(NookDesign.Font.secondary)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, NookDesign.Spacing.md)
+            }
             let extensions = browserManager.extensionManager(for: windowState)?.installedExtensions.filter { $0.isEnabled } ?? []
             LazyVGrid(columns: columns, spacing: NookDesign.Spacing.sm) {
                 ForEach(extensions, id: \.id) { ext in
@@ -208,6 +215,23 @@ struct ExtensionLibraryView: View {
                                 }
                             }
                     }
+                }
+
+                // Chromium instead of WebKit for this site (docs/CHROMIUM-PLAN.md); a private window follows it, but does not change it.
+                // A site's own choice, else Settings › General › Web engine; stored only where it differs from that.
+                let allSites = browserManager.nookSettings?.chromiumForAllSites == true
+                let chromium = site.chromium ?? allSites
+                if !windowState.isIncognito, moreOpen || chromium {
+                    let ready = ChromiumEngine.shared.isAvailable
+                    SiteToggleRow(title: "Chromium", isOn: chromium && ready) {
+                        let on = !(chromium && ready), tab = currentTab
+                        let apply = {
+                            SitePreferences.shared.update(host) { $0.chromium = on == allSites ? nil : on }
+                            if on { tab?.refresh() } else { tab?.leaveChromium() }
+                        }
+                        if on { ChromiumDownload.shared.get(over: windowState.window, then: apply) } else { apply() }
+                    }
+                    note(!ready ? "Load in Chromium. Downloads it first." : chromium ? "Loads in Chromium, signed in as in WebKit." : "Load in Chromium")
                 }
 
                 // FORK: per-site settings that WebKit applies on the next load (see SitePreferences).

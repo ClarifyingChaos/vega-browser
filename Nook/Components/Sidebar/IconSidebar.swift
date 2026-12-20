@@ -39,7 +39,7 @@ struct IconSidebar: View {
     private static let favoriteWidth: CGFloat = 48
 
     /// The list open beside its cell, one at a time.
-    private enum Flyout: Equatable { case favorites, spaces, video, media, password, news, notes, cast, downloads }
+    private enum Flyout: Equatable { case favorites, spaces, video, media, sharing, password, news, notes, cast, downloads }
     @State private var flyout: Flyout?
     @State private var passwords = PasswordPrompter.shared
     @State private var notes = NoteStore.shared
@@ -233,6 +233,9 @@ struct IconSidebar: View {
         if let playing, playing.itemID != windowState.selectedItemID, !(video?.isDocked == true && video?.itemID == playing.itemID),
            playing.hasPlayingAudio || playing.hasPlayingVideo || playing.hasAudioContent {
             card(.media, title: "Media", symbol: "speaker.wave.2.fill") { MediaControlsView() }
+        }
+        if SharingBar.isShown(in: windowState) {
+            card(.sharing, title: "Sharing", symbol: "display", marked: true) { SharingBar() }
         }
         if pendingPassword {
             card(.password, title: "Save Password", symbol: "key", opens: true) { SavePasswordBar() }

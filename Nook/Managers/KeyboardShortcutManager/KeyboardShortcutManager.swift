@@ -643,7 +643,7 @@ class KeyboardShortcutManager {
     /// A web page or native text field has keyboard focus, so Undo means its edits.
     static var textHasFocus: Bool {
         let responder = NSApp.keyWindow?.firstResponder
-        return responder is NSTextView || responder is WKWebView
+        return responder is NSTextView || responder is WKWebView || responder is ChromiumPageView
     }
 
     // MARK: - Global Event Monitoring

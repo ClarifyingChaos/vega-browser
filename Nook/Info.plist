@@ -70,6 +70,8 @@
 	<string>Websites you allow can use your camera, for example for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Websites you allow can use your microphone, for example for calls.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Websites you allow can share this Mac’s audio, for example when you share your screen in a call.</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<true/>
 	<key>SUAutomaticallyInstall</key>

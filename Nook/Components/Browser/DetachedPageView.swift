@@ -26,7 +26,7 @@ struct DetachedPageHost: NSViewRepresentable {
         container.wantsLayer = true
         container.layer?.cornerCurve = .continuous
         container.layer?.masksToBounds = true
-        container.pendingPage = page.webView
+        container.pendingPage = (page.chromium as? ChromiumTabPage)?.view ?? page.webView
         return container
     }
 

@@ -128,6 +128,19 @@ extension PageSession {
         translationFeed?.finish()
         translationFeed = feed
         if let first = await callTranslateScript("start()") as? [[String: Any]] { feed.yield(first) }
+        if let chromium {
+            // shortcut: a Chromium page's added text is collected every 2 s, not sent at once; a long poll like the
+            // password script's would make it immediate.
+            Task { [weak self] in
+                while true {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard let self, generation == translationGeneration, isTranslated, self.chromium === chromium else { return }
+                    let added = await callChromiumScript(
+                        chromium, "return (window.__nookTranslateQueue || []).splice(0).flatMap((m) => m.nodes);", arguments: [:])
+                    if let added = added as? [[String: Any]], !added.isEmpty { feed.yield(added) }
+                }
+            }
+        }
 
         for await nodes in stream {
             guard generation == translationGeneration else { return }
@@ -157,6 +170,18 @@ extension PageSession {
 
     // MARK: - Script
 
+    /// The script on a Chromium page, in the same world by name, with `arguments` as its local names, as
+    /// callAsyncJavaScript gives them. A stand-in for WebKit's message handler queues the text the page adds.
+    private func callChromiumScript(_ chromium: ChromiumPage, _ body: String, arguments: [String: Any]) async -> Any? {
+        let names = arguments.keys.sorted()
+        guard let data = try? JSONSerialization.data(withJSONObject: names.map { arguments[$0]! }),
+              let values = String(data: data, encoding: .utf8) else { return nil }
+        let shim = "if (!window.webkit) window.webkit = { messageHandlers: { nookTranslate: "
+            + "{ postMessage(m) { (window.__nookTranslateQueue ||= []).push(m); } } } };\n"
+        return await chromium.evaluate("(async (\(names.joined(separator: ", "))) => {\n\(shim)\(body)\n})(...\(values))",
+                                       world: Self.translateWorld.name ?? "NookTranslate")
+    }
+
     private func detectSourceLanguage(minimumLength: Int) async -> Locale.Language? {
         guard let sample = await callTranslateScript("sample()") as? [String: Any],
               let text = sample["text"] as? String, text.count >= minimumLength
@@ -168,8 +193,10 @@ extension PageSession {
 
     /// Installs the script in the main frame's NookTranslate world if needed, then runs `call`.
     private func callTranslateScript(_ call: String, arguments: [String: Any] = [:]) async -> Any? {
-        guard let webView = primaryWebView, !Self.translateScript.isEmpty else { return nil }
+        guard !Self.translateScript.isEmpty else { return nil }
         let body = Self.translateScript + "\nreturn window.__nookTranslate.\(call);"
+        if let chromium { return await callChromiumScript(chromium, body, arguments: arguments) }
+        guard let webView = primaryWebView else { return nil }
         do {
             return try await webView.callAsyncJavaScript(body, arguments: arguments, in: nil, contentWorld: Self.translateWorld)
         } catch {

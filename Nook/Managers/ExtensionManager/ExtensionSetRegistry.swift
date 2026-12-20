@@ -114,6 +114,7 @@ final class ExtensionSetRegistry {
     /// new set's controller, and windows showing their spaces move to the new set.
     func profilesChangedSet(_ profiles: Set<UUID>) {
         guard let bm = browserManager, !profiles.isEmpty else { return }
+        profiles.forEach { ChromiumExtensions.shared.reset($0) }
         // Peek and mini window pages cannot reload in place, so they close.
         for manager in loadedManagers { manager.closeDetachedPages(ofProfiles: profiles) }
         for session in bm.tabs.sessions where !session.isUnloaded {

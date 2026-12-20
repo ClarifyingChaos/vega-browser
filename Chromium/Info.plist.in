@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>Vega Chromium</string>
+<key>CFBundleIdentifier</key><string>com.vega.chromium</string>
+<!-- One higher with each Vega Chromium published, whatever Chromium's own version: updates go by it. -->
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>158.0.8127.108</string>
+<key>CFBundleName</key><string>Vega Chromium</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSPrincipalClass</key><string>VegaChromiumApp</string>
+<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+<key>NSCameraUsageDescription</key><string>A website in Vega asks to use the camera.</string>
+<key>NSMicrophoneUsageDescription</key><string>A website in Vega asks to use the microphone.</string>
+<key>NSAudioCaptureUsageDescription</key><string>A website in Vega asks to share this Mac’s audio.</string>
+</dict></plist>

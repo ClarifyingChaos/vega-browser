@@ -14,7 +14,10 @@ import Security
 
 enum CRXVerifier {
     /// The zip inside `crx`, only when the developer key that `extensionID` is derived from signed it.
-    static func verifiedZip(_ crx: Data, extensionID: String) -> Data? {
+    static func verifiedZip(_ crx: Data, extensionID: String) -> Data? { verified(crx, extensionID: extensionID)?.zip }
+
+    /// The same, with that key: in an unpacked package's manifest it keeps the store's ID.
+    static func verified(_ crx: Data, extensionID: String) -> (zip: Data, key: Data)? {
         let bytes = [UInt8](crx)
         guard bytes.count > 12, Array(bytes[0..<4]) == Array("Cr24".utf8), le32(bytes, 4) == 3 else { return nil }
         let headerSize = le32(bytes, 8)
@@ -39,7 +42,7 @@ enum CRXVerifier {
             let valid = field.number == 2
                 ? verifyRSA(signed, signature: Data(signature), spki: Data(key))
                 : verifyECDSA(signed, signature: Data(signature), spki: Data(key))
-            if valid { return zip }
+            if valid { return (zip, Data(key)) }
         }
         return nil
     }

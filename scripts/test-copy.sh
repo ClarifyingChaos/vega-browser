@@ -10,6 +10,8 @@ ID="com.vega.uitest"
 PREFIX="$ID.kc"
 DIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)/vega-test-copy"
 MATCH="vega-test-copy/Vega Test.app/Contents/MacOS/"
+TEST_HELPER="build/chromium/Test/Vega Chromium.app"
+CHROMIUM_KEY="Vega Chromium Testing"  # The real helper's is "Vega Chromium Storage"; same length, see Chromium/sign.sh.
 cd "$(dirname "$0")/.."
 
 case "${1:-}" in
@@ -26,6 +28,14 @@ start)
   IDENTITY=$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | grep -oE '"[^"]+"' | tr -d '"' || true)
   codesign --force --deep --sign "${IDENTITY:--}" --entitlements Nook/Nook-CI.entitlements "$DIR/Vega Test.app" 2>/dev/null
   defaults write "$ID" fork.keychain.testPrefix -string "$PREFIX"
+  # A built Chromium helper: the copy gets its own, with its own Keychain item for Chromium's cookie key.
+  # Beside the build, not in the temporary folder: Chromium launched from there fails its sandbox setup and quits.
+  if [[ -d "build/chromium/Release/Vega Chromium.app" ]]; then
+    rm -rf "$TEST_HELPER" && mkdir -p "$(dirname "$TEST_HELPER")"
+    cp -R "build/chromium/Release/Vega Chromium.app" "$TEST_HELPER"
+    Chromium/sign.sh "$TEST_HELPER" "$CHROMIUM_KEY" 2>/dev/null
+    defaults write "$ID" fork.chromium.helper -string "$(pwd)/$TEST_HELPER"
+  fi
   defaults write "$ID" settings.didFinishOnboarding -bool true
   defaults write "$ID" fork.tour.seen -bool true
   defaults write "$ID" skipLegacyMigration -bool true
@@ -38,8 +48,10 @@ stop)
   pkill -f "$MATCH" 2>/dev/null || true
   for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$MATCH" >/dev/null || break; sleep 0.5; done
   pgrep -f "$MATCH" >/dev/null && { echo "the test copy did not quit"; exit 1; }
+  # Its Chromium helper quits when the copy does, then stops writing to the copy's data.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "data-root=.*/$ID/Chromium" >/dev/null || break; sleep 0.5; done
   defaults delete "$ID" 2>/dev/null || true
-  rm -rf "$DIR" ~/Library/Preferences/"$ID".plist
+  rm -rf "$DIR" "$(dirname "$TEST_HELPER")" ~/Library/Preferences/"$ID".plist
   for d in "Application Support" Caches WebKit HTTPStorages "Saved Application State"; do rm -rf ~/Library/"$d"/"$ID"*; done
   # The copy's own Keychain items, and nothing else: services (sign-ins, keys) and security domains (saved logins)
   # that start with its prefix.
@@ -49,6 +61,8 @@ stop)
   security dump-keychain 2>/dev/null | sed -n 's/.*"sdmn"<blob>="\('"$PREFIX"'[^"]*\)".*/\1/p' | sort -u | while read -r dom; do
     while security delete-internet-password -d "$dom" >/dev/null 2>&1; do :; done
   done
+  # Its Chromium helper's cookie key.
+  while security delete-generic-password -s "$CHROMIUM_KEY" >/dev/null 2>&1; do :; done
   # WebKit's own key for the copy's site data.
   security delete-generic-password -a "com.apple.WebKit.WebCrypto.master+$ID" >/dev/null 2>&1 || true
   echo "stopped and cleaned: $ID"

@@ -117,16 +117,19 @@ extension BrowserManager {
         let stores: [WKWebsiteDataStore] = tabs.orderedSpaces.compactMap { tabs.profile(forSpace: $0.id)?.dataStore } + [WKWebsiteDataStore.default()]
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
         let kept = nookSettings?.keepSignedInSites ?? []
+        var cleared: Set<String> = []
         for store in stores {
             if kept.isEmpty {
                 await store.removeData(ofTypes: types, modifiedSince: .distantPast)
             } else {
                 // FORK: sites the person keeps signed in keep their cookies and data; every other site's go.
                 let records = await store.dataRecords(ofTypes: types)
-                let cleared = records.filter { !KeepSignedIn.keeps($0.displayName, sites: kept) }
-                await store.removeData(ofTypes: types, for: cleared)
+                let gone = records.filter { !KeepSignedIn.keeps($0.displayName, sites: kept) }
+                cleared.formUnion(gone.map(\.displayName))
+                await store.removeData(ofTypes: types, for: gone)
             }
         }
+        await ChromiumEngine.shared.forget(sites: kept.isEmpty ? nil : cleared.sorted())
         historyManager.clearHistory()
     }
 }

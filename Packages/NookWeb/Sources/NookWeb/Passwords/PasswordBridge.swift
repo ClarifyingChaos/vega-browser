@@ -103,37 +103,42 @@ public final class PasswordBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                       replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        let origin = message.frameInfo.securityOrigin
+        Self.answer(message.body, scheme: origin.protocol, host: origin.host, session: session) { replyHandler($0, nil) }
+    }
+
+    /// Answers the page script for a frame of `session` at `scheme`://`host`: WebKit's and Chromium's pages alike.
+    @MainActor public static func answer(_ request: Any, scheme: String, host: String, session: PageSession?,
+                                         reply: @escaping @MainActor @Sendable (Any?) -> Void) {
         guard let session, !session.isPrivate, !session.isAgentPage,
-              let body = message.body as? [String: Any], let op = body["op"] as? String,
-              let origin = Optional(message.frameInfo.securityOrigin),
-              PasswordHosts.isUsable(scheme: origin.protocol, host: origin.host) else { return replyHandler(nil, nil) }
-        let host = origin.host
+              let body = request as? [String: Any], let op = body["op"] as? String,
+              PasswordHosts.isUsable(scheme: scheme, host: host) else { return reply(nil) }
         let prompter = PasswordPrompter.shared
         // Each profile fills from and saves to its own passwords.
         let profileID = session.profile?.id
         let vault = prompter.vault(for: profileID)
         switch op {
         case "list":
-            guard PasswordSettings.shared.autofill else { return replyHandler([], nil) }
-            replyHandler(vault.logins(forPageHost: host).map { ["u": $0.username] }, nil)
+            guard PasswordSettings.shared.autofill else { return reply([]) }
+            reply(vault.logins(forPageHost: host).map { ["u": $0.username] })
         case "fill":
             guard PasswordSettings.shared.autofill, let user = body["u"] as? String,
-                  let login = vault.logins(forPageHost: host).first(where: { $0.username == user }) else { return replyHandler(nil, nil) }
+                  let login = vault.logins(forPageHost: host).first(where: { $0.username == user }) else { return reply(nil) }
             // The password leaves the Keychain only after Touch ID or the Mac's password.
             Task { @MainActor in
-                guard await PasswordGate.shared.allows(host: login.host) else { return replyHandler(nil, nil) }
-                replyHandler(vault.password(host: login.host, username: login.username), nil)
+                guard await PasswordGate.shared.allows(host: login.host) else { return reply(nil) }
+                reply(vault.password(host: login.host, username: login.username))
             }
         case "manage":
             prompter.openManager?()
-            replyHandler(nil, nil)
+            reply(nil)
         case "submit":
             if let user = body["u"] as? String, let secret = body["p"] as? String {
                 prompter.offer(host: host, username: user, password: secret, itemID: session.itemID, profileID: profileID)
             }
-            replyHandler(nil, nil)
+            reply(nil)
         default:
-            replyHandler(nil, nil)
+            reply(nil)
         }
     }
 }

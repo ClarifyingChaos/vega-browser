@@ -58,4 +58,35 @@ const blocked = page("denied");
 await tick();
 await assert.rejects(blocked.window.ServiceWorkerRegistration.prototype.showNotification("x"));
 
+// A Chromium page: the same script, its port a queue the helper takes requests from (WebNotificationScript.chromiumSource).
+const head = swift.slice(swift.indexOf('chromiumSource = """') + 'chromiumSource = """'.length);
+const prefix = head.slice(0, head.indexOf('"""')).replace(/^\n/, "");
+const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaNotify", "vegaNotifyPort") + "\n})();\n";
+{
+    const window = { isSecureContext: true, focus() {} };
+    window.top = window;
+    const navigator = { permissions: { query: () => Promise.resolve({ state: "other" }) } };
+    const context = { window, navigator, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON };
+    context.globalThis = window;
+    vm.runInNewContext(chromium, context);
+    assert.equal(window.webkit, undefined, "no webkit object: sites must not take Chromium for Safari");
+    // The helper's poll takes the first request (the state) and answers it.
+    const first = JSON.parse(await window.__vegaNotifyNext());
+    assert.deepEqual(first.msg, { op: "state" });
+    window.__vegaNotifyReply(first.id, "granted");
+    await tick();
+    assert.equal(window.Notification.permission, "granted");
+    // The page's own print goes to Vega, not to Chrome's hidden preview.
+    window.print();
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "print" });
+    // An iframe gets no bridge, and prints through the page.
+    const frame = { isSecureContext: true };
+    let printed = 0;
+    frame.top = { print() { printed++; } };
+    vm.runInNewContext(chromium, { window: frame, globalThis: frame, navigator, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON });
+    assert.equal(frame.__vegaNotifyNext, undefined, "no bridge in an iframe");
+    frame.print();
+    assert.equal(printed, 1);
+}
+
 console.log("web notifications: all checks passed");

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import NookWeb
 import WebKit
 
 @Observable
@@ -71,8 +72,33 @@ class ZoomManager {
     }
 
     /// Points the readout at the page being looked at.
-    func showZoomLevel(for webView: WKWebView?) {
-        currentZoomLevel = webView.map { Double($0.pageZoom) } ?? 1.0
+    func showZoomLevel(for session: PageSession?) {
+        currentZoomLevel = session.map(level) ?? 1.0
+    }
+
+    /// The page's zoom, in WebKit or Chromium.
+    func level(of session: PageSession) -> Double {
+        session.chromium?.zoom ?? session.webView.map { Double($0.pageZoom) } ?? 1.0
+    }
+
+    /// Zooms the page one step (nil: back to 100%). A Chromium page keeps the same per-site levels as WebKit's.
+    func zoom(_ session: PageSession, _ direction: ZoomDirection?) {
+        guard let chromium = session.chromium else {
+            guard let webView = session.webView else { return }
+            return applyZoom(direction.map { nextZoomLevel(from: webView.pageZoom, direction: $0) } ?? 1.0, to: webView)
+        }
+        let level = max(0.5, min(2.0, direction.map { nextZoomLevel(from: chromium.zoom, direction: $0) } ?? 1.0))
+        chromium.zoom = level
+        currentZoomLevel = level
+        guard let host = session.url.host() else { return }
+        if session.isPrivate { return privateZoomLevels[host] = level == 1.0 ? nil : level }
+        siteZoomLevels[host] = level == 1.0 ? nil : level
+        UserDefaults.standard.set(siteZoomLevels, forKey: Self.defaultsKey)
+    }
+
+    /// The level saved for a site, for a Chromium page loading it.
+    func savedZoom(for host: String?, isPrivate: Bool) -> Double {
+        host.flatMap { (isPrivate ? privateZoomLevels : siteZoomLevels)[$0] } ?? 1.0
     }
 
     // MARK: - Private
@@ -97,7 +123,7 @@ class ZoomManager {
 
 // MARK: - Supporting Types
 
-private enum ZoomDirection {
+enum ZoomDirection {
     case up
     case down
 }

@@ -10,11 +10,11 @@
 
 import Foundation
 
-enum PasswordScript {
+public enum PasswordScript {
     static let handlerName = "vegaPasswords"
 
     /// Starts with "// Nook" so the app keeps it when it rebuilds a view's scripts (see WKUserScript+NookOwned).
-    static let source = #"""
+    public static let source = #"""
     // Nook Passwords (Vega)
     (function () {
       if (window.__vegaPasswords) return;
@@ -191,9 +191,14 @@ enum PasswordScript {
         const pw = pws.find((el) => /current-password|new-password/.test(el.autocomplete || '')) || pws[0];
         const user = usernameFor(pw);
         candidate = { u: user ? user.value : '', p: pw.value, el: pw };
+        // Chromium's pages can't send while unloading: Vega holds this and offers it if the page moves on.
+        ask({ op: 'candidate', u: candidate.u, p: candidate.p });
         clearTimeout(timer);
         // If the form is still there a moment later the login most likely failed: nothing to save.
-        timer = setTimeout(() => { if (candidate && (!visible(candidate.el) || !candidate.el.value)) sendCandidate(); else candidate = null; }, 1800);
+        timer = setTimeout(() => {
+          if (candidate && (!visible(candidate.el) || !candidate.el.value)) sendCandidate();
+          else { candidate = null; ask({ op: 'candidate' }); }
+        }, 1800);
       };
       document.addEventListener('submit', (e) => capture(e.target), true);
       document.addEventListener('click', (e) => {

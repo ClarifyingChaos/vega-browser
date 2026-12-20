@@ -77,73 +77,70 @@ extension ExtensionManager {
         // Present the popover on main thread
         let popupWebView = action.popupWebView
         DispatchQueue.main.async {
-            let targetWindow = NSApp.keyWindow ?? NSApp.mainWindow
-
             popover.behavior = .transient
             popover.delegate = self
 
-            // Anchors for this extension that sit visible in a window, key window first. Then the address bar, for an
-            // extension showing no button: unpinned, or opened by its shortcut.
-            var anchors: [NSView] = []
-            if let extId = self.extensionContexts.first(where: { $0.value === extensionContext })?.key {
-                for id in [extId, ""] {
-                    self.actionAnchors[id]?.removeAll { $0.view == nil || $0.view?.window == nil }
-                    let visible = (self.actionAnchors[id] ?? []).compactMap(\.view).filter {
-                        !$0.isHiddenOrHasHiddenAncestor && !$0.bounds.isEmpty && $0.window?.isVisible == true
-                    }
-                    anchors += visible.filter { $0.window === targetWindow } + visible.filter { $0.window !== targetWindow }
-                }
-            }
-            let addressBars = Set((self.actionAnchors[""] ?? []).compactMap { $0.view.map(ObjectIdentifier.init) })
-
             // WebKit treats a success reply as an open popup and ignores every later click
             // until that popover closes, so only report success once it is on screen.
-            var shown = false
-            var button = CGRect.zero
-            for view in anchors where !shown {
-                // Under its button, so it opens over the window rather than above it. Hung from the window's content at
-                // that spot: the button itself goes when the pointer leaves the address bar, and took the pop-up along.
-                guard let content = view.window?.contentView else { continue }
-                var bounds = view.bounds
-                // Under the address bar's right end, where the buttons are.
-                if addressBars.contains(ObjectIdentifier(view)) {
-                    bounds.origin.x = bounds.maxX - min(bounds.width, NookDesign.Size.iconButton)
-                    bounds.size.width = min(bounds.width, NookDesign.Size.iconButton)
-                }
-                popover.show(relativeTo: view.convert(bounds, to: content), of: content,
-                             preferredEdge: content.isFlipped ? .maxY : .minY)
-                shown = popover.isShown
-                button = view.window?.convertToScreen(view.convert(bounds, to: nil)) ?? .zero
-            }
-            if !shown, let contentView = targetWindow?.contentView {
-                // No address bar either (sidebar hidden): near the top of the window.
-                let rect = CGRect(x: contentView.bounds.midX - 10, y: contentView.isFlipped ? 30 : contentView.bounds.maxY - 50,
-                                  width: 20, height: 20)
-                popover.show(relativeTo: rect, of: contentView, preferredEdge: contentView.isFlipped ? .maxY : .minY)
-                shown = popover.isShown
-                button = targetWindow?.convertToScreen(contentView.convert(rect, to: nil)) ?? .zero
-            }
-
-            guard shown else {
-                Self.logger.error("Popup for '\(extName, privacy: .public)' could not be shown (\(anchors.count) anchors)")
+            guard let button = self.show(popover, for: self.extensionContexts.first(where: { $0.value === extensionContext })?.key) else {
+                Self.logger.error("Popup for '\(extName, privacy: .public)' could not be shown")
                 completionHandler(NSError(domain: "ExtensionManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "No window available"]))
                 return
             }
             Self.logger.notice("Popup shown for '\(extName, privacy: .public)'")
             self.isPopupActive = true
             self.shownPopover = popover
-            if let webView = popupWebView {
-                let state = self.browserManagerRef?.windowRegistry?.windows.values.first { $0.window === popover.contentViewController?.view.window?.parent }
-                    ?? self.browserManagerRef?.windowRegistry?.activeWindow
-                let space = state?.spaceID.flatMap { self.browserManagerRef?.tabs.space($0) }
-                let dark = state?.window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                ExtensionPopupLook.apply(to: popover, webView: webView, anchor: button,
-                                         fill: .spacePanel(space?.chromeColour ?? .gray, dark: dark))
-            }
+            if let webView = popupWebView { self.dress(popover, page: webView, button: button) }
             // First responder so Cmd+C and other shortcuts reach the popup.
             if let webView = popupWebView { webView.window?.makeFirstResponder(webView) }
             completionHandler(nil)
         }
+    }
+
+    /// Puts an extension's popover at its button; the button's place on screen, or nil when it could not be shown.
+    func show(_ popover: NSPopover, for extId: String?) -> CGRect? {
+        let targetWindow = NSApp.keyWindow ?? NSApp.mainWindow
+        // Anchors for this extension that sit visible in a window, key window first. Then the address bar, for an
+        // extension showing no button: unpinned, or opened by its shortcut.
+        var anchors: [NSView] = []
+        if let extId {
+            for id in [extId, ""] {
+                actionAnchors[id]?.removeAll { $0.view == nil || $0.view?.window == nil }
+                let visible = (actionAnchors[id] ?? []).compactMap(\.view).filter {
+                    !$0.isHiddenOrHasHiddenAncestor && !$0.bounds.isEmpty && $0.window?.isVisible == true
+                }
+                anchors += visible.filter { $0.window === targetWindow } + visible.filter { $0.window !== targetWindow }
+            }
+        }
+        let addressBars = Set((actionAnchors[""] ?? []).compactMap { $0.view.map(ObjectIdentifier.init) })
+        for view in anchors {
+            // Under its button, so it opens over the window rather than above it. Hung from the window's content at
+            // that spot: the button itself goes when the pointer leaves the address bar, and took the pop-up along.
+            guard let content = view.window?.contentView else { continue }
+            var bounds = view.bounds
+            // Under the address bar's right end, where the buttons are.
+            if addressBars.contains(ObjectIdentifier(view)) {
+                bounds.origin.x = bounds.maxX - min(bounds.width, NookDesign.Size.iconButton)
+                bounds.size.width = min(bounds.width, NookDesign.Size.iconButton)
+            }
+            popover.show(relativeTo: view.convert(bounds, to: content), of: content,
+                         preferredEdge: content.isFlipped ? .maxY : .minY)
+            if popover.isShown { return view.window?.convertToScreen(view.convert(bounds, to: nil)) ?? .zero }
+        }
+        // No address bar either (sidebar hidden): near the top of the window.
+        guard let contentView = targetWindow?.contentView else { return nil }
+        let rect = CGRect(x: contentView.bounds.midX - 10, y: contentView.isFlipped ? 30 : contentView.bounds.maxY - 50, width: 20, height: 20)
+        popover.show(relativeTo: rect, of: contentView, preferredEdge: contentView.isFlipped ? .maxY : .minY)
+        return popover.isShown ? targetWindow?.convertToScreen(contentView.convert(rect, to: nil)) ?? .zero : nil
+    }
+
+    /// Vega's frame round a popover already on screen, in its window's space colour.
+    func dress(_ popover: NSPopover, page: NSView, button: CGRect) {
+        let state = browserManagerRef?.windowRegistry?.windows.values.first { $0.window === popover.contentViewController?.view.window?.parent }
+            ?? browserManagerRef?.windowRegistry?.activeWindow
+        let space = state?.spaceID.flatMap { browserManagerRef?.tabs.space($0) }
+        let dark = state?.window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ExtensionPopupLook.apply(to: popover, webView: page, anchor: button, fill: .spacePanel(space?.chromeColour ?? .gray, dark: dark))
     }
 
     // MARK: - Windows exposure (tabs/windows APIs)

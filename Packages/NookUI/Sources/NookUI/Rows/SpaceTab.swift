@@ -157,6 +157,16 @@ public struct SpaceTab: View {
                         .textSelection(.disabled)
                         .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
                 }
+                // Chromium draws this tab, not WebKit; the close button takes its place on hover.
+                if !compact, !isHovering, session?.chromium != nil {
+                    Text("Chromium")
+                        .font(NookDesign.Font.micro.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, NookDesign.Spacing.xs)
+                        .padding(.vertical, 1)
+                        .background(NookDesign.Surface.fillPressed, in: NookDesign.Radius.shape(NookDesign.Radius.xs))
+                        .accessibilityLabel("Shown by Chromium")
+                }
             }
             .overlay(alignment: .trailing) {
                 if isHovering, !compact {

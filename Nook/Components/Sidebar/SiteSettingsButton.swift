@@ -90,7 +90,7 @@ private struct SiteSettingsPopover: View {
                 Text("\(zoomPercent)%").foregroundStyle(.secondary)
                 if zoomPercent != 100 {
                     Button("Reset") {
-                        if let webView = session.webView { browserManager.zoomManager.resetZoom(for: webView) }
+                        browserManager.zoomManager.zoom(session, nil)
                         zoomPercent = 100
                     }
                 }
@@ -128,7 +128,7 @@ private struct SiteSettingsPopover: View {
         .padding(NookDesign.Spacing.xl)
         .frame(width: width)
         .onAppear {
-            zoomPercent = Int(((session.webView?.pageZoom ?? 1) * 100).rounded())
+            zoomPercent = Int((browserManager.zoomManager.level(of: session) * 100).rounded())
             coveringRule = AllowlistRule.covering(host, in: nookSettings.adBlockerWhitelist)
             camera = nookSettings.permission(.camera, for: host)
             microphone = nookSettings.permission(.microphone, for: host)

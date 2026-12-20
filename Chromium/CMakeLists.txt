@@ -1,0 +1,43 @@
+# Licensed under GPL-3.0. See LICENSE.
+# Vega's Chromium helper, built against an official CEF kit: Chromium/build.sh.
+cmake_minimum_required(VERSION 3.21)
+project(VegaChromium LANGUAGES C CXX OBJC OBJCXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_OBJCXX_STANDARD 20)
+list(APPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
+find_package(CEF REQUIRED)
+add_subdirectory(${CEF_LIBCEF_DLL_WRAPPER_PATH} libcef_dll_wrapper)
+SET_CEF_TARGET_OUT_DIR()
+
+set(APP "Vega Chromium")
+set(APP_PATH "${CEF_TARGET_OUT_DIR}/${APP}.app")
+add_executable(core MACOSX_BUNDLE main.mm)
+SET_EXECUTABLE_TARGET_PROPERTIES(core)
+add_dependencies(core libcef_dll_wrapper)
+set_source_files_properties(main.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+# Vega's adblock engine (adblock-rust), the same build Vega links, so the helper reads the engine file Vega saves.
+set(ADBLOCK "${CMAKE_CURRENT_SOURCE_DIR}/../Nook/ThirdParty/AdblockRustFFI")
+target_include_directories(core PRIVATE "${ADBLOCK}/include")
+target_link_libraries(core libcef_dll_wrapper ${CEF_STANDARD_LIBS} "-framework Cocoa" "-framework QuartzCore" "-framework ScreenCaptureKit"
+                      "${ADBLOCK}/NookAdblock.xcframework/macos-arm64/libnook_adblock.a")
+set_target_properties(core PROPERTIES OUTPUT_NAME "${APP}" MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
+COPY_MAC_FRAMEWORK(core "${CEF_BINARY_DIR}" "${APP_PATH}")
+
+foreach(suffix_list ${CEF_HELPER_APP_SUFFIXES})
+  string(REPLACE ":" ";" suffix_list ${suffix_list})
+  list(GET suffix_list 0 name_suffix)
+  list(GET suffix_list 1 target_suffix)
+  list(GET suffix_list 2 plist_suffix)
+  set(target "helper${target_suffix}")
+  set(HELPER_NAME "${APP} Helper${name_suffix}")
+  set(HELPER_ID "com.vega.chromium.helper${plist_suffix}")
+  configure_file(helper.plist.in "${CMAKE_CURRENT_BINARY_DIR}/${target}.plist")
+  add_executable(${target} MACOSX_BUNDLE helper.cc)
+  SET_EXECUTABLE_TARGET_PROPERTIES(${target})
+  add_dependencies(${target} libcef_dll_wrapper)
+  target_link_libraries(${target} libcef_dll_wrapper ${CEF_STANDARD_LIBS})
+  set_target_properties(${target} PROPERTIES OUTPUT_NAME "${HELPER_NAME}" MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/${target}.plist")
+  add_dependencies(core ${target})
+  add_custom_command(TARGET core POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CEF_TARGET_OUT_DIR}/${HELPER_NAME}.app" "${APP_PATH}/Contents/Frameworks/${HELPER_NAME}.app" VERBATIM)
+endforeach()
