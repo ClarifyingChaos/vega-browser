@@ -8,6 +8,7 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include <cmath>
 #include <functional>
@@ -170,6 +171,7 @@ struct Tab {
   std::vector<std::string> clears;  // A hidden blank page that only clears these origins' storage, then closes.
   CefRefPtr<CefRegistration> devtools;
   int pressed = 0;
+  bool option = false;  // Held at the last click.
   bool popups = false;  // The site's pop-ups without a click may open (its Pop-ups setting in Vega).  // DevTools' buttons held, for a drag's moves.
 };
 static std::map<std::string, Tab> tabs;
@@ -334,18 +336,21 @@ static void State(CefRefPtr<CefBrowser> browser) {
 
 // A page's cookies after it loads go back to Vega, for WebKit: a sign-in made in Chromium is then the one every new
 // Chromium tab copies in, not WebKit's older cookie.
-// shortcut: only the loaded page's own cookies, and a cookie Chromium deleted stays in WebKit; visit all if sign-ins on other hosts go missing.
+// The whole site's, as a sign-in leaves cookies on a host it only passed through (accounts.google.com). Matched here on
+// the last two labels, which is loose (co.uk); Vega keeps only the page's own site.
+// An empty list is news too (signed out). Vega tells what changed.
 class CookieRead : public CefCookieVisitor {
  public:
-  explicit CookieRead(std::string tab) : tab_(std::move(tab)) {}
+  CookieRead(std::string tab, NSString* site) : tab_(std::move(tab)), site_([@"." stringByAppendingString:site]) {}
   ~CookieRead() override {
     NSArray* found = found_;
     std::string tab = tab_;
-    if (found.count) CefPostTask(TID_UI, base::BindOnce([](std::string id, NSArray* list) {
-      Send(@{@"event": @"cookies", @"tab": @(id.c_str()), @"cookies": list});
+    if (read) CefPostTask(TID_UI, base::BindOnce([](std::string id, NSArray* list) {
+      Send(@{@"event": @"cookies", @"tab": @(id.c_str()), @"cookies": list, @"whole": @YES});
     }, tab, found));
   }
   bool Visit(const CefCookie& c, int, int, bool&) override {
+    if (![[@"." stringByAppendingString:Str(CefString(&c.domain))] hasSuffix:site_]) return true;
     double expires = 0;
     if (c.has_expires) { CefTime time; if (cef_time_from_basetime(c.expires, &time)) expires = time.GetDoubleT(); }
     [found_ addObject:@{@"name": Str(CefString(&c.name)), @"value": Str(CefString(&c.value)), @"domain": Str(CefString(&c.domain)),
@@ -353,8 +358,10 @@ class CookieRead : public CefCookieVisitor {
                         @"sameSite": c.same_site == CEF_COOKIE_SAME_SITE_STRICT_MODE ? @"strict" : c.same_site == CEF_COOKIE_SAME_SITE_LAX_MODE ? @"lax" : @""}];
     return true;
   }
+  bool read = true;  // Not when the cookies could not be read, which is not "none".
  private:
   std::string tab_;
+  NSString* site_;
   NSMutableArray* found_ = [NSMutableArray array];
   IMPLEMENT_REFCOUNTING(CookieRead);
 };
@@ -404,7 +411,7 @@ template <typename K, typename T> static CefRefPtr<T> Take(std::map<K, CefRefPtr
 }
 
 // Camera and microphone requests waiting on Vega: Chromium's devices request by tab, its permission prompts by id.
-struct Capture { CefRefPtr<CefMediaAccessCallback> callback; uint32_t wanted; };
+struct Capture { CefRefPtr<CefMediaAccessCallback> callback; uint32_t wanted; std::string origin; };
 static std::map<std::string, Capture> captures;
 static std::map<uint64_t, std::pair<std::string, CefRefPtr<CefPermissionPromptCallback>>> prompts;
 
@@ -492,6 +499,13 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
   }
   // Vega lists a download and picks its file, as for WebKit's (its folder, name rules, Ask each time, quarantine).
   CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
+  // Option-click is Vega's preview; Chrome would save the link.
+  bool CanDownload(CefRefPtr<CefBrowser> browser, const CefString& url, const CefString&) override {
+    auto found = tabs.find(TabOf(browser));
+    if (found == tabs.end() || !found->second.option) return true;
+    Send(@{@"event": @"popup", @"tab": @(found->first.c_str()), @"url": Str(url), @"preview": @YES});
+    return false;
+  }
   bool OnBeforeDownload(CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> item, const CefString& name,
                         CefRefPtr<CefBeforeDownloadCallback> callback) override {
     saving[item->GetId()] = callback;
@@ -524,7 +538,7 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     }
     if (id.empty() || !wanted || (wanted & ~(audio | video))) { callback->Cancel(); return true; }
     if (captures.count(id)) { auto old = captures[id].callback; captures.erase(id); old->Cancel(); }
-    captures[id] = {callback, wanted};
+    captures[id] = {callback, wanted, origin.ToString()};
     Send(@{@"event": @"capture", @"tab": @(id.c_str()), @"origin": Str(origin), @"camera": @((wanted & video) != 0),
            @"microphone": @((wanted & audio) != 0)});
     return true;
@@ -535,7 +549,9 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
   bool OnShowPermissionPrompt(CefRefPtr<CefBrowser> browser, uint64_t prompt, const CefString& origin, uint32_t wanted,
                               CefRefPtr<CefPermissionPromptCallback> callback) override {
     const std::string id = TabOf(browser);
-    const uint32_t camera = CEF_PERMISSION_TYPE_CAMERA_STREAM, microphone = CEF_PERMISSION_TYPE_MIC_STREAM;
+    // Moving the camera (pan, tilt, zoom) comes with it in one prompt: Teams asks for both.
+    const uint32_t camera = CEF_PERMISSION_TYPE_CAMERA_STREAM | CEF_PERMISSION_TYPE_CAMERA_PAN_TILT_ZOOM,
+                   microphone = CEF_PERMISSION_TYPE_MIC_STREAM;
     if (id.empty() || !wanted || (wanted & ~(camera | microphone))) { callback->Continue(CEF_PERMISSION_RESULT_DENY); return true; }
     prompts[prompt] = {id, callback};
     Send(@{@"event": @"capture", @"tab": @(id.c_str()), @"origin": Str(origin), @"camera": @((wanted & camera) != 0),
@@ -658,8 +674,12 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
       return browser->GetMainFrame()->LoadURL(first);
     }
     if (id.rfind("extensions-", 0) == 0) return ExtensionsReady(id, browser);
-    if (auto manager = browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr))
-      manager->VisitUrlCookies(browser->GetMainFrame()->GetURL(), true, new CookieRead(id));
+    NSArray<NSString*>* host = [[NSURL URLWithString:Str(browser->GetMainFrame()->GetURL())].host.lowercaseString componentsSeparatedByString:@"."];
+    if (!host.count) return;
+    NSString* site = [[host subarrayWithRange:NSMakeRange(host.count - MIN(host.count, 2u), MIN(host.count, 2u))] componentsJoinedByString:@"."];
+    CefRefPtr<CookieRead> visitor = new CookieRead(id, site);
+    auto manager = browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);
+    visitor->read = manager && manager->VisitAllCookies(visitor);
   }
   // A pop-up a click opens is Chromium's, so it keeps its opener (sign-in windows); PageView puts it in a tab of Vega's.
   // One the page opens on its own is refused, as Vega's WebKit blocks it.
@@ -1357,6 +1377,21 @@ class CookieSet : public CefSetCookieCallback {
   std::function<void()> then_;
   IMPLEMENT_REFCOUNTING(CookieSet);
 };
+// Cookies WebKit no longer has, as Vega last shared them; one Chromium changed since stays. Then `then`.
+class CookieDrop : public CefCookieVisitor {
+ public:
+  CookieDrop(NSArray* gone, std::function<void()> then) : gone_([NSSet setWithArray:gone]), then_(std::move(then)) {}
+  ~CookieDrop() override { CefPostTask(TID_UI, base::BindOnce([](std::function<void()> run) { run(); }, std::move(then_))); }
+  bool Visit(const CefCookie& c, int, int, bool& remove) override {
+    remove = [gone_ containsObject:@{@"name": Str(CefString(&c.name)), @"domain": Str(CefString(&c.domain)).lowercaseString,
+                                     @"path": Str(CefString(&c.path)), @"value": Str(CefString(&c.value))}];
+    return true;
+  }
+ private:
+  NSSet* gone_;
+  std::function<void()> then_;
+  IMPLEMENT_REFCOUNTING(CookieDrop);
+};
 static void CopyCookies(CefRefPtr<CefRequestContext> context, NSArray* cookies, std::function<void()> then) {
   CefRefPtr<CookieSet> done = new CookieSet(std::move(then));
   auto manager = context->GetCookieManager(nullptr);
@@ -1369,7 +1404,9 @@ static void CopyCookies(CefRefPtr<CefRequestContext> context, NSArray* cookies, 
     CefCookie cookie;
     CefString(&cookie.name) = name.UTF8String;
     CefString(&cookie.value) = value.UTF8String;
-    CefString(&cookie.domain) = domain.UTF8String;
+    // A cookie for this host alone (no dot) takes no domain. Given one, Chromium keeps it as a second cookie beside the
+    // site's own, sends both, and Google answers with its cookie error.
+    if ([domain hasPrefix:@"."]) CefString(&cookie.domain) = domain.UTF8String;
     CefString(&cookie.path) = path.length ? path.UTF8String : "/";
     cookie.secure = [c[@"secure"] boolValue];
     cookie.httponly = [c[@"httpOnly"] boolValue];
@@ -1519,14 +1556,78 @@ static void StopShare() {
   if (!sharing.source.empty() && found != tabs.end()) Press(TabBar(found->second).lastObject);
 }
 
+// MARK: - Drag and drop. Chrome's own Mac code does both ends; Vega's view, the one under the pointer, runs the drag.
+
+static NSView* ContentsView(Tab& tab) {
+  return tab.native ? FindView(tab.native.contentView.superview ?: tab.native.contentView, @"WebContentsViewCocoa") : nil;
+}
+static NSPasteboard* DragBoard() { return [NSPasteboard pasteboardWithName:[NSString stringWithFormat:@"vega-chromium-drag-%d", getpid()]]; }
+
+// What WebContentsViewCocoa asks of a drag over it.
+@interface VegaDrag : NSObject
+@property NSPoint draggingLocation;
+@property NSPasteboard* draggingPasteboard;
+@property NSDragOperation draggingSourceOperationMask;
+@end
+@implementation VegaDrag
+@end
+
+// A page starts a drag: from its hidden window it would show nothing, so its data and picture go to Vega, which starts it.
+static NSDraggingSession* BeginDrag(NSView* self, SEL command, NSArray<NSDraggingItem*>* items, NSEvent* event, id<NSDraggingSource> source) {
+  for (auto& [id, tab] : tabs) {
+    if (!tab.native || tab.native != self.window) continue;
+    NSMutableArray* writers = [NSMutableArray array];
+    for (NSDraggingItem* item in items) [writers addObject:item.item];
+    [DragBoard() clearContents];
+    [DragBoard() writeObjects:writers];
+    const NSRect frame = items.firstObject.draggingFrame;
+    const NSPoint pointer = [self convertPoint:event.locationInWindow fromView:nil];
+    NSImage* image = items.firstObject.imageComponents.firstObject.contents;
+    NSData* picture = [image isKindOfClass:NSImage.class] ? image.TIFFRepresentation : nil;
+    tab.pressed = 0;  // The drag takes the button's release.
+    Send(@{@"event": @"drag", @"tab": @(id.c_str()), @"board": DragBoard().name, @"picture": [picture base64EncodedStringWithOptions:0] ?: @"",
+           @"x": @(frame.origin.x - pointer.x), @"y": @(frame.origin.y - pointer.y), @"width": @(frame.size.width), @"height": @(frame.size.height),
+           @"operations": @([source draggingSession:(NSDraggingSession* _Nonnull)nil sourceOperationMaskForDraggingContext:NSDraggingContextOutsideApplication])});
+    return nil;
+  }
+  struct objc_super above = {self, NSView.class};
+  return ((NSDraggingSession* (*)(struct objc_super*, SEL, NSArray*, NSEvent*, id))objc_msgSendSuper)(&above, command, items, event, source);
+}
+static void SendDragsToVega() {
+  Class page = NSClassFromString(@"WebContentsViewCocoa");
+  const SEL begin = @selector(beginDraggingSessionWithItems:event:source:);
+  if (page) class_addMethod(page, begin, (IMP)BeginDrag, method_getTypeEncoding(class_getInstanceMethod(NSView.class, begin)));
+}
+// A drag over Vega's view, or its own ended.
+static void Drag(const std::string& tabID, Tab& tab, NSDictionary* m) {
+  NSView* page = ContentsView(tab);
+  NSString* phase = m[@"phase"];
+  const NSPoint point = NSMakePoint([m[@"x"] doubleValue], [m[@"y"] doubleValue]);
+  if (!page || ![phase isKindOfClass:NSString.class] || !std::isfinite(point.x) || !std::isfinite(point.y)) return;
+  if ([phase isEqualToString:@"end"]) {
+    [(id<NSDraggingSource>)page draggingSession:(NSDraggingSession* _Nonnull)nil endedAtPoint:point operation:[m[@"operations"] unsignedIntegerValue]];
+    [DragBoard() clearContents];
+    return;
+  }
+  VegaDrag* drag = [VegaDrag new];
+  drag.draggingLocation = [page convertPoint:NSMakePoint(point.x, page.isFlipped ? point.y : page.bounds.size.height - point.y) toView:nil];
+  drag.draggingPasteboard = [NSPasteboard pasteboardWithName:NSPasteboardNameDrag];
+  drag.draggingSourceOperationMask = [m[@"operations"] unsignedIntegerValue];
+  id<NSDraggingInfo> info = (id<NSDraggingInfo>)drag;
+  if ([phase isEqualToString:@"leave"]) [page draggingExited:info];
+  else if ([phase isEqualToString:@"drop"]) [page performDragOperation:info];
+  else Send(@{@"event": @"dragAnswer", @"tab": @(tabID.c_str()),
+              @"operation": @([phase isEqualToString:@"enter"] ? [page draggingEntered:info] : [page draggingUpdated:info])});
+}
+
 // A page out of sight rests as a background tab does in Chrome, whose own view is hidden for it; not while it is shared.
 static void Rest(const std::string& id, Tab& tab) {
-  NSView* page = tab.native ? FindView(tab.native.contentView.superview ?: tab.native.contentView, @"WebContentsViewCocoa") : nil;
+  NSView* page = ContentsView(tab);
   page.hidden = !tab.shown && id != sharing.source;
 }
 // The page keeps Vega's size under Chromium's bars, and Vega shows only what is under them.
 static void Fit(const std::string& id, Tab& tab) {
-  NSView* page = tab.native ? FindView(tab.native.contentView.superview ?: tab.native.contentView, @"WebContentsViewCocoa") : nil;
+  NSView* page = ContentsView(tab);
   if (!page || !tab.window) return;
   const int bars = (int)std::lround(tab.native.contentView.frame.size.height - page.frame.size.height);
   if (bars < 0 || bars > 400 || bars == tab.bars) return;
@@ -1741,16 +1842,20 @@ static void Command(NSDictionary* m) {
     tabs[id] = fresh;
     const std::string address = url.UTF8String;
     NSArray* cookies = [m[@"cookies"] isKindOfClass:NSArray.class] ? m[@"cookies"] : @[];
-    WithProfile(profile, [id, address, cookies](CefRefPtr<CefRequestContext> context) {
+    NSArray* gone = [m[@"gone"] isKindOfClass:NSArray.class] ? m[@"gone"] : @[];
+    WithProfile(profile, [id, address, cookies, gone](CefRefPtr<CefRequestContext> context) {
       // The page opens once WebKit's sign-ins are in, so it starts signed in where Vega's WebKit pages are.
-      CopyCookies(context, cookies, [id, address, context] {
+      auto open = [id, address, context] {
         if (!tabs.count(id)) return;  // Closed while its profile loaded.
         CefBrowserSettings settings;
         settings.background_color = 0xffffffff;
         if (address != "about:blank") tabs[id].first = address;
         auto view = CefBrowserView::CreateBrowserView(new Client, "about:blank", settings, nullptr, context, new PageView);
         CefWindow::CreateTopLevelWindow(new PageWindow(id, view));
-      });
+      };
+      auto copy = [context, cookies, open] { CopyCookies(context, cookies, open); };
+      auto manager = context->GetCookieManager(nullptr);
+      if (gone.count && manager) manager->VisitAllCookies(new CookieDrop(gone, copy)); else copy();
     });
     return;
   }
@@ -1799,7 +1904,7 @@ static void Command(NSDictionary* m) {
     if (!down && !up && ![kind isEqualToString:@"move"]) return;  // A leave needs nothing: the next move says where.
     const int button = [m[@"button"] intValue];  // CEF's: left 0, middle 1, right 2.
     const int mask = button == 2 ? 2 : button == 1 ? 4 : 1;
-    if (down) { t->second.pressed |= mask; host->SetFocus(true); CancelMenu(id); }
+    if (down) { t->second.option = [m[@"modifiers"] intValue] & EVENTFLAG_ALT_DOWN; t->second.pressed |= mask; host->SetFocus(true); CancelMenu(id); }
     auto e = CefDictionaryValue::Create();
     e->SetString("type", down ? "mousePressed" : up ? "mouseReleased" : "mouseMoved");
     // Vega sends view points; DevTools wants the page's CSS pixels, which zoom scales.
@@ -1850,7 +1955,8 @@ static void Command(NSDictionary* m) {
     // The hidden window sits under Vega's view, so Chromium's own menus (a <select>'s list, the right-click menu) open there.
     const double x = [m[@"x"] doubleValue], y = [m[@"y"] doubleValue];
     if (t->second.native && std::isfinite(x) && std::isfinite(y)) [t->second.native setFrameOrigin:NSMakePoint(x, y)];
-  } else if ([method isEqualToString:@"menu"]) {
+  } else if ([method isEqualToString:@"drag"]) Drag(id, t->second, m);
+  else if ([method isEqualToString:@"menu"]) {
     // The row the person chose in Vega's menu; none (-1) closes it.
     const std::string link = menuLinks[id];
     menuLinks.erase(id);
@@ -1908,6 +2014,14 @@ static void Command(NSDictionary* m) {
       const Capture capture = captures[id];
       captures.erase(id);
       capture.callback->Continue(allow ? capture.wanted : CEF_MEDIA_PERMISSION_NONE);
+      // Chromium keeps its own answer, which pages read (permissions.query, device names): Teams found no devices
+      // while it stayed "ask". It follows Vega's; Vega still answers every request.
+      const std::string top = browser->GetMainFrame()->GetURL().ToString();
+      const auto value = allow ? CEF_CONTENT_SETTING_VALUE_ALLOW : CEF_CONTENT_SETTING_VALUE_DEFAULT;
+      if (capture.wanted & CEF_MEDIA_PERMISSION_DEVICE_AUDIO_CAPTURE)
+        host->GetRequestContext()->SetContentSetting(capture.origin, top, CEF_CONTENT_SETTING_TYPE_MEDIASTREAM_MIC, value);
+      if (capture.wanted & CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE)
+        host->GetRequestContext()->SetContentSetting(capture.origin, top, CEF_CONTENT_SETTING_TYPE_MEDIASTREAM_CAMERA, value);
     }
   } else if ([method isEqualToString:@"share"]) Share(id, t->second, m);
   else if ([method isEqualToString:@"shareInstead"]) ShareInstead(t->second);
@@ -2052,6 +2166,7 @@ int main(int argc, char* argv[]) {
     NSApp.activationPolicy = NSApplicationActivationPolicyAccessory;
     TakeOverPicker();
     KeepHiddenWindowsFromKey();
+    SendDragsToVega();
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification object:NSApp
                                                      queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { HandActivationBack(); }];
     // A panel or menu of its own went: activation goes back once it has.

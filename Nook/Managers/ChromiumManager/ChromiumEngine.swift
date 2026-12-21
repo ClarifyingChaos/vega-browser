@@ -35,6 +35,8 @@ final class ChromiumEngine {
     private struct WeakPage { weak var page: ChromiumTabPage? }
     /// Chromium's downloads in Vega's list, by the helper's id.
     private var downloads: [UInt32: UUID] = [:]
+    /// Each profile's cookies, as WebKit and Chromium last shared them.
+    fileprivate var shared: [UUID: ChromiumCookies] = [:]
     private var forgetting: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextForget = 0
 
@@ -83,14 +85,16 @@ final class ChromiumEngine {
         pages[page.id] = WeakPage(page: page)
         if page.session?.isPrivate == false { ChromiumExtensions.shared.use(profile: page.profile) }
         // The profile's WebKit sign-ins go with the page, so it opens signed in where WebKit is (owner, 2026-12-16).
-        let shared: [[String: Any]] = cookies.map {
+        let (new, gone) = shared[page.profile, default: ChromiumCookies()].toChromium(cookies)
+        let set: [[String: Any]] = new.map {
             ["name": $0.name, "value": $0.value, "domain": $0.domain, "path": $0.path, "secure": $0.isSecure,
              "httpOnly": $0.isHTTPOnly, "expires": $0.expiresDate?.timeIntervalSince1970 ?? 0,
              "sameSite": $0.sameSitePolicy == .sameSiteStrict ? "strict" : $0.sameSitePolicy == .sameSiteLax ? "lax" : ""]
         }
         send(["method": "create", "tab": page.id, "url": url.absoluteString,
               "profile": (page.session?.isPrivate == true ? "incognito-" : "") + page.profile.uuidString,
-              "width": max(Int(size.width), 100), "height": max(Int(size.height), 100), "cookies": shared,
+              "width": max(Int(size.width), 100), "height": max(Int(size.height), 100), "cookies": set,
+              "gone": gone.map { ["name": $0.name, "domain": $0.domain, "path": $0.path, "value": $1] },
               "passwords": PasswordScript.source, "notifications": WebNotificationScript.chromiumSource + Self.callScript + "\n" + SlimScrollbars.chromiumSource,
               "blocking": page.session.map { blocks?($0, url.host) ?? false } ?? false, "blocker": BlockerEngine.savedFile.path,
               "scriptlets": ScriptletResources.file?.path ?? ""])
@@ -275,6 +279,7 @@ final class ChromiumEngine {
     /// unless `cookiesOnly`, storage and cache. With `profile`, only that profile's, every site (a deleted space): its folder
     /// goes. Waits until the cookies are gone, a few seconds at most.
     func forget(sites: [String]?, cookiesOnly: Bool = false, profile: UUID? = nil) async {
+        for id in shared.keys where profile == nil || profile == id { shared[id]?.forget(sites) }
         let mine = profile.map { "profile-" + $0.uuidString }
         let folders = (try? FileManager.default.contentsOfDirectory(atPath: dataRoot.path))?
             .filter { $0.hasPrefix("profile-") && (mine == nil || $0 == mine) } ?? []
@@ -329,6 +334,7 @@ final class ChromiumEngine {
     private func stopped() {
         for id in downloads.values { DownloadManager.shared.chromiumUpdated(id, state: "failed", received: 0, total: -1) }
         downloads = [:]
+        shared = [:]
         ChromiumShare.shared.ended()
         ChromiumExtensions.shared.reset()
         forgetting.keys.forEach(forgotten)
@@ -500,6 +506,10 @@ class ChromiumTabPage: ChromiumPage {
             if let context = message["contextId"] as? UInt32 { view.show(context: context); view.place() }
         case "bars":
             view.bars = message["height"] as? CGFloat ?? 0
+        case "drag":
+            view.beginDrag(message)
+        case "dragAnswer":
+            view.dragAnswer = NSDragOperation(rawValue: message["operation"] as? UInt ?? 0)
         case "title":
             if let title = message["title"] as? String { session.title = title }
         case "state":
@@ -515,16 +525,21 @@ class ChromiumTabPage: ChromiumPage {
             // shortcut: a scripted pop-up opens as a tab, without its opener; adopting Chromium's own is step (d).
             guard let address = message["url"] as? String, let url = URL(string: address),
                   ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+            if message["preview"] as? Bool == true { return session.previewFromChromium(url) }
             let incognito = message["incognito"] as? Bool == true
             if incognito || message["window"] as? Bool == true, let open = engine?.openInNewWindow { open(url, session, incognito || session.isPrivate) }
             else { session.openInNewTab(url, foreground: message["background"] as? Bool != true) }
         case "cookies":
-            // The loaded page's cookies come back for WebKit, so sign-ins go both ways and the newest is the one shared.
-            guard let host = session.url.host, let list = message["cookies"] as? [[String: Any]] else { return }
-            for c in list {
+            // The loaded page's site's cookies come back for WebKit, so sign-ins go both ways and the newest is the one shared.
+            guard let host = session.url.host?.lowercased(), let list = message["cookies"] as? [[String: Any]] else { return }
+            let site = PublicSuffixList.shared.registrable(host)
+            let ours = { (domain: String) in
+                let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
+                return !bare.isEmpty && (host == bare || PublicSuffixList.shared.registrable(bare) == site)
+            }
+            let found: [HTTPCookie] = list.compactMap { c in
                 guard let name = c["name"] as? String, let value = c["value"] as? String, let domain = c["domain"] as? String,
-                      case let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain,
-                      !bare.isEmpty, host == bare || host.hasSuffix("." + bare) else { continue }
+                      ours(domain) else { return nil }
                 var properties: [HTTPCookiePropertyKey: Any] = [.name: name, .value: value, .domain: domain,
                                                                .path: c["path"] as? String ?? "/"]
                 if c["secure"] as? Bool == true { properties[.secure] = "TRUE" }
@@ -535,7 +550,15 @@ class ChromiumTabPage: ChromiumPage {
                 case "lax": properties[.sameSitePolicy] = HTTPCookieStringPolicy.sameSiteLax.rawValue
                 default: break
                 }
-                if let cookie = HTTPCookie(properties: properties) { cookies.setCookie(cookie) }
+                return HTTPCookie(properties: properties)
+            }
+            guard let (new, gone) = engine?.shared[profile, default: ChromiumCookies()].toWebKit(found, ours: ours) else { return }
+            Task { [cookies, profile, weak engine] in
+                for cookie in new { await cookies.setCookie(cookie) }
+                // An older helper leaves out the site's other hosts, which are then not gone.
+                for cookie in message["whole"] as? Bool == true && !gone.isEmpty ? await cookies.allCookies() : []
+                    where gone[.init(cookie)] == cookie.value { await cookies.deleteCookie(cookie) }
+                if !new.isEmpty { engine?.shared[profile]?.confirm(await cookies.allCookies()) }
             }
         case "menu":
             // After this message is handled: without VoiceOver's menu, which waits in a run loop of its own.

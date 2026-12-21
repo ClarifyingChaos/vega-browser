@@ -1,0 +1,19 @@
+diff --git a/content/browser/devtools/protocol/input_handler.cc b/content/browser/devtools/protocol/input_handler.cc
+index b2e8d01379..23e44847fa 100644
+--- a/content/browser/devtools/protocol/input_handler.cc
++++ b/content/browser/devtools/protocol/input_handler.cc
+@@ -1589,12 +1589,8 @@ void InputHandler::StartDragging(const content::DropData& drop_data,
+                                  bool* intercepted) {
+   // Only allow when Input.setInterceptDrags is disabled.
+   if (!intercept_drags_) {
+-    // If `last_mouse_move_` exists, then CDP is the currently handling mouse
+-    // movement, so intercept dragging.
+-    if (drag_controller_.initial_state_) {
+-      drag_controller_.StartDragging(drop_data, drag_operations_mask);
+-      *intercepted = true;
+-    }
++    // Vega: mouse input always comes through CDP; let a drag go to the Mac's
++    // drag code, which Vega carries on, instead of emulating it here.
+     return;
+   }
+ 

@@ -20,7 +20,7 @@ final class ChromiumExtensionPage: ChromiumTabPage {
         case "popup", "popupTab":
             super.received(event, message)
             ChromiumExtensionPopup.dismiss()
-        case "layer", "dialog", "file", "scriptResult", "permissions": super.received(event, message)
+        case "layer", "dialog", "file", "scriptResult", "permissions", "drag", "dragAnswer": super.received(event, message)
         case "menu": message["editable"] as? Bool == true ? super.received(event, message) : send("menu", ["id": -1])
         case "capture": send("capture", ["allow": false].merging(message.filter { $0.key == "prompt" }) { $1 })
         case "notify":

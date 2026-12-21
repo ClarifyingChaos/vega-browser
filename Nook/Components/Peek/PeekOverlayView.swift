@@ -65,8 +65,9 @@ struct PeekOverlayView: View {
                     .fill(colorScheme == .dark ? Color.black : Color.white)
                     .nookElevation(.floating)
 
+                // Made again when the page goes to Chromium, which its first load decides: the host takes one view, once.
                 DetachedPageHost(page: page, cornerRadius: cornerRadius)
-                    .id(page.itemID)
+                    .id("\(page.itemID) \(page.chromium != nil)")
 
                 LoadErrorView(session: page)
                     .clipShape(NookDesign.Radius.shape(cornerRadius))

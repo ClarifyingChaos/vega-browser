@@ -24,13 +24,15 @@ extension BrowserManager {
 
     // MARK: - Cookie Management Methods
 
-    func clearCurrentPageCookies() {
+    func clearCurrentPageCookies(thenRefresh: Bool = false) {
         guard let currentTab = frontPage,
             let host = currentTab.url.host
         else { return }
 
         Task {
             await cookieManager.deleteCookies(sentTo: host)
+            // Only once they are gone: a reload that starts first still sends them, and the site sets them again.
+            if thenRefresh { currentTab.refresh() }
         }
     }
 

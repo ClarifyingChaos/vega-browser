@@ -516,8 +516,7 @@ class KeyboardShortcutManager {
             case .refresh:
                 browserManager.refreshCurrentTabInActiveWindow()
             case .clearCookiesAndRefresh:
-                browserManager.clearCurrentPageCookies()
-                browserManager.refreshCurrentTabInActiveWindow()
+                browserManager.clearCurrentPageCookies(thenRefresh: true)
 
             // Tab Management
             case .newTab:

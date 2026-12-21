@@ -2,6 +2,26 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.20 (2026-12-21)
+
+### Fixes
+
+- **Google and Gmail sign-in:** opening a Google page in a Chromium tab could leave half a sign-in, or an old one, in the other engine, and Gmail then showed "a problem with your cookie settings". WebKit and Chromium now share only what changed, and all of it. If you already see that message, close your Google tabs, choose Privacy > Clear Cookies > All Cookies, and open Gmail in a new tab.
+- **Camera and microphone in Chromium tabs:** sites you allow now see that they are allowed and list your devices by name, which Teams needs.
+- **Files dropped on Chromium tabs** reach the page.
+- **Preview in Chromium:** links from other apps show in the preview for sites set to Chromium, and Option-click opens it instead of downloading the link.
+- Clear Cookies and Refresh waits until the cookies are gone before it reloads.
+
+### Privacy and security
+
+- Cookies go back from a Chromium tab to WebKit only for the site you are on.
+- Signing out or clearing cookies in one engine now holds in the other: an open Chromium tab can no longer bring an old sign-in back.
+- Allowing the camera or microphone still goes through Vega's own question and your choice for the site.
+
+### Known limits
+
+- Videos in H.264 or HEVC, as on Pinterest, do not play in Chromium tabs yet. They play in WebKit tabs.
+
 ## Vega 1.9.19 (2026-12-21)
 
 ### Fixes

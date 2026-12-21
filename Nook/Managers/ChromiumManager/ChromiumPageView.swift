@@ -28,6 +28,7 @@ final class ChromiumPageView: NSView {
         stage.isGeometryFlipped = true
         stage.masksToBounds = true
         layer?.addSublayer(stage)
+        registerForDraggedTypes(Self.dragTypes)
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -55,10 +56,11 @@ final class ChromiumPageView: NSView {
         CATransaction.setDisableActions(true)
         stage.frame = bounds
         CATransaction.commit()
-        place()
-        guard bounds.size != sentSize, bounds.width >= 1, bounds.height >= 1 else { return }
-        sentSize = bounds.size
-        page?.send("resize", ["width": Int(bounds.width), "height": Int(bounds.height)])
+        if bounds.size != sentSize, bounds.width >= 1, bounds.height >= 1 {
+            sentSize = bounds.size
+            page?.send("resize", ["width": Int(bounds.width), "height": Int(bounds.height)])
+        }
+        place()  // Last: a resize keeps the window's top, not its origin.
     }
 
     private var watched: [NSObjectProtocol] = []
@@ -163,6 +165,67 @@ final class ChromiumPageView: NSView {
         mouse("wheel", event, extra: ["event": data.base64EncodedString()])
     }
 
+    // MARK: Drag and drop. Chromium answers a drag over the page, and gives what one started on it carries.
+
+    /// What Chrome's own page view accepts.
+    private static let dragTypes: [NSPasteboard.PasteboardType] = [.fileURL, .html, .rtf, .string, .URL] + ["org.chromium.chromium-initiated-drag", "org.chromium.web-custom-data",
+        "dyn.ah62d4rv4gu8zs3pcnzme2641rf4guzdmsv0gn64uqm10c6xenv61a3k"].map { NSPasteboard.PasteboardType($0) }
+    private static let promisedFile = NSPasteboard.PasteboardType("com.apple.pasteboard.promised-file-url")
+    /// Chromium's last answer; AppKit asks again while the pointer rests.
+    var dragAnswer: NSDragOperation = []
+    private var dragOperations: NSDragOperation = []
+    private var dragBoard = NSPasteboard.Name("")
+
+    private func drag(_ phase: String, _ info: NSDraggingInfo) {
+        let point = convert(info.draggingLocation, from: nil)
+        page?.send("drag", ["phase": phase, "x": point.x, "y": bounds.height - point.y, "operations": info.draggingSourceOperationMask.rawValue])
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        dragAnswer = []
+        drag("enter", sender)
+        return dragAnswer
+    }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        drag("over", sender)
+        return dragAnswer.intersection(sender.draggingSourceOperationMask)
+    }
+    override func draggingExited(_ sender: NSDraggingInfo?) { if let sender { drag("leave", sender) } }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        window?.makeFirstResponder(self)
+        if sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) { page?.session?.holdsChosenFiles = true }
+        drag("drop", sender)
+        return true
+    }
+
+    /// Carries on a drag the page started, with its own picture and data.
+    func beginDrag(_ m: [String: Any]) {
+        dragBoard = NSPasteboard.Name(m["board"] as? String ?? "")
+        dragOperations = NSDragOperation(rawValue: m["operations"] as? UInt ?? 0)
+        let items = (NSPasteboard(name: dragBoard).pasteboardItems ?? []).map { from in
+            let item = NSPasteboardItem()
+            for type in from.types where type != Self.promisedFile { if let data = from.data(forType: type) { item.setData(data, forType: type) } }
+            if from.types.contains(Self.promisedFile) { item.setDataProvider(self, forTypes: [Self.promisedFile]) }
+            return item
+        }
+        // The button may be up again by now.
+        guard let window, !items.isEmpty, NSEvent.pressedMouseButtons & 1 != 0,
+              let event = NSEvent.mouseEvent(with: .leftMouseDragged, location: window.mouseLocationOutsideOfEventStream, modifierFlags: [],
+                                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                             eventNumber: 0, clickCount: 1, pressure: 1) else { return endDrag(at: NSEvent.mouseLocation, []) }
+        let pointer = convert(event.locationInWindow, from: nil)
+        let frame = NSRect(x: pointer.x + (m["x"] as? CGFloat ?? 0), y: pointer.y + (m["y"] as? CGFloat ?? 0),
+                           width: max(1, m["width"] as? CGFloat ?? 0), height: max(1, m["height"] as? CGFloat ?? 0))
+        let picture = Data(base64Encoded: m["picture"] as? String ?? "").flatMap(NSImage.init(data:))
+        beginDraggingSession(with: items.map {
+            let item = NSDraggingItem(pasteboardWriter: $0)
+            item.setDraggingFrame(frame, contents: picture)
+            return item
+        }, event: event, source: self)
+    }
+    private func endDrag(at point: NSPoint, _ operation: NSDragOperation) {
+        page?.send("drag", ["phase": "end", "x": point.x, "y": point.y, "operations": operation.rawValue])
+    }
+
     // MARK: Keys and input methods
 
     private var marked: String?
@@ -219,6 +282,17 @@ final class ChromiumPageView: NSView {
         if buttons & 4 != 0 { value |= 1 << 5 }
         if buttons & 2 != 0 { value |= 1 << 6 }
         return value
+    }
+}
+
+extension ChromiumPageView: NSDraggingSource, NSPasteboardItemDataProvider {
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { dragOperations }
+    func draggingSession(_ session: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation) { endDrag(at: point, operation) }
+    /// A picture dropped in Finder: asked for only then, when Chromium writes the file there.
+    nonisolated func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        MainActor.assumeIsolated {
+            if let data = NSPasteboard(name: dragBoard).data(forType: type) { item.setData(data, forType: type) }
+        }
     }
 }
 

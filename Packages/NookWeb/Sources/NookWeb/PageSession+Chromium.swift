@@ -139,12 +139,22 @@ extension PageSession {
             tabs.sessionDelegate?.presentPopupWindow(popup)
             return true
         }
+        // As for WebKit: the preview follows its links in place, and a pinned page's link to another site opens over it.
+        if url.scheme == "http" || url.scheme == "https", isDetached || shouldRedirectToPeek(url: url) {
+            previewFromChromium(url)
+            return false
+        }
         guard let window = tabs.window(for: self),
               let id = tabs.open(url: url, in: window, placement: foreground ? .newTab : .background, from: itemID),
               let session = tabs.ensureSession(for: id) else { return false }
         session.chromium = make(session)
         tabs.refreshWindows(showing: id)
         return true
+    }
+
+    /// A link for the preview; one clicked in the preview loads there.
+    public func previewFromChromium(_ url: URL) {
+        if isDetached { load(url) } else if !isAgentPage { controller?.sessionDelegate?.presentPeek(url: url, from: self) }
     }
 
     /// The Chromium page closed itself (a sign-in pop-up that is done): its tab goes and the one that opened it shows.
