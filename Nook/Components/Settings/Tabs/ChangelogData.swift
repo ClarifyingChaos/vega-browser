@@ -6,6 +6,14 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.19 (2026-12-21)
+
+### Fixes
+
+- Small switches, as in Site Controls, have their usual shape again instead of a round pill.
+- Back works again in Settings sub-pages (Sites set to Chromium, Site Permissions, Cookies and Cache). It sat in the title bar, where a click moved the window.
+- Every Settings page starts below the title bar, so its first switch or button always responds to a click.
+
 ## Vega 1.9.18 (2026-12-20)
 
 ### New
