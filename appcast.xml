@@ -4,18 +4,30 @@
     <title>Vega</title>
     <link>https://github.com/ClarifyingChaos/vega-browser</link>
     <item>
-      <title>Vega 1.9.19</title>
-      <pubDate>Mon, 21 Dec 2026 04:43:54 +0000</pubDate>
-      <sparkle:version>177</sparkle:version>
-      <sparkle:shortVersionString>1.9.19</sparkle:shortVersionString>
+      <title>Vega 1.9.20</title>
+      <pubDate>Mon, 21 Dec 2026 17:42:05 +0000</pubDate>
+      <sparkle:version>178</sparkle:version>
+      <sparkle:shortVersionString>1.9.20</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
       <description sparkle:format="markdown"><![CDATA[
 ### Fixes
 
-- Small switches, as in Site Controls, have their usual shape again instead of a round pill.
-- Back works again in Settings sub-pages (Sites set to Chromium, Site Permissions, Cookies and Cache). It sat in the title bar, where a click moved the window.
-- Every Settings page starts below the title bar, so its first switch or button always responds to a click.]]></description>
-      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.19/Vega-1.9.19.dmg" type="application/octet-stream" sparkle:edSignature="s/A/B8Rj4+okGHyFwuZHm9hCBx3pstYMepJmOB2pBnI3hsirtk8xfEWpE7i1r3QM2ArjtgHclUpgoSsqkkIlAg==" length="26985983" />
+- **Google and Gmail sign-in:** opening a Google page in a Chromium tab could leave half a sign-in, or an old one, in the other engine, and Gmail then showed "a problem with your cookie settings". WebKit and Chromium now share only what changed, and all of it. If you already see that message, close your Google tabs, choose Privacy > Clear Cookies > All Cookies, and open Gmail in a new tab.
+- **Camera and microphone in Chromium tabs:** sites you allow now see that they are allowed and list your devices by name, which Teams needs.
+- **Files dropped on Chromium tabs** reach the page.
+- **Preview in Chromium:** links from other apps show in the preview for sites set to Chromium, and Option-click opens it instead of downloading the link.
+- Clear Cookies and Refresh waits until the cookies are gone before it reloads.
+
+### Privacy and security
+
+- Cookies go back from a Chromium tab to WebKit only for the site you are on.
+- Signing out or clearing cookies in one engine now holds in the other: an open Chromium tab can no longer bring an old sign-in back.
+- Allowing the camera or microphone still goes through Vega's own question and your choice for the site.
+
+### Known limits
+
+- Videos in H.264 or HEVC, as on Pinterest, do not play in Chromium tabs yet. They play in WebKit tabs.]]></description>
+      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.20/Vega-1.9.20.dmg" type="application/octet-stream" sparkle:edSignature="xkRrr17/MalaUPPEcBXvtz/C4R9qOxuEBN9qN6IEHuNepKF2kAwZTyjhuXzBqVUoctNGRaNJThB2NaeBXsmYDg==" length="26981360" />
     </item>
   </channel>
 </rss>
