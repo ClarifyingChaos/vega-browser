@@ -59,7 +59,7 @@ struct SiteDataPage<Clear: View, Tools: View, Rows: View>: View {
                 .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
         }
         .padding(.horizontal, VegaFormStyle.pageMargin)
-        .padding(.top, NookDesign.Spacing.xl)
+        .padding(.top, SettingsSubPane.top)
         .padding(.bottom, VegaFormStyle.pageMargin)
         .navigationTitle(title)
     }

@@ -143,8 +143,7 @@ private struct SettingsSidebar: View {
             }
         }
         .padding(.horizontal, NookDesign.Spacing.lg)
-        // Clear of the window's buttons.
-        .padding(.top, 56)
+        .padding(.top, SettingsSubPane.top)
         .padding(.bottom, NookDesign.Spacing.lg)
     }
 
@@ -172,6 +171,9 @@ private struct SettingsSidebar: View {
 
 /// Pages shown in place of a tab's own page.
 enum SettingsSubPane: Hashable {
+    /// Below the title bar, whose strip takes a click as a window drag: a button there did nothing. Level with the sidebar's search.
+    static let top: CGFloat = 56
+
     case cookies
     case cache
     case sitePermissions
@@ -187,7 +189,7 @@ enum SettingsSubPane: Hashable {
                 // In line with the left edge of the page's cards.
                 SettingsBackButton()
                     .padding(.leading, VegaFormStyle.pageMargin)
-                    .padding(.top, NookDesign.Spacing.xl)
+                    .padding(.top, SettingsSubPane.top)
                 // Or the page scrolls up under the button.
                 SitePermissionsView().clipped()
             }
@@ -195,7 +197,7 @@ enum SettingsSubPane: Hashable {
             VStack(alignment: .leading, spacing: 0) {
                 SettingsBackButton()
                     .padding(.leading, VegaFormStyle.pageMargin)
-                    .padding(.top, NookDesign.Spacing.xl)
+                    .padding(.top, SettingsSubPane.top)
                 ChromiumSitesView().clipped()
             }
         }
@@ -222,6 +224,8 @@ private struct SettingsDetailPane: View {
                     tabPage
                         // FORK: room to breathe: taller rows on every page.
                         .environment(\.defaultMinListRowHeight, 40)
+                        // Its first row starts below the title bar, where a click moves the window instead.
+                        .contentMargins(.top, 30, for: .scrollContent)
                         .navigationTitle(tab.name)
                 }
             }

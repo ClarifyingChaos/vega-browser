@@ -60,18 +60,18 @@ private struct KnobStyle: ButtonStyle {
         @State private var hovering = false
 
         var body: some View {
-            // The same corners at either size (owner, 2026-12-17): only the switch's size scales.
-            let track = Look.Radius.shape(Look.Tab.radius)
+            // Scaled with the switch, so a small one keeps its shape (owner, 2026-12-21): fixed corners made it a pill.
+            let track = Look.Radius.shape(Look.Tab.radius * scale)
             let stretch: CGFloat = pressed && isEnabled ? 4 * scale : 0
             let halo: Double = isEnabled ? (pressed ? 0.10 : hovering ? 0.08 : 0) : 0
             track
                 .fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Look.Surface.track))
                 .overlay(alignment: on ? .trailing : .leading) {
-                    Look.Radius.shape(Look.Radius.sm)
+                    Look.Radius.shape(Look.Radius.sm * scale)
                         .fill(.white)
                         .frame(width: 20 * scale + stretch, height: 20 * scale)
                         .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
-                        .background { Look.Radius.shape(Look.Tab.radius).fill(Color.primary.opacity(halo)).padding(-6 * scale) }
+                        .background { Look.Radius.shape(Look.Tab.radius * scale).fill(Color.primary.opacity(halo)).padding(-6 * scale) }
                         .padding(2 * scale)
                 }
                 .frame(width: 40 * scale, height: 24 * scale)
