@@ -8,7 +8,6 @@
 
 import Observation
 import SwiftUI
-import Garnish
 import NookDesign
 import NookUI
 

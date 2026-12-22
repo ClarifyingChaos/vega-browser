@@ -28,7 +28,7 @@ struct NavigationHistoryContextMenu: View {
             if !historyItems.isEmpty {
                 ForEach(Array(historyItems.enumerated()), id: \.element.id) { index, item in
                     Button(action: {
-                        navigateToHistoryItem(item)
+                        item.go()
                     }) {
                         HStack(spacing: NookDesign.Spacing.md) {
                             // Directional icon
@@ -64,42 +64,22 @@ struct NavigationHistoryContextMenu: View {
     }
 
     private func loadHistoryItemsFresh() -> [NavigationHistoryContextMenuItem] {
-        guard let tab = browserManager.tabs.controllableSession(in: windowState),
-              // Use assignedWebView as fallback to avoid triggering lazy initialization
-              let webView = browserManager.webViewCoordinator?.getWebView(for: tab.itemID, in: windowState.id) ?? tab.assignedWebView else {
-            return []
+        guard let tab = browserManager.tabs.controllableSession(in: windowState) else { return [] }
+        if let chromium = tab.chromium {
+            return (historyType == .back ? tab.chromiumHistory.back : tab.chromiumHistory.forward).map { page in
+                NavigationHistoryContextMenuItem(id: page.id, url: page.url, title: page.title.isEmpty ? page.url?.host ?? "Untitled" : page.title) { chromium.go(to: page) }
+            }
         }
+        // Use assignedWebView as fallback to avoid triggering lazy initialization
+        guard let webView = browserManager.webViewCoordinator?.getWebView(for: tab.itemID, in: windowState.id) ?? tab.assignedWebView else { return [] }
         // Observed so the menu rebuilds on each navigation; the back list itself is not observable.
         _ = (tab.url, tab.canGoBack, tab.canGoForward)
 
-        let backForwardList = webView.backForwardList
-        var items: [NavigationHistoryContextMenuItem] = []
-
-        if historyType == .back {
-            // Get back history (most recent first, get ALL available entries)
-            let backList = backForwardList.backList
-            for item in backList.reversed() {
-                items.append(NavigationHistoryContextMenuItem(from: item))
-            }
-        } else {
-            // Get forward history (oldest first, get ALL available entries)
-            let forwardList = backForwardList.forwardList
-            for item in forwardList {
-                items.append(NavigationHistoryContextMenuItem(from: item))
-            }
+        // Nearest page first, both ways.
+        let list = webView.backForwardList
+        return (historyType == .back ? list.backList.reversed() : list.forwardList).map { item in
+            NavigationHistoryContextMenuItem(id: ObjectIdentifier(item), url: item.url, title: item.title ?? item.url.host ?? "Untitled") { webView.go(to: item) }
         }
-
-        return items
-    }
-
-    private func navigateToHistoryItem(_ item: NavigationHistoryContextMenuItem) {
-        guard let tab = browserManager.tabs.controllableSession(in: windowState),
-              // Use assignedWebView as fallback to avoid triggering lazy initialization
-              let webView = browserManager.webViewCoordinator?.getWebView(for: tab.itemID, in: windowState.id) ?? tab.assignedWebView else { return }
-
-        // Use WebKit's proper navigation history API to jump to the specific item
-        // This preserves the back/forward state correctly
-        webView.go(to: item.backForwardItem)
     }
 
     private func urlDisplayString(_ url: URL) -> String {
@@ -112,18 +92,10 @@ struct NavigationHistoryContextMenu: View {
 
 // MARK: - Navigation History Context Menu Item
 
-/// A wrapper around WKBackForwardListItem that preserves the original WebKit navigation item
-/// for proper navigation state management when jumping through history
+/// A page of the engine's own list, so going to it keeps Back and Forward right.
 struct NavigationHistoryContextMenuItem: Identifiable {
-    let id: ObjectIdentifier
+    let id: AnyHashable
     let url: URL?
     let title: String
-    let backForwardItem: WKBackForwardListItem
-
-    init(from backForwardItem: WKBackForwardListItem) {
-        self.id = ObjectIdentifier(backForwardItem)
-        self.url = backForwardItem.url
-        self.title = backForwardItem.title ?? backForwardItem.url.host ?? "Untitled"
-        self.backForwardItem = backForwardItem
-    }
+    let go: () -> Void
 }

@@ -81,12 +81,40 @@ public enum WebNotificationScript {
     """
 
     /// The same script for a Chromium page's main frame, which has no WebKit handler: its port is a queue the helper
-    /// takes requests from and answers. It carries the page's own print too. Nothing named webkit appears, so sites do not take Chromium for Safari.
+    /// takes requests from and answers. It carries the page's own print too, a video Chromium cannot play, and the page's ground. Nothing named webkit appears, so sites do not take Chromium for Safari.
     public static let chromiumSource = """
     (() => {
+        const watch = tell => {
+            // Whether the page used a zoom key itself; Vega zooms when it did not. First in line, so nothing stops it.
+            window.addEventListener('keydown', e => {
+                if (e.isTrusted && e.metaKey && !e.ctrlKey && !e.altKey && ['+', '=', '-', '_', '0'].includes(e.key))
+                    setTimeout(() => tell({ op: 'zoom', used: e.defaultPrevented }));
+            }, true);
+            // Whether a sideways swipe is left for Back and Forward, as in Chrome: not when something under it scrolls that way, or
+            // the page keeps it (Figma, a map).
+            let lastSwipe = 0;
+            window.addEventListener('wheel', e => {
+                if (!e.isTrusted || e.ctrlKey || Math.abs(e.deltaX) <= 2 * Math.abs(e.deltaY) || e.timeStamp - lastSwipe < 60) return;
+                lastSwipe = e.timeStamp;
+                const right = e.deltaX > 0;
+                const kept = e.composedPath().some(n => {
+                    if (!(n instanceof Element)) return false;
+                    const style = getComputedStyle(n), root = n === document.scrollingElement, room = n.scrollWidth - n.clientWidth;
+                    if (!root && !/auto|scroll/.test(style.overflowX)) return false;
+                    if (style.overscrollBehaviorX !== 'auto') return true;
+                    if (room <= 1 || (root && style.overflowX === 'hidden')) return false;
+                    const first = style.direction === 'rtl' ? -room : 0;
+                    return right ? n.scrollLeft < first + room - 1 : n.scrollLeft > first + 1;
+                });
+                setTimeout(() => tell({ op: 'swipe', right, free: !kept && !e.defaultPrevented }));
+            }, { capture: true, passive: true });
+        };
         // The page's own print: Chrome's preview opens in a window nobody sees and holds the page for good.
         // shortcut: a frame prints the whole page, until Chromium can make a PDF of one frame.
-        if (window.top !== window) { window.print = () => { try { window.top.print(); } catch (e) {} }; return; }
+        if (window.top !== window) {
+            window.print = () => { try { window.top.print(); } catch (e) {} };
+            return watch(vegaFrame => window.top.postMessage({ vegaFrame }, '*'));
+        }
         let next = 0, wake = null; const waiting = new Map(), queue = [];
         Object.defineProperty(globalThis, '__vegaNotifyNext', { value: () =>
             queue.length ? Promise.resolve(queue.shift()) : new Promise(done => { wake = done; }) });
@@ -98,6 +126,90 @@ public enum WebNotificationScript {
             if (wake) { const w = wake; wake = null; w(item); } else queue.push(item);
         }) };
         window.print = () => { vegaNotifyPort.postMessage({ op: 'print' }); };
+        watch(news => vegaNotifyPort.postMessage(news));
+        // What a frame says of its own keys and swipes. First in line, so the page never sees it.
+        window.addEventListener('message', e => {
+            const news = e.data && e.data.vegaFrame;
+            if (!news) return;
+            e.stopImmediatePropagation();
+            if (news.op === 'zoom') vegaNotifyPort.postMessage({ op: 'zoom', used: news.used === true });
+            if (news.op === 'swipe') vegaNotifyPort.postMessage({ op: 'swipe', right: news.right === true, free: news.free === true });
+        }, true);
+        // What plays, for Vega's sound badge and player.
+        // shortcut: the page's own videos and sound elements, not a frame's or Web Audio's; ask Chromium itself when CEF tells.
+        if (typeof HTMLMediaElement !== 'undefined') {
+        const media = new Set(); let said = '';
+        const tell = () => {
+            for (const m of media) if (!m.isConnected && m.paused) media.delete(m);
+            const on = [...media].filter(m => !m.paused && !m.ended && m.readyState > 1);
+            const now = { op: 'media', playing: on.length > 0, sound: on.some(m => !m.muted && m.volume > 0),
+                video: on.some(m => m instanceof HTMLVideoElement), picture: !!document.pictureInPictureElement };
+            if (said === (said = JSON.stringify(now))) return;
+            vegaNotifyPort.postMessage(now);
+        };
+        const playing = e => { if (e.target instanceof HTMLMediaElement) { media.add(e.target); tell(); } };
+        for (const type of ['play', 'playing', 'pause', 'ended', 'emptied', 'volumechange', 'enterpictureinpicture', 'leavepictureinpicture'])
+            document.addEventListener(type, playing, true);
+        // A sound that is in no document, as music sites make theirs.
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () {
+            if (!this.isConnected && !media.has(this)) for (const type of ['playing', 'pause', 'ended', 'volumechange']) this.addEventListener(type, playing);
+            return play.apply(this, arguments);
+        };
+        }
+        // CEF leaves a page in a new process without the ground a browser gives it, so black text stood on Chrome's own dark
+        // window (Google Drive after a redirect). Canvas is that ground, white or the page's dark one. Not while the body has
+        // a background, which then is the whole page's.
+        if (typeof CSSStyleSheet !== 'undefined' && document.adoptedStyleSheets) {
+            const ground = new CSSStyleSheet();
+            ground.replaceSync(':where(html){background-color:Canvas}');
+            const lay = () => {
+                if (!document.adoptedStyleSheets.includes(ground)) document.adoptedStyleSheets = [ground, ...document.adoptedStyleSheets];
+                const body = document.body && getComputedStyle(document.body);
+                ground.disabled = !!body && (body.backgroundImage !== 'none' || !/^(transparent|rgba\\(.*, 0\\))$/.test(body.backgroundColor));
+            };
+            lay();
+            const watch = new MutationObserver(lay), attributes = { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] };
+            if (document.documentElement) watch.observe(document.documentElement, attributes);
+            document.addEventListener('DOMContentLoaded', () => { lay(); if (document.body) watch.observe(document.body, attributes); });
+            window.addEventListener('load', () => { lay(); setTimeout(lay, 1000); });
+        }
+        // Vega's Chromium has no H.264, HEVC or AAC, which WebKit plays. A video in sight that waits on one of them says so
+        // once. Pinterest asks first and then makes no video at all.
+        // shortcut: videos of the page itself, not of a frame in it; watch frames too if embedded players matter.
+        if (typeof MediaSource !== 'undefined') {
+        let wants = false, told = false;
+        const kinds = /avc[13]|h(vc|ev)1|dvh|mp4a|mpegurl/i, asks = /(^|\\.)pinterest\\./.test(location.hostname);
+        const watch = (owner, name) => {
+            const can = owner[name];
+            owner[name] = function (type) {
+                const yes = can.apply(this, arguments);
+                if (!yes && kinds.test(type)) { wants = true; if (asks) later(); }
+                return yes;
+            };
+        };
+        watch(MediaSource, 'isTypeSupported');
+        watch(HTMLMediaElement.prototype, 'canPlayType');
+        const inSight = v => { const b = v.getBoundingClientRect();
+            return b.width >= 200 && b.height >= 100 && b.bottom > 0 && b.top < innerHeight; };
+        // One nobody played counts only when it is what the page is about, not an ad in a corner.
+        const big = v => { const b = v.getBoundingClientRect(); return b.width * b.height > innerWidth * innerHeight / 4; };
+        const look = () => {
+            const videos = [...document.querySelectorAll('video')];
+            if (told || videos.some(v => v.readyState > 1)) return;
+            const stuck = videos.some(v => (big(v) || navigator.userActivation.hasBeenActive) && inSight(v)
+                && (wants || (v.error && v.error.code === 4) || v.networkState === 3));
+            if (!stuck && !(wants && asks)) return;
+            told = true;
+            vegaNotifyPort.postMessage({ op: 'video' });
+        };
+        const later = () => setTimeout(look, 3000);
+        for (const type of ['error', 'play']) document.addEventListener(type, e => {
+            if (e.target instanceof HTMLMediaElement || e.target instanceof HTMLSourceElement) later(); }, true);
+        // A click on one that then never starts, without a word (Twitch).
+        document.addEventListener('click', e => { if (wants && [...document.querySelectorAll('video')].some(v => { const b = v.getBoundingClientRect();
+            return e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; })) later(); }, true);
+        }
     """ + source.replacingOccurrences(of: "window.webkit.messageHandlers.vegaNotify", with: "vegaNotifyPort") + "\n})();\n"
 }
 

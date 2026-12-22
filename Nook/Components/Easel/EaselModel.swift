@@ -8,6 +8,7 @@
 //
 
 import AppKit
+import OSLog
 import SwiftUI
 
 struct EaselItem: Codable, Identifiable, Equatable {
@@ -53,12 +54,14 @@ final class EaselStore: ObservableObject {
         return NSImage(contentsOf: url)
     }
 
-    let folder: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent(Bundle.main.bundleIdentifier ?? "Vega").appendingPathComponent("Easels", isDirectory: true)
-    }()
+    let folder: URL
+    /// Told when an easel could not be saved: once, then again only after a save worked.
+    var onSaveFailure: ((Easel, Error) -> Void)?
+    private var saveFailed = false
 
-    private init() {
+    init(folder: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Vega").appendingPathComponent("Easels", isDirectory: true)) {
+        self.folder = folder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let decoder = JSONDecoder()
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -110,7 +113,13 @@ final class EaselStore: ObservableObject {
     private func write(_ easel: Easel) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        if let data = try? encoder.encode(easel) { try? data.write(to: fileURL(easel.id), options: .atomic) }
+        do {
+            try encoder.encode(easel).write(to: fileURL(easel.id), options: .atomic)
+            saveFailed = false
+        } catch {
+            Logger(subsystem: "com.vega.browser", category: "Easels").error("easel not saved: \(error.localizedDescription)")
+            if !saveFailed { saveFailed = true; onSaveFailure?(easel, error) }
+        }
     }
 
     /// Puts a picture on a page card: scaled to 800 px wide, kept as a JPEG. A card removed meanwhile gets nothing.

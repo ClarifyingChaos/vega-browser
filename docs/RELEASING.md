@@ -22,6 +22,8 @@ Release notes: add a `## Vega X.Y.Z` section to `VEGA_CHANGELOG.md` before relea
 
 Vega downloads its Chromium helper (`Chromium/`) the first time someone chooses it, and updates it by itself. It is published apart from Vega, only when it changed:
 
+`scripts/check-chromium-update.py` fails when a newer stable CEF is out, which means security fixes. `release.sh` runs it first, and GitHub runs it every day and mails its failure.
+
 1. Raise `CFBundleVersion` in `Chromium/Info.plist.in` (updates go by it).
 2. `Chromium/build.sh KIT`, with KIT the unpacked minimal CEF build.
 3. `Chromium/publish.sh OLDEST_VEGA_BUILD --publish`: the oldest Vega build that can use it. It makes a GitHub release and puts the signed `chromium.json` beside the update feed.

@@ -99,9 +99,15 @@ final class ChromiumPageView: NSView {
         super.viewDidMoveToWindow()
         watched.forEach(NotificationCenter.default.removeObserver)
         watched = window.map { window in
-            [NSWindow.didMoveNotification, NSWindow.didChangeOcclusionStateNotification].map { name in
+            [NSWindow.didMoveNotification, NSWindow.didChangeOcclusionStateNotification, NSWindow.didResignKeyNotification].map { name in
                 NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { name == NSWindow.didMoveNotification ? self?.place() : self?.sendShown() }
+                    MainActor.assumeIsolated {
+                        switch name {
+                        case NSWindow.didMoveNotification: self?.place()
+                        case NSWindow.didResignKeyNotification: self?.freePointer()
+                        default: self?.sendShown()
+                        }
+                    }
                 }
             }
         } ?? []
@@ -118,8 +124,10 @@ final class ChromiumPageView: NSView {
     func sendShown(again: Bool = false) {
         guard again || sentShown != isShown else { return }
         sentShown = isShown
+        if !isShown { freePointer() }
         sendFocus(window?.firstResponder === self)
         page?.send("shown", ["on": isShown])
+        Task { [page] in await page?.shareCookies() }  // The same site may be open in WebKit, where the person comes from or goes.
     }
     /// Only a page on screen holds focus: the helper keeps a focused one "visible" to its site, and AppKit tells a view
     /// taken out of its window nothing.
@@ -137,7 +145,24 @@ final class ChromiumPageView: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
 
+    /// The page holds the pointer (a remote desktop, a game): it stays put and out of sight, and only its motion counts.
+    var holdsPointer = false {
+        didSet {
+            guard holdsPointer != oldValue else { return }
+            CGAssociateMouseAndMouseCursorPosition(holdsPointer ? 0 : 1)
+            holdsPointer ? NSCursor.hide() : NSCursor.unhide()
+        }
+    }
+    /// Escape, another app or another tab always gives the pointer back.
+    private func freePointer() {
+        guard holdsPointer else { return }
+        holdsPointer = false
+        page?.send("unlockPointer")
+    }
+
     private func mouse(_ kind: String, _ event: NSEvent, button: Int = 0, extra: [String: Any] = [:]) {
+        var extra = extra
+        if holdsPointer, kind != "wheel", let data = event.cgEvent?.data as Data? { extra["event"] = data.base64EncodedString() }
         let point = convert(event.locationInWindow, from: nil)
         page?.send("mouse", extra.merging(["kind": kind, "x": Int(point.x), "y": Int(bounds.height - point.y), "button": button,
                                            "clicks": kind == "down" || kind == "up" ? event.clickCount : 0,  // clickCount raises on moves and wheels
@@ -161,8 +186,54 @@ final class ChromiumPageView: NSView {
 
     /// The Mac's own scroll event goes whole, so Chromium scrolls (phases, momentum, a wheel's notches) as in Chrome.
     override func scrollWheel(with event: NSEvent) {
+        if event.type == .scrollWheel, swiped(event) { return }
         guard let data = event.cgEvent?.data as Data? else { return }
         mouse("wheel", event, extra: ["event": data.base64EncodedString()])
+    }
+    override func magnify(with event: NSEvent) { scrollWheel(with: event) }  // A pinch goes the same way.
+    override func smartMagnify(with event: NSEvent) { scrollWheel(with: event) }
+
+    // MARK: Swipe Back and Forward (a trackpad's two fingers, a Magic Mouse's one), which come as sideways scrolls.
+
+    private enum Swipe { case none, asked, left(toRight: Bool) }
+    private var swipe = Swipe.none
+    /// Puts the page back a second after a swipe, if the next page has not by then.
+    private var settling: Task<Void, Never>?
+
+    /// The page's word on the gesture under way; only its first counts, so a carousel reaching its end goes nowhere.
+    func swipeAnswered(contentMovesRight toRight: Bool, free: Bool) {
+        guard case .asked = swipe else { return }
+        let back = toRight == (userInterfaceLayoutDirection != .rightToLeft)
+        swipe = free && (back ? page?.session?.canGoBackOrReturn : page?.session?.canGoForward) == true ? .left(toRight: toRight) : .none
+    }
+
+    /// Whether Vega took this scroll. AppKit then follows the fingers to the end, so Chromium is told its scroll ended.
+    private func swiped(_ event: NSEvent) -> Bool {
+        if event.phase == .began { swipe = NSEvent.isSwipeTrackingFromScrollEventsEnabled && event.hasPreciseScrollingDeltas ? .asked : .none }
+        if event.phase.isDisjoint(with: [.began, .changed]) { swipe = .none }
+        guard case .left(let toRight) = swipe, event.phase == .changed else { return false }
+        swipe = .none
+        if let end = event.cgEvent?.copy() {
+            end.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(CGScrollPhase.ended.rawValue))
+            if let end = NSEvent(cgEvent: end) { scrollWheel(with: end) }
+        }
+        settling?.cancel()  // Of the swipe before: this one moves the page now.
+        event.trackSwipe(of: self, toRight: toRight) { [weak self] finished in
+            guard let self else { return }
+            guard finished, let session = page?.session else { return swipeSettled() }
+            if toRight == (userInterfaceLayoutDirection != .rightToLeft) { session.goBack() } else { session.goForward() }
+            // The page left stays aside until the next one is there, a second at most.
+            settling = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { self?.swipeSettled() }
+            }
+        }
+        return true
+    }
+    func swipeSettled() { layer?.setAffineTransform(.identity) }
+    /// Three fingers, or a Magic Mouse's two.
+    override func swipe(with event: NSEvent) {
+        if event.deltaX > 0 { page?.session?.goBack() } else if event.deltaX < 0 { page?.session?.goForward() }
     }
 
     // MARK: Drag and drop. Chromium answers a drag over the page, and gives what one started on it carries.
@@ -237,6 +308,8 @@ final class ChromiumPageView: NSView {
     /// AppKit's text system turns the key into text, an input method's composition or a command; Chromium edits on the raw key.
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53, let escaped = (page as? ChromiumExtensionPage)?.escaped { return escaped() }
+        if event.keyCode == 53, holdsPointer { return freePointer() }
+        if event.keyCode == 53, page?.isFullScreen == true { page?.send("exitFullscreen") }
         let composing = marked != nil
         typed = ""; methodTook = false; inKeyDown = true
         interpretKeyEvents([event])

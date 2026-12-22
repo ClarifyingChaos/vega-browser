@@ -29,16 +29,18 @@ final class PiPManager: NSObject {
     /// Toggles picture-in-picture for the page's video, deciding from the video's own state.
     /// Only a displayed page has a view, so this never creates one.
     func requestPiP(for session: PageSession, webView: WKWebView? = nil) {
-        guard let webView = webView ?? session.assignedWebView else { return }
         automaticItems.remove(session.itemID)
+        if session.chromium != nil { return setPiP(!session.hasPiPActive, for: session) }
+        guard let webView = webView ?? session.assignedWebView else { return }
         run(Self.presentationScript(nil), for: session, in: webView)
     }
 
     /// `hasPiPActive` follows WebKit's own events (`pipStateChange`), not this request, since
     /// WebKit can decline it.
     func setPiP(_ on: Bool, for session: PageSession, webView: WKWebView? = nil) {
-        guard let webView = webView ?? session.assignedWebView else { return }
         if !on { automaticItems.remove(session.itemID) }
+        if let page = session.chromium as? ChromiumTabPage { return page.setPiP(on) }
+        guard let webView = webView ?? session.assignedWebView else { return }
         run(Self.presentationScript(on), for: session, in: webView)
     }
 

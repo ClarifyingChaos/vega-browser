@@ -4,6 +4,7 @@
 // each page's compositor layer and sends input back. Messages are JSON, one per line, over an owner-only socket.
 
 import AppKit
+import AVFoundation
 import NookSettings
 import NookUI
 import PDFKit
@@ -37,6 +38,8 @@ final class ChromiumEngine {
     private var downloads: [UInt32: UUID] = [:]
     /// Each profile's cookies, as WebKit and Chromium last shared them.
     fileprivate var shared: [UUID: ChromiumCookies] = [:]
+    private var savedShared: [UUID: Set<[String]>] = [:]
+    private var sharingWhileOpen: Task<Void, Never>?
     private var forgetting: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextForget = 0
 
@@ -83,26 +86,79 @@ final class ChromiumEngine {
 
     func add(_ page: ChromiumTabPage, url: URL, size: CGSize, cookies: [HTTPCookie]) {
         pages[page.id] = WeakPage(page: page)
+        shareWhileOpen()
         if page.session?.isPrivate == false { ChromiumExtensions.shared.use(profile: page.profile) }
         // The profile's WebKit sign-ins go with the page, so it opens signed in where WebKit is (owner, 2026-12-16).
-        let (new, gone) = shared[page.profile, default: ChromiumCookies()].toChromium(cookies)
-        let set: [[String: Any]] = new.map {
-            ["name": $0.name, "value": $0.value, "domain": $0.domain, "path": $0.path, "secure": $0.isSecure,
-             "httpOnly": $0.isHTTPOnly, "expires": $0.expiresDate?.timeIntervalSince1970 ?? 0,
-             "sameSite": $0.sameSitePolicy == .sameSiteStrict ? "strict" : $0.sameSitePolicy == .sameSiteLax ? "lax" : ""]
-        }
-        send(["method": "create", "tab": page.id, "url": url.absoluteString,
+        send(changes(cookies, page.profile).merging(["method": "create", "tab": page.id, "url": url.absoluteString,
               "profile": (page.session?.isPrivate == true ? "incognito-" : "") + page.profile.uuidString,
-              "width": max(Int(size.width), 100), "height": max(Int(size.height), 100), "cookies": set,
-              "gone": gone.map { ["name": $0.name, "domain": $0.domain, "path": $0.path, "value": $1] },
+              "width": max(Int(size.width), 100), "height": max(Int(size.height), 100),
               "passwords": PasswordScript.source, "notifications": WebNotificationScript.chromiumSource + Self.callScript + "\n" + SlimScrollbars.chromiumSource,
               "blocking": page.session.map { blocks?($0, url.host) ?? false } ?? false, "blocker": BlockerEngine.savedFile.path,
-              "scriptlets": ScriptletResources.file?.path ?? ""])
+              "scriptlets": ScriptletResources.file?.path ?? ""]) { $1 })
+    }
+
+    private func sharedFile(_ profile: UUID) -> URL {
+        dataRoot.appendingPathComponent("profile-" + profile.uuidString).appendingPathComponent("vega-cookies.json")
+    }
+    private func loadShared(_ profile: UUID) {
+        guard shared[profile] == nil else { return }
+        let saved = (try? Data(contentsOf: sharedFile(profile))).flatMap { try? JSONDecoder().decode([[String]].self, from: $0) }
+        shared[profile] = saved.map(ChromiumCookies.init(saved:)) ?? ChromiumCookies()
+    }
+    /// Kept beside the profile's own cookies, and gone with them. A private window has no folder, so nothing is kept.
+    fileprivate func saveShared(_ profile: UUID) {
+        guard let saved = shared[profile]?.saved, Set(saved) != savedShared[profile], FileManager.default.fileExists(atPath: sharedFile(profile).deletingLastPathComponent().path) else { return }
+        try? JSONEncoder().encode(saved).write(to: sharedFile(profile), options: .atomic)
+        savedShared[profile] = Set(saved)
+    }
+
+    /// The same account can be open in both engines, each renewing its sign-in (Google every several minutes): once a
+    /// minute they agree again. One page speaks for its site.
+    private func shareWhileOpen() {
+        guard sharingWhileOpen == nil else { return }
+        sharingWhileOpen = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard let self, !Task.isCancelled else { return }
+                var asked: Set<String> = []
+                for page in self.pages.values.compactMap(\.page) {
+                    guard let host = page.session?.url.host?.lowercased(),
+                          asked.insert("\(page.profile) \(PublicSuffixList.shared.registrable(host))").inserted else { continue }
+                    await page.shareCookies()
+                }
+            }
+        }
+    }
+
+    /// What Chromium's copy of a profile needs to match `webKit`, every cookie there.
+    fileprivate func changes(_ webKit: [HTTPCookie], _ profile: UUID) -> [String: Any] {
+        loadShared(profile)
+        let (new, gone) = shared[profile, default: ChromiumCookies()].toChromium(webKit)
+        return ["cookies": new.map {
+            ["name": $0.name, "value": $0.value, "domain": $0.domain, "path": $0.path, "secure": $0.isSecure,
+             "httpOnly": $0.isHTTPOnly, "expires": $0.expiresDate?.timeIntervalSince1970 ?? 0,
+             // WebKit says none for "None" and for nothing said, and sends both inside other sites. So does Chromium then: a
+             // sign-in in a frame (Microsoft's, Google's) needs it, and Chromium takes nothing said for Lax.
+             "sameSite": $0.sameSitePolicy == .sameSiteStrict ? "strict" : $0.sameSitePolicy == .sameSiteLax ? "lax" : $0.isSecure ? "none" : ""] as [String: Any]
+        }, "gone": gone.map { ["name": $0.name, "domain": $0.domain, "path": $0.path, "value": $1] }]
     }
 
     /// Keeps the action a meeting site gives for its tab being left (Meet, Teams and Zoom then open a window of their own,
     /// with their own buttons). Chrome runs it as its tab strip changes; here each page has a window, so Vega runs it.
     private static let callScript = """
+    (() => {  // Vega has no passkeys yet, in either engine; Chrome's own window for them would open where nobody sees it.
+        if (!window.PublicKeyCredential) return;
+        const no = () => Promise.resolve(false);
+        PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = no;
+        PublicKeyCredential.isConditionalMediationAvailable = no;
+        for (const name of ['get', 'create']) {
+            const own = CredentialsContainer.prototype[name];
+            CredentialsContainer.prototype[name] = function (options) {
+                return options?.publicKey ? Promise.reject(new DOMException('Passkeys are not available in this browser.', 'NotAllowedError'))
+                                          : own.apply(this, arguments);
+            };
+        }
+    })();
 
     (() => {
         const proto = window.MediaSession?.prototype, set = proto?.setActionHandler;
@@ -279,7 +335,7 @@ final class ChromiumEngine {
     /// unless `cookiesOnly`, storage and cache. With `profile`, only that profile's, every site (a deleted space): its folder
     /// goes. Waits until the cookies are gone, a few seconds at most.
     func forget(sites: [String]?, cookiesOnly: Bool = false, profile: UUID? = nil) async {
-        for id in shared.keys where profile == nil || profile == id { shared[id]?.forget(sites) }
+        for id in shared.keys where profile == nil || profile == id { shared[id]?.forget(sites); saveShared(id) }
         let mine = profile.map { "profile-" + $0.uuidString }
         let folders = (try? FileManager.default.contentsOfDirectory(atPath: dataRoot.path))?
             .filter { $0.hasPrefix("profile-") && (mine == nil || $0 == mine) } ?? []
@@ -335,6 +391,8 @@ final class ChromiumEngine {
         for id in downloads.values { DownloadManager.shared.chromiumUpdated(id, state: "failed", received: 0, total: -1) }
         downloads = [:]
         shared = [:]
+        sharingWhileOpen?.cancel()
+        sharingWhileOpen = nil
         ChromiumShare.shared.ended()
         ChromiumExtensions.shared.reset()
         forgetting.keys.forEach(forgotten)
@@ -368,7 +426,6 @@ class ChromiumTabPage: ChromiumPage {
     /// A new search highlights but selects no match in Chromium; WebKit's selects the first.
     private var selectFirst = false
     private var printPath: String?
-    private var picture: ((NSImage?) -> Void)?
     private var scripts: [Int: CheckedContinuation<Any?, Never>] = [:]
     /// Camera and microphone the person allowed on this page, until it navigates.
     private var captureGrants: Set<String> = []
@@ -433,6 +490,7 @@ class ChromiumTabPage: ChromiumPage {
     }
     func goBack() { send("back") }
     func goForward() { send("forward") }
+    func go(to page: PageSession.ChromiumHistoryPage) { send("historyPage", ["id": page.id]) }
     func reload() {
         // After the helper ended, reload opens the page again in a new helper.
         guard created else { return session.map { load($0.url) } ?? () }
@@ -445,10 +503,21 @@ class ChromiumTabPage: ChromiumPage {
 
     /// Chromium prints to a PDF, which Vega's print panel then prints.
     func print() {
+        savedPDF?(nil)
+        savedPDF = nil
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf").path
         let paper = NSPrintInfo.shared.paperSize
         printPath = path
         send("print", ["path": path, "width": paper.width / 72, "height": paper.height / 72])
+    }
+
+    /// Set while a PDF is for a file, not the print panel.
+    private var savedPDF: ((Data?) -> Void)?
+    func savePDF(to file: URL) async -> Bool {
+        guard created, printPath == nil else { return false }
+        print()
+        let data = await withCheckedContinuation { done in savedPDF = { done.resume(returning: $0) } }
+        return (try? data?.write(to: file, options: .atomic)) != nil
     }
 
     func find(_ text: String?, backward: Bool, completion: @escaping PageSession.FindCompletion) {
@@ -460,13 +529,36 @@ class ChromiumTabPage: ChromiumPage {
     }
 
     func evaluate(_ expression: String, world: String) async -> Any? {
+        await ask("script", ["world": world, "expression": expression])
+    }
+
+    /// Sends `method` and waits for its answer, nil on failure.
+    private func ask(_ method: String, _ values: [String: Any]) async -> Any? {
         guard created else { return nil }
         nextScript += 1
         let id = nextScript
         return await withCheckedContinuation { done in
             scripts[id] = done
-            send("script", ["id": id, "world": world, "expression": expression])
+            send(method, values.merging(["id": id]) { $1 })
         }
+    }
+
+    var pageView: NSView { view }
+    func setMuted(_ muted: Bool) { send("mute", ["on": muted]) }
+
+    func picture(of area: CGRect, wholePage: Bool) async -> NSImage? {
+        // Twice the points on any display; a very long page less, as WebKit's.
+        let wanted = wholePage ? min(2, 20_000 / max(area.height, 1), 4_000 / max(area.width, 1)) : 2
+        return await picture(of: area, scale: wanted / (view.window?.backingScaleFactor ?? 2), wholePage: wholePage)
+    }
+
+    private func picture(of area: CGRect, scale: Double, wholePage: Bool = false, jpeg: Bool = false) async -> NSImage? {
+        guard area.width >= 1, area.height >= 1 else { return nil }
+        let data = await ask("picture", ["x": area.minX, "y": area.minY, "width": area.width, "height": area.height,
+                                         "scale": scale, "whole": wholePage, "jpeg": jpeg]) as? String
+        guard let image = data.flatMap({ Data(base64Encoded: $0) }).flatMap(NSImage.init(data:)) else { return nil }
+        image.size = area.size
+        return image
     }
 
     /// Scripts still waiting answer nil: the page or its helper went.
@@ -474,6 +566,9 @@ class ChromiumTabPage: ChromiumPage {
         let waiting = scripts
         scripts = [:]
         for done in waiting.values { done.resume(returning: nil) }
+        printPath = nil
+        savedPDF?(nil)
+        savedPDF = nil
     }
 
     func runInPage(_ expression: String) { send("pageScript", ["expression": expression]) }
@@ -484,6 +579,17 @@ class ChromiumTabPage: ChromiumPage {
 
     /// The tab is left, or shown again: the site's own call window opens, or goes.
     func leaveCall() { send("pageScript", ["expression": "window.__vegaLeaveCall?.()", "gesture": true]) }
+    /// The page's biggest playing video in Chromium's own picture-in-picture window, or back in the page.
+    func setPiP(_ on: Bool) {
+        send("pageScript", ["gesture": true, "expression": on ? """
+            (() => {
+                const area = v => v.clientWidth * v.clientHeight;
+                const v = [...document.querySelectorAll('video')].filter(v => v.readyState > 1 && !v.disablePictureInPicture)
+                    .sort((a, b) => (a.paused - b.paused) || (area(b) - area(a)))[0];
+                if (v) v.requestPictureInPicture().catch(() => {});
+            })()
+            """ : "if (document.pictureInPictureElement) document.exitPictureInPicture()"])
+    }
     func returnToCall() {
         CallWindowAsk.close(for: id)
         runInPage("window.documentPictureInPicture?.window?.close(); if (document.pictureInPictureElement) document.exitPictureInPicture()")
@@ -493,10 +599,32 @@ class ChromiumTabPage: ChromiumPage {
         found = nil
         send("find", ["text": ""])
     }
+    /// Both engines' cookies made the same now, not at the next load: a page left open (Gmail) renews its sign-in for
+    /// hours. Before its first load there is nothing to add to what it was made with.
+    func shareCookies() async {
+        guard loaded else { return }
+        let all = await cookies.allCookies()
+        guard loaded, let engine else { return }
+        send("cookies", engine.changes(all, profile))
+        let ask = UUID()
+        await withCheckedContinuation { done in
+            sharing[ask] = done
+            // A helper that does not answer never holds up the switch.
+            Task { [weak self] in try? await Task.sleep(for: .seconds(1)); self?.sharing.removeValue(forKey: ask)?.resume() }
+        }
+    }
+    private func sharedCookies() { sharing.values.forEach { $0.resume() }; sharing = [:] }
+    private var sharing: [UUID: CheckedContinuation<Void, Never>] = [:]
+    private var loaded = false
+
     func close() {
         if created { engine?.remove(self) }
         created = false
+        loaded = false
+        sharedCookies()
         finishScripts()
+        fullScreen?.leave()
+        view.holdsPointer = false
     }
 
     func received(_ event: String, _ message: [String: Any]) {
@@ -513,13 +641,25 @@ class ChromiumTabPage: ChromiumPage {
         case "title":
             if let title = message["title"] as? String { session.title = title }
         case "state":
-            if let address = message["url"] as? String, let url = URL(string: address), url != session.url { session.url = url }
+            if let address = message["url"] as? String, let url = URL(string: address), url != session.url {
+                session.url = url
+                session.chromiumCommitted()
+                view.swipeSettled()
+            }
             let loading = message["loading"] as? Bool ?? false
             if loading { offerCandidate() } else { authTries = [:] }
             if !loading, session.loadingState == .didStartProvisionalNavigation { session.chromiumLoadFinished() }
             session.loadingState = loading ? .didStartProvisionalNavigation : .didFinish
             session.canGoBack = message["canGoBack"] as? Bool ?? false
             session.canGoForward = message["canGoForward"] as? Bool ?? false
+        case "progress":
+            session.chromiumProgress = message["value"] as? Double ?? 0
+        case "history":
+            guard let pages = message["pages"] as? [[String: Any]], let current = message["current"] as? Int, pages.indices.contains(current) else { return }
+            let all = pages.map { page in
+                PageSession.ChromiumHistoryPage(id: page["id"] as? Int ?? 0, url: (page["url"] as? String).flatMap(URL.init), title: page["title"] as? String ?? "")
+            }
+            session.chromiumHistory = (all[..<current].reversed(), Array(all[(current + 1)...]))
         case "popup":
             // Every new tab or window a Chromium page opens is Vega's (owner, 2026-12-16), in WebKit or Chromium by its site.
             // shortcut: a scripted pop-up opens as a tab, without its opener; adopting Chromium's own is step (d).
@@ -531,6 +671,7 @@ class ChromiumTabPage: ChromiumPage {
             else { session.openInNewTab(url, foreground: message["background"] as? Bool != true) }
         case "cookies":
             // The loaded page's site's cookies come back for WebKit, so sign-ins go both ways and the newest is the one shared.
+            if message["first"] == nil { loaded = true }
             guard let host = session.url.host?.lowercased(), let list = message["cookies"] as? [[String: Any]] else { return }
             let site = PublicSuffixList.shared.registrable(host)
             let ours = { (domain: String) in
@@ -553,12 +694,14 @@ class ChromiumTabPage: ChromiumPage {
                 return HTTPCookie(properties: properties)
             }
             guard let (new, gone) = engine?.shared[profile, default: ChromiumCookies()].toWebKit(found, ours: ours) else { return }
-            Task { [cookies, profile, weak engine] in
+            Task { [self, cookies, profile, weak engine] in
                 for cookie in new { await cookies.setCookie(cookie) }
                 // An older helper leaves out the site's other hosts, which are then not gone.
                 for cookie in message["whole"] as? Bool == true && !gone.isEmpty ? await cookies.allCookies() : []
                     where gone[.init(cookie)] == cookie.value { await cookies.deleteCookie(cookie) }
                 if !new.isEmpty { engine?.shared[profile]?.confirm(await cookies.allCookies()) }
+                engine?.saveShared(profile)
+                if message["asked"] as? Bool == true { self.sharedCookies() }
             }
         case "menu":
             // After this message is handled: without VoiceOver's menu, which waits in a run loop of its own.
@@ -571,22 +714,30 @@ class ChromiumTabPage: ChromiumPage {
             signIn(message)
         case "capture":
             capture(message)
+        case "grant":
+            grant(message)
+        case "external":
+            guard let address = message["url"] as? String, let url = URL(string: address) else { return }
+            session.openInApp(url, host: message["host"] as? String ?? "", clicked: false, gesture: message["gesture"] as? Bool == true,
+                              mainFrame: message["main"] as? Bool == true, over: view)
+        case "fullscreen":
+            message["on"] as? Bool == true ? enterFullScreen() : fullScreen?.leave()
+        case "pointerLock":
+            view.holdsPointer = message["on"] as? Bool == true
         case "front":
             engine?.showTab?(session)
         case "share":
             share(message)
         case "permissions":
-            // An extension asks for more than it has: Chrome's words, in Vega's dialog.
+            // A question of Chrome's own (an extension wants more, a site wants to change a file): its words, in Vega's dialog.
             guard let window = ChromiumExtensionPopup.asking ?? view.window else { return send("permissions", ["allow": false]) }
             let alert = VegaAlert()
             alert.messageText = message["title"] as? String ?? ""
             alert.informativeText = (message["lines"] as? [String] ?? []).joined(separator: "\n")
-            alert.addButton(withTitle: "Allow")
-            alert.addButton(withTitle: "Don\u{2019}t Allow")
+            let name = { (key: String, usual: String) in (message[key] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? usual }
+            alert.addButton(withTitle: name("yes", "Allow"))
+            alert.addButton(withTitle: name("no", "Don\u{2019}t Allow"))
             alert.beginSheetModal(for: window) { [weak self] in self?.send("permissions", ["allow": $0 == .alertFirstButtonReturn]) }
-        case "picture":
-            picture?((message["data"] as? String).flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:)))
-            picture = nil
         case "scriptResult":
             if let id = message["id"] as? Int, let done = scripts.removeValue(forKey: id) {
                 done.resume(returning: message["value"] is NSNull ? nil : message["value"])
@@ -642,6 +793,23 @@ class ChromiumTabPage: ChromiumPage {
                 send("notifyReply", ["id": id, "value": NSNull()])
                 if printPath == nil, let window = view.window, window.attachedSheet == nil { print() }
                 return
+            }
+            if body["op"] as? String == "media" {
+                send("notifyReply", ["id": id, "value": NSNull()])
+                return session.chromiumMedia(playing: body["playing"] as? Bool == true, sound: body["sound"] as? Bool == true,
+                                             video: body["video"] as? Bool == true, picture: body["picture"] as? Bool == true)
+            }
+            if body["op"] as? String == "zoom" {
+                send("notifyReply", ["id": id, "value": NSNull()])
+                return zoomAnswered(used: body["used"] as? Bool == true)
+            }
+            if body["op"] as? String == "swipe" {
+                send("notifyReply", ["id": id, "value": NSNull()])
+                return view.swipeAnswered(contentMovesRight: body["right"] as? Bool != true, free: body["free"] as? Bool == true)
+            }
+            if body["op"] as? String == "video" {
+                send("notifyReply", ["id": id, "value": NSNull()])
+                return offerWebKit(for: url)
             }
             session.chromiumNotification(body, url: url) { [weak self] value in
                 self?.send("notifyReply", ["id": id, "value": value ?? NSNull()])
@@ -732,9 +900,21 @@ class ChromiumTabPage: ChromiumPage {
             self?.send("capture", answer)
         }
         guard let session, let host = URL(string: m["origin"] as? String ?? "")?.host() else { return reply(false) }
-        if let decided = session.chromiumCaptureDecision(camera: camera, microphone: microphone, host: host) { return reply(decided) }
+        // The site may; macOS decides for Vega. Chromium's own question to macOS is in the part Vega's answer replaces, so a
+        // Mac never asked gave the site a dead camera and a silent microphone.
+        let allow: () -> Void = { [weak self] in
+            Task { @MainActor in
+                let blocked = await Self.blockedByMac(camera: camera, microphone: microphone)
+                reply(blocked == nil)
+                if let blocked {
+                    let camera = blocked == .video
+                    self?.explainMacBlock(camera ? "camera" : "microphone", pane: camera ? "Camera" : "Microphone", name: camera ? "Camera" : "Microphone")
+                }
+            }
+        }
+        if let decided = session.chromiumCaptureDecision(camera: camera, microphone: microphone, host: host) { return decided ? allow() : reply(false) }
         let asked = "\(host) \(camera) \(microphone)"
-        if captureGrants.contains(asked) { return reply(true) }
+        if captureGrants.contains(asked) { return allow() }
         guard let alerts = session.controller?.alerts else { return reply(false) }
         let what = camera && microphone ? "camera and microphone" : camera ? "camera" : "microphone"
         alerts.presentQuestion("Allow \u{201C}\(host)\u{201D} to use your \(what)?",
@@ -743,8 +923,117 @@ class ChromiumTabPage: ChromiumPage {
             if allowed {
                 self?.captureGrants.insert(asked)
                 session.chromiumCaptureAllowed(camera: camera, microphone: microphone, host: host)
+                allow()
+            } else { reply(false) }
+        }
+    }
+
+    // MARK: Full screen
+
+    private var fullScreen: ChromiumFullScreen?
+    var isFullScreen: Bool { fullScreen != nil }
+
+    private func enterFullScreen() {
+        // Only what the person is looking at.
+        guard fullScreen == nil, let session, view.window?.isVisible == true, !session.isAgentPage else { return send("exitFullscreen") }
+        fullScreen = ChromiumFullScreen(view) { [weak self] in
+            guard let self else { return }
+            fullScreen = nil
+            send("exitFullscreen")
+            session.controller?.refreshWindows(showing: session.itemID)
+        }
+    }
+
+    // MARK: Zoom keys
+
+    /// Zoom keys the page has not answered for yet, oldest first.
+    private var zoomKeys: [NSEvent] = []
+
+    /// Gives the page a zoom key. Left by it, it comes back to Vega's shortcuts, as WebKit sends it back. No answer
+    /// (a page of Chrome's own) counts as left.
+    func offerZoom(_ event: NSEvent) {
+        zoomKeys.append(event)
+        view.keyDown(with: event)
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            if self?.zoomKeys.contains(where: { $0 === event }) == true { self?.zoomAnswered(used: false) }
+        }
+    }
+    private func zoomAnswered(used: Bool) {
+        guard !zoomKeys.isEmpty else { return }
+        let event = zoomKeys.removeFirst()
+        if !used { NSApp.sendEvent(event) }
+    }
+
+    // MARK: Videos
+
+    private static var offeredWebKit: Set<String> = []
+
+    /// A video here needs a format only WebKit has (H.264, HEVC, AAC): the site can move there, signed in as it is. Asked
+    /// once per site while Vega runs.
+    private func offerWebKit(for url: URL) {
+        guard let engine, let session, let host = url.host(), !session.isAgentPage, view.window != nil,
+              let alerts = session.controller?.alerts, Self.offeredWebKit.insert(host).inserted else { return }
+        alerts.presentQuestion("Play this site\u{2019}s videos in WebKit?",
+                               detail: "Chromium can\u{2019}t play their format. The site opens in WebKit from now on, and you stay signed in.",
+                               allowTitle: "Open in WebKit", denyTitle: "Not Now", over: view) { [weak self] yes in
+            guard yes, let session = self?.session else { return }
+            SitePreferences.shared.update(host) { $0.chromium = engine.forAllSites() ? false : nil }
+            session.leaveChromium()
+        }
+    }
+
+    // MARK: What a site may do
+
+    private var granted: Set<String> = []
+
+    /// A site asks for something of Chrome's: Vega asks the person. A no is not kept, so it can be asked again.
+    private func grant(_ m: [String: Any]) {
+        guard let prompt = m["prompt"], let kinds = m["kinds"] as? [String] else { return }
+        let reply: (Bool) -> Void = { [weak self] in self?.send("grant", ["prompt": prompt, "allow": $0, "once": kinds.contains("location")]) }
+        guard let session, !session.isQuiet, !session.isAgentPage, let alerts = session.controller?.alerts,
+              let host = URL(string: m["origin"] as? String ?? "")?.host() else { return reply(false) }
+        let allow: () -> Void = { [weak self] in
+            guard kinds.contains("location") else { return reply(true) }
+            Task { @MainActor in
+                switch await ChromiumLocation.shared.ask() {
+                case .place(let place):
+                    self?.send("location", ["latitude": place.coordinate.latitude, "longitude": place.coordinate.longitude, "accuracy": max(place.horizontalAccuracy, 1)])
+                case .blocked:
+                    reply(false)
+                    self?.explainMacBlock("location", pane: "LocationServices", name: "Location Services")
+                    return
+                case .unknown: self?.send("location")
+                }
+                reply(true)
             }
-            reply(allowed)
+        }
+        let asked = host + kinds.joined()
+        if granted.contains(asked) { return allow() }
+        let whats = ["location": "see your location", "clipboard": "see what you copied", "downloads": "download several files",
+                     "network": "reach apps and devices on your network", "storage": "use its cookies on this page",
+                     "fonts": "see the fonts on this Mac", "screens": "place windows on your screens", "idle": "know when you use this Mac",
+                     "midi": "use your music devices", "pointer": "hold your pointer", "keyboard": "take every key you press",
+                     "files": "change the files you picked"]
+        alerts.presentQuestion("Allow \u{201C}\(host)\u{201D} to \(kinds.compactMap { whats[$0] }.joined(separator: " and "))?", detail: "",
+                               allowTitle: "Allow", denyTitle: "Don\u{2019}t Allow", over: view) { [weak self] allowed in
+            if allowed { self?.granted.insert(asked); allow() } else { reply(false) }
+        }
+    }
+
+    /// Asks macOS for what it has not decided yet, and answers what it blocks. The helper is Vega's as macOS sees it.
+    private static func blockedByMac(camera: Bool, microphone: Bool) async -> AVMediaType? {
+        for type in (camera ? [AVMediaType.video] : []) + (microphone ? [.audio] : []) where await !AVCaptureDevice.requestAccess(for: type) { return type }
+        return nil
+    }
+
+    private func explainMacBlock(_ what: String, pane: String, name: String) {
+        session?.controller?.alerts?.presentQuestion(
+            "macOS is blocking Vega\u{2019}s \(what)",
+            detail: "Turn Vega on in System Settings \u{203A} Privacy & Security \u{203A} \(name), then reload the page.",
+            allowTitle: "Open System Settings", denyTitle: "Not Now", over: view) { open in
+            guard open, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") else { return }
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -767,8 +1056,8 @@ class ChromiumTabPage: ChromiumPage {
 
     /// A small picture of the page as it last showed, for the share picker.
     func takePicture(_ done: @escaping (NSImage?) -> Void) {
-        picture = done
-        send("picture")
+        let area = view.bounds
+        Task { done(await picture(of: area, scale: min(1, 400 / max(area.width, 1)), jpeg: true)) }
     }
 
     /// A site's sign-in (HTTP auth) through Vega's, as for WebKit: it checks the host, offers a saved login, then asks.
@@ -799,12 +1088,17 @@ class ChromiumTabPage: ChromiumPage {
 
     /// The PDF the helper printed, in Vega's print panel over the tab; the file goes once read.
     private func printPDF(_ path: String?) {
-        if path?.isEmpty != false { printPath = nil }  // It could not be made.
+        if path?.isEmpty != false {  // It could not be made.
+            printPath = nil
+            savedPDF?(nil)
+            savedPDF = nil
+        }
         guard let path, path == printPath else { return }
         printPath = nil
         let url = URL(fileURLWithPath: path)
         let data = try? Data(contentsOf: url)
         try? FileManager.default.removeItem(at: url)
+        if let save = savedPDF { savedPDF = nil; return save(data) }
         guard let window = view.window, window.attachedSheet == nil, let data, let document = PDFDocument(data: data),
               let operation = document.printOperation(for: NSPrintInfo.shared.copy() as? NSPrintInfo, scalingMode: .pageScaleNone,
                                                       autoRotate: true) else { return }
@@ -831,6 +1125,8 @@ class ChromiumTabPage: ChromiumPage {
 
     func helperEnded() {
         created = false
+        loaded = false
+        sharedCookies()
         finishScripts()
         view.show(context: 0)
         session?.loadingState = .idle

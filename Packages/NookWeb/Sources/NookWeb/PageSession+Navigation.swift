@@ -86,8 +86,6 @@ extension PageSession: WKNavigationDelegate {
             controller?.sessionDelegate?.navigateAcrossWindows(itemID, to: newURL)
             // At commit, before first paint, so a zoomed site never flashes at 100%.
             controller?.sessionDelegate?.loadZoom(into: webView)
-            // Update website shortcut detector with new URL; it follows the window's tab, not Peek.
-            if !isDetached { controller?.sessionDelegate?.shortcutDetectorDidNavigate(to: newURL) }
             // Grant extension access to the committed URL. This is critical for
             // server-side redirects (e.g. appstoreconnect.apple.com → idmsa.apple.com)
             // where decidePolicyFor only granted access to the initial URL, not the
@@ -416,26 +414,11 @@ extension PageSession: WKNavigationDelegate {
             // An agent page never opens another app or asks the person to.
             if isAgentPage { return }
             let gesture = navigationAction.nookIsUserInitiated
-            let clicked = gesture && navigationAction.navigationType == .linkActivated
-            guard navigationAction.targetFrame?.isMainFrame != false || clicked, canOpenWithSystem(url) else { return }
-            if clicked || (gesture && (scheme == "mailto" || scheme == "tel")) {
-                openWithSystem(url)
-            } else if !externalAppConfirmPending, !jsDialogsSuppressed, let alerts = controller?.alerts {
-                // The target frame, not `sourceFrame`, which is nil for loads the app started.
-                let frameHost = navigationAction.targetFrame?.securityOrigin.host ?? ""
-                let host = frameHost.isEmpty ? (webView.url?.host ?? "") : frameHost
-                guard SitePreferences.shared.prefs(for: host).opensApps != false else { return }
-                externalAppConfirmPending = true
-                let message = systemAppName(for: url).map { "Open this link in \($0)?" } ?? "Open this link in another app?"
-                alerts.presentAppOpen(message: message, host: host, over: webView) { [weak self] answer in
-                    self?.externalAppConfirmPending = false
-                    switch answer {
-                    case .open: openWithSystem(url)
-                    case .never: if !host.isEmpty { SitePreferences.shared.update(host) { $0.opensApps = false } }
-                    case .cancel: break
-                    }
-                }
-            }
+            // The target frame, not `sourceFrame`, which is nil for loads the app started.
+            let frameHost = navigationAction.targetFrame?.securityOrigin.host ?? ""
+            openInApp(url, host: frameHost.isEmpty ? (webView.url?.host ?? "") : frameHost,
+                      clicked: gesture && navigationAction.navigationType == .linkActivated, gesture: gesture,
+                      mainFrame: navigationAction.targetFrame?.isMainFrame != false, over: webView)
             return
         }
 
@@ -723,6 +706,28 @@ extension PageSession {
 // MARK: - Find in Page
 extension PageSession {
     public typealias FindResult = Result<(matchCount: Int, currentIndex: Int), Error>
+    /// A link for another app (Zoom, Teams, mail), from either engine. A click, or a page's own mail link, opens it; anything
+    /// else asks, also from a frame a click made for it.
+    public func openInApp(_ url: URL, host: String, clicked: Bool, gesture: Bool, mainFrame: Bool, over view: PlatformView) {
+        let scheme = url.scheme?.lowercased()
+        guard !isAgentPage, mainFrame || gesture, canOpenWithSystem(url) else { return }
+        if clicked || (mainFrame && gesture && (scheme == "mailto" || scheme == "tel")) {
+            openWithSystem(url)
+        } else if !externalAppConfirmPending, !jsDialogsSuppressed, let alerts = controller?.alerts {
+            guard SitePreferences.shared.prefs(for: host).opensApps != false else { return }
+            externalAppConfirmPending = true
+            let message = systemAppName(for: url).map { "Open this link in \($0)?" } ?? "Open this link in another app?"
+            alerts.presentAppOpen(message: message, host: host, over: view) { [weak self] answer in
+                self?.externalAppConfirmPending = false
+                switch answer {
+                case .open: openWithSystem(url)
+                case .never: if !host.isEmpty { SitePreferences.shared.update(host) { $0.opensApps = false } }
+                case .cancel: break
+                }
+            }
+        }
+    }
+
     public typealias FindCompletion = @Sendable (FindResult) -> Void
 
     public func findInPage(_ text: String, completion: @escaping FindCompletion) {

@@ -83,7 +83,7 @@ struct SidebarHistoryButtons: View {
     }
 
     private func goForward() {
-        if let webView = windowWebView { webView.goForward() } else { session?.goForward() }
+        session?.goForward(in: windowWebView)
     }
 
     private func reloadOrStop() {

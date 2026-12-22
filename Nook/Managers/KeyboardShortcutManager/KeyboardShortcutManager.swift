@@ -48,15 +48,6 @@ class KeyboardShortcutManager {
     /// Detector for website keyboard shortcut conflicts
     let websiteShortcutDetector = WebsiteShortcutDetector()
 
-    /// Actions a page's self-reported shortcuts never take the first press of. The report
-    /// comes from the page, so a site could otherwise swallow the keys that leave it.
-    /// Keyed by action so a rebound shortcut stays covered; built-in site profiles are
-    /// not affected.
-    private static let neverYieldedToPageReports: Set<ShortcutAction> = [
-        .closeTab, .closeWindow, .closeBrowser, .newTab, .newWindow,
-        .focusAddressBar, .openCommandPalette, .toggleFullScreen,
-    ]
-
     init() {
         loadShortcuts()
         setupGlobalMonitor()
@@ -241,6 +232,21 @@ class KeyboardShortcutManager {
             return false
         }
 
+        // The page gets zoom keys first, as in Safari and Chrome (Figma zooms its own canvas). One it leaves comes back.
+        if let zoom = zoomAction(for: event) {
+            let page = (event.window ?? NSApp.keyWindow)?.firstResponder
+            if let back = offeredZoom.firstIndex(where: { $0.event === event }) {
+                // Another page by now, after a slow answer: the zoom was not meant for it.
+                guard offeredZoom.remove(at: back).page == page.map(ObjectIdentifier.init) else { return true }
+            } else if let page, page is WKWebView || page is ChromiumPageView {
+                offeredZoom = offeredZoom.suffix(7) + [(event, ObjectIdentifier(page))]
+                (page as? ChromiumPageView)?.page?.offerZoom(event)
+                return page is ChromiumPageView
+            }
+            executeAction(zoom)
+            return true
+        }
+
         let keyCode = event.keyCode
         if keyCode == 36 || keyCode == 76 { // 36 = Return, 76 = Enter (numpad)
             let hasModifiers = event.modifierFlags.contains(.command) ||
@@ -296,8 +302,7 @@ class KeyboardShortcutManager {
             let shouldPass = websiteShortcutDetector.shouldPassToWebsite(
                 keyCombination,
                 windowId: windowId,
-                nookActionName: shortcut.action.displayName,
-                allowPageReports: !Self.neverYieldedToPageReports.contains(shortcut.action)
+                nookActionName: shortcut.action.displayName
             )
             
             if shouldPass {
@@ -313,173 +318,45 @@ class KeyboardShortcutManager {
         return true
     }
 
+    /// Zoom keys the page was offered. One it used never comes back, so only the last few are kept.
+    private var offeredZoom: [(event: NSEvent, page: ObjectIdentifier)] = []
+
+    /// The zoom a key asks for. ⌘= is ⌘+ without Shift, as every browser takes it.
+    private func zoomAction(for event: NSEvent) -> ShortcutAction? {
+        guard let keys = KeyCombination(from: event) else { return nil }
+        let plus = keys.key == "=" || keys.key == "+" ? KeyCombination(key: "+", modifiers: keys.modifiers.subtracting(.shift)) : keys
+        return [keys, plus].compactMap { shortcutMap[$0.lookupKey] }
+            .first { $0.isEnabled && [.zoomIn, .zoomOut, .actualSize].contains($0.action) }?.action
+    }
+
     /// Whether the shortcut being run came from Control-Tab, which opens the tab switcher.
     private var lastShortcutWasControlTab = false
     
     /// Forward a keyboard event directly to the active WebView
     private func forwardEventToWebView(_ event: NSEvent) {
         guard let windowState = windowRegistry?.activeWindow,
-              let tabId = windowState.selectedItemID,
-              let windowId = windowRegistry?.activeWindow?.id,
-              let webView = browserManager?.getWebView(for: tabId, in: windowId) else {
-            return
-        }
+              let tabId = windowState.selectedItemID else { return }
         
         // Set flag to prevent re-entrancy
         isForwardingEvent = true
         defer { isForwardingEvent = false }
+
+        // Chromium takes the key itself, as a person's.
+        if let page = browserManager?.tabs.session(for: tabId)?.chromium?.pageView {
+            page.window?.makeFirstResponder(page)
+            return page.keyDown(with: event)
+        }
+        guard let webView = browserManager?.getWebView(for: tabId, in: windowState.id) else { return }
         
         // Make the WebView the first responder if it isn't already
         if webView.window?.firstResponder != webView {
             webView.window?.makeFirstResponder(webView)
         }
         
-        // Try JavaScript dispatch first - this is more reliable for web apps
-        dispatchKeyboardEventToWebView(webView, event: event)
-        
-        // Also call keyDown for native WebView handling (scroll, copy/paste, etc.)
+        // Once, as a person's: a script's event beside it made Figma act twice on one press.
         webView.keyDown(with: event)
     }
     
-    /// Dispatch a keyboard event to the WebView's DOM via JavaScript
-    private func dispatchKeyboardEventToWebView(_ webView: WKWebView, event: NSEvent) {
-        let key = event.charactersIgnoringModifiers ?? event.characters ?? ""
-        let keyCode = event.keyCode
-        let modifiers = event.modifierFlags
-        
-        // Build modifier flags for JavaScript
-        var jsModifiers: [String] = []
-        if modifiers.contains(.command) { jsModifiers.append("metaKey: true") }
-        if modifiers.contains(.shift) { jsModifiers.append("shiftKey: true") }
-        if modifiers.contains(.control) { jsModifiers.append("ctrlKey: true") }
-        if modifiers.contains(.option) { jsModifiers.append("altKey: true") }
-        let modifierStr = jsModifiers.joined(separator: ", ")
-        let modifierSuffix = modifierStr.isEmpty ? "" : ", \(modifierStr)"
-        
-        // Escape the key for JavaScript
-        let escapedKey = key
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
-            .replacingOccurrences(of: "\t", with: "\\t")
-        
-        // Map keyCode to JavaScript key codes
-        let jsKeyCode = mapToJSKeyCode(key, keyCode: keyCode, modifiers: modifiers)
-        
-        let js = """
-        (function() {
-            var keyEvent = new KeyboardEvent('keydown', {
-                key: '\(escapedKey)',
-                code: '\(jsKeyCode)',
-                keyCode: \(keyCode),
-                which: \(keyCode)\(modifierSuffix),
-                bubbles: true,
-                cancelable: true,
-                composed: true
-            });
-
-            var dispatched = document.activeElement.dispatchEvent(keyEvent);
-            if (!dispatched) {
-                // Try dispatching to document if activeElement didn't handle it
-                document.dispatchEvent(keyEvent);
-            }
-
-            // Also dispatch keyup
-            var keyUpEvent = new KeyboardEvent('keyup', {
-                key: '\(escapedKey)',
-                code: '\(jsKeyCode)',
-                keyCode: \(keyCode),
-                which: \(keyCode)\(modifierSuffix),
-                bubbles: true,
-                cancelable: true,
-                composed: true
-            });
-            document.activeElement.dispatchEvent(keyUpEvent);
-
-            return dispatched;
-        })();
-        """
-        
-        webView.evaluateJavaScript(js, completionHandler: nil)
-    }
-    
-    /// Map NSEvent keyCode to JavaScript code string
-    private func mapToJSKeyCode(_ key: String, keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> String {
-        // Map common keys to JavaScript code values
-        switch keyCode {
-        case 0x00: return "KeyA"
-        case 0x01: return "KeyS"
-        case 0x02: return "KeyD"
-        case 0x03: return "KeyF"
-        case 0x04: return "KeyH"
-        case 0x05: return "KeyG"
-        case 0x06: return "KeyZ"
-        case 0x07: return "KeyX"
-        case 0x08: return "KeyC"
-        case 0x09: return "KeyV"
-        case 0x0B: return "KeyB"
-        case 0x0C: return "KeyQ"
-        case 0x0D: return "KeyW"
-        case 0x0E: return "KeyE"
-        case 0x0F: return "KeyR"
-        case 0x10: return "KeyY"
-        case 0x11: return "KeyT"
-        case 0x12: return "Digit1"
-        case 0x13: return "Digit2"
-        case 0x14: return "Digit3"
-        case 0x15: return "Digit4"
-        case 0x16: return "Digit6"
-        case 0x17: return "Digit5"
-        case 0x18: return "Equal"
-        case 0x19: return "Digit9"
-        case 0x1A: return "Digit7"
-        case 0x1B: return "Minus"
-        case 0x1C: return "Digit8"
-        case 0x1D: return "Digit0"
-        case 0x1E: return "BracketRight"
-        case 0x1F: return "KeyO"
-        case 0x20: return "KeyU"
-        case 0x21: return "BracketLeft"
-        case 0x22: return "KeyI"
-        case 0x23: return "KeyP"
-        case 0x24: return "Enter"
-        case 0x25: return "KeyL"
-        case 0x26: return "KeyJ"
-        case 0x27: return "Quote"
-        case 0x28: return "KeyK"
-        case 0x29: return "Semicolon"
-        case 0x2A: return "Backslash"
-        case 0x2B: return "Comma"
-        case 0x2C: return "Slash"
-        case 0x2D: return "KeyN"
-        case 0x2E: return "KeyM"
-        case 0x2F: return "Period"
-        case 0x30: return "Tab"
-        case 0x31: return "Space"
-        case 0x33: return "Backspace"
-        case 0x35: return "Escape"
-        case 0x7A: return "F1"
-        case 0x78: return "F2"
-        case 0x63: return "F3"
-        case 0x76: return "F4"
-        case 0x60: return "F5"
-        case 0x61: return "F6"
-        case 0x62: return "F7"
-        case 0x64: return "F8"
-        case 0x65: return "F9"
-        case 0x6D: return "F10"
-        case 0x67: return "F11"
-        case 0x6F: return "F12"
-        case 0x7B: return "ArrowLeft"
-        case 0x7C: return "ArrowRight"
-        case 0x7D: return "ArrowDown"
-        case 0x7E: return "ArrowUp"
-        default: return "Key\(key.uppercased())"
-        }
-    }
-
     private static func isControlTab(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, event.keyCode == 48 else { return false } // Tab
         return event.modifierFlags.contains(.control) && !event.modifierFlags.contains(.command)
@@ -506,12 +383,8 @@ class KeyboardShortcutManager {
                 // Use window-specific webview like the UI buttons do
                 if let window, let page = browserManager.peekManager.page(in: window.id) {
                     page.webView?.goForward()
-                } else if let window,
-                   let itemID = window.selectedItemID,
-                   let webView = browserManager.getWebView(for: itemID, in: window.id) {
-                    if webView.canGoForward {
-                        webView.goForward()
-                    }
+                } else if let window, let session = tabs.controllableSession(in: window) {
+                    session.goForward(in: browserManager.getWebView(for: session.itemID, in: window.id))
                 }
             case .refresh:
                 browserManager.refreshCurrentTabInActiveWindow()

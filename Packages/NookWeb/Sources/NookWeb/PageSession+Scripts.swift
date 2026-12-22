@@ -14,8 +14,7 @@ extension PageSession {
     /// Script message handler names this session registers on each of its web views.
     var messageHandlerNames: [String] {
         ["mediaStateChange_\(itemID.uuidString)", "backgroundColor_\(itemID.uuidString)",
-         "historyStateDidChange", "nookShortcutDetect",
-         "nookSponsorBlock"]
+         "historyStateDidChange", "nookSponsorBlock"]
     }
 
     /// Per-document observers. Each script guards against a second install in the same document.
@@ -24,7 +23,6 @@ extension PageSession {
         injectPiPStateListener(to: webView)
         injectMediaDetection(to: webView)
         injectHistoryStateObserver(into: webView)
-        injectShortcutDetection(to: webView)
     }
 
     func injectMediaDetection(to webView: WKWebView) {
@@ -276,10 +274,6 @@ extension PageSession {
         webView.evaluateJavaScript(pipStateScript, in: nil, in: Self.pipStateWorld)
     }
     
-    func injectShortcutDetection(to webView: WKWebView) {
-        controller?.sessionDelegate?.configureShortcutDetection(in: webView)
-    }
-
     // MARK: - Chrome Web Store Integration
 
     /// Inject the Web Store "Add to Vega" script after navigation completes on a store page.
@@ -382,9 +376,6 @@ extension PageSession: WKScriptMessageHandler {
             }
             addressChangedWithoutLoad(in: message.webView)
 
-        case "nookShortcutDetect":
-            handleShortcutDetection(message: message)
-
         case "nookSponsorBlock":
             // Only a YouTube page has a reason to ask for segments or report a skip.
             if let sponsorBlock = controller?.sponsorBlock,
@@ -418,20 +409,5 @@ extension PageSession: WKScriptMessageHandler {
         default:
             break
         }
-    }
-    
-    func handleShortcutDetection(message: WKScriptMessage) {
-        // Handle detected shortcuts from JS injection
-        guard let shortcutsString = message.body as? String else { return }
-        
-        // Use the frame's webView URL for correct attribution, fallback to primaryWebView
-        let currentURL = message.frameInfo.webView?.url?.absoluteString ?? primaryWebView?.url?.absoluteString
-        guard let url = currentURL else { return }
-        
-        // Parse the comma-separated shortcuts
-        let shortcuts = Set(shortcutsString.split(separator: ",").map { String($0) })
-        
-        // Update the detector with detected shortcuts for this URL
-        controller?.sessionDelegate?.updateDetectedShortcuts(for: url, shortcuts: shortcuts)
     }
 }

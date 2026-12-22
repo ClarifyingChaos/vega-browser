@@ -106,16 +106,22 @@ extension PageSession {
         }
     }
 
+    /// What a Chromium page's script says of its sound and video.
+    public func chromiumMedia(playing: Bool, sound: Bool, video: Bool, picture: Bool) {
+        hasPlayingAudio = playing && sound
+        hasAudioContent = hasPlayingAudio
+        hasVideoContent = video
+        hasPlayingVideo = playing && video
+        hasPiPActive = picture
+    }
+
     public func toggleMute() {
         setMuted(!isAudioMuted)
     }
 
     public func setMuted(_ muted: Bool) {
-        if let webView = primaryWebView {
-            // Set the mute state using MuteableWKWebView's muted property
-            webView.isMuted = muted
-        } else {
-        }
+        primaryWebView?.isMuted = muted
+        chromium?.setMuted(muted)
 
         controller?.sessionDelegate?.setMuteState(muted, for: itemID)
 

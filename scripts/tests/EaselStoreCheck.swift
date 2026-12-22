@@ -18,6 +18,21 @@ struct EaselStoreCheck {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
+        // An easel that can't be saved is said once, kept as it is, and saved when it can be.
+        let full = EaselStore(folder: dir.appendingPathComponent("easels"))
+        var told = 0
+        full.onSaveFailure = { _, _ in told += 1 }
+        try! FileManager.default.removeItem(at: full.folder)
+        let easel = full.create(named: "Trip")
+        full.flush()
+        precondition(told == 1 && full.easel(easel.id) != nil, "a failed save is said once, and the easel stays")
+        try! FileManager.default.createDirectory(at: full.folder, withIntermediateDirectories: true)
+        full.flush()
+        precondition(EaselStore(folder: full.folder).easels.map(\.name) == ["Trip"], "saved once it can be")
+        try! FileManager.default.removeItem(at: full.folder)
+        full.flush()
+        precondition(told == 2, "the next failure is said again")
+
         // Over 25 MB: refused without being read. A real small picture: accepted.
         let big = dir.appendingPathComponent("big.png")
         FileManager.default.createFile(atPath: big.path, contents: nil)

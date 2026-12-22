@@ -63,10 +63,17 @@ const head = swift.slice(swift.indexOf('chromiumSource = """') + 'chromiumSource
 const prefix = head.slice(0, head.indexOf('"""')).replace(/^\n/, "");
 const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaNotify", "vegaNotifyPort") + "\n})();\n";
 {
-    const window = { isSecureContext: true, focus() {} };
+    const keys = [], wheels = [], messages = [];
+    const window = { isSecureContext: true, focus() {}, addEventListener: (type, f) => (type === "keydown" ? keys : type === "wheel" ? wheels : type === "message" ? messages : []).push(f) };
     window.top = window;
     const navigator = { permissions: { query: () => Promise.resolve({ state: "other" }) } };
-    const context = { window, navigator, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON };
+    // What plays: a page's media elements, told to Vega when it changes.
+    const listeners = {};
+    const document = { pictureInPictureElement: null, addEventListener: (type, f) => { listeners[type] = f; } };
+    class HTMLMediaElement { play() {} }
+    class HTMLVideoElement extends HTMLMediaElement {}
+    class Element { constructor(style, scrollLeft = 0, scrollWidth = 300) { Object.assign(this, { style, scrollLeft, scrollWidth, clientWidth: 100 }); } }
+    const context = { window, navigator, document, HTMLMediaElement, HTMLVideoElement, EventTarget, Event, Promise, Map, Set, String, TypeError, Object, JSON, setTimeout, Element, getComputedStyle: (n) => ({ overflowX: "visible", overscrollBehaviorX: "auto", direction: "ltr", ...n.style }) };
     context.globalThis = window;
     vm.runInNewContext(chromium, context);
     assert.equal(window.webkit, undefined, "no webkit object: sites must not take Chromium for Safari");
@@ -79,14 +86,64 @@ const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaN
     // The page's own print goes to Vega, not to Chrome's hidden preview.
     window.print();
     assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "print" });
+    const video = Object.assign(new HTMLVideoElement(), { isConnected: true, paused: false, ended: false, readyState: 4, muted: false, volume: 1 });
+    listeners.play({ target: video });
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "media", playing: true, sound: true, video: true, picture: false });
+    listeners.playing({ target: video });  // The same news is not sent again.
+    video.muted = true;
+    listeners.volumechange({ target: video });
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "media", playing: true, sound: false, video: true, picture: false });
+    video.paused = true;
+    listeners.pause({ target: video });
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "media", playing: false, sound: false, video: false, picture: false });
+    // A zoom key: told once the page is done with it, and whether it used it. Other keys and made-up ones are not Vega's.
+    const press = (key, more) => { const e = { key, isTrusted: true, metaKey: true, ctrlKey: false, altKey: false, ...more }; keys.forEach((f) => f(e)); return e; };
+    press("a"); press("=", { isTrusted: false }); press("-", { metaKey: false });
+    press("=").defaultPrevented = true;
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "zoom", used: true });
+    press("-").defaultPrevented = false;
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "zoom", used: false });
+    // A sideways swipe is left for Back and Forward unless the page scrolls that way with it, stops it or keeps such swipes.
+    let time = 0;
+    const swipe = async (deltaX, more, ...path) => {
+        const e = { deltaX, deltaY: 0, isTrusted: true, timeStamp: time += 100, composedPath: () => path, ...more };
+        wheels.forEach((f) => f(e));
+        const { op, right, free } = JSON.parse(await window.__vegaNotifyNext()).msg;
+        assert.equal(op, "swipe");
+        assert.equal(right, deltaX > 0);
+        return free;
+    };
+    const carousel = (at) => new Element({ overflowX: "auto" }, at);
+    assert.equal(await swipe(-9, {}, new Element({})), true, "nothing scrolls sideways");
+    assert.equal(await swipe(-9, {}, carousel(50)), false, "a carousel with room to the left");
+    assert.equal(await swipe(-9, {}, carousel(0)), true, "a carousel at its start");
+    assert.equal(await swipe(9, {}, carousel(0)), false, "the same one the other way");
+    assert.equal(await swipe(9, {}, new Element({ overflowX: "auto", direction: "rtl" }, 0)), true, "right to left, at its start");
+    assert.equal(await swipe(-9, { defaultPrevented: true }, new Element({})), false, "stopped by the page");
+    assert.equal(await swipe(-9, {}, new Element({ overflowX: "auto", overscrollBehaviorX: "contain" })), false, "kept by the page's style");
+    wheels.forEach((f) => f({ deltaX: 2, deltaY: 9, isTrusted: true, timeStamp: time += 100 }));  // Down the page: no news.
+    // A frame's news comes by message, which the page never sees; the page's own messages pass.
+    let hidden = 0;
+    const message = (data) => messages.forEach((f) => f({ data, stopImmediatePropagation: () => hidden++ }));
+    message({ hello: 1 }); message(null); message("text");
+    assert.equal(hidden, 0);
+    message({ vegaFrame: { op: "print" } });  // Not a frame's to ask for.
+    message({ vegaFrame: { op: "zoom", used: true, more: 1 } });
+    assert.equal(hidden, 2);
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "zoom", used: true });
     // An iframe gets no bridge, and prints through the page.
     const frame = { isSecureContext: true };
     let printed = 0;
-    frame.top = { print() { printed++; } };
-    vm.runInNewContext(chromium, { window: frame, globalThis: frame, navigator, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON });
+    const up = [], frameKeys = [];
+    frame.top = { print() { printed++; }, postMessage: (m) => up.push(m) };
+    frame.addEventListener = (type, f) => type === "keydown" && frameKeys.push(f);
+    vm.runInNewContext(chromium, { window: frame, globalThis: frame, navigator, setTimeout, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON });
     assert.equal(frame.__vegaNotifyNext, undefined, "no bridge in an iframe");
     frame.print();
     assert.equal(printed, 1);
+    frameKeys.forEach((f) => f({ key: "=", isTrusted: true, metaKey: true, defaultPrevented: true }));
+    await tick();
+    assert.equal(JSON.stringify(up), JSON.stringify([{ vegaFrame: { op: "zoom", used: true } }]), "a frame passes its news up");
 }
 
 console.log("web notifications: all checks passed");

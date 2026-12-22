@@ -557,7 +557,7 @@ class AIService {
     func extractPageContext(windowState: BrowserWindowState, tag: String, maxTokens: Int? = nil, canSearch: Bool = false) async -> String {
         guard let browserManager = browserManager,
               let itemID = windowState.selectedItemID,
-              let webView = browserManager.getWebView(for: itemID, in: windowState.id) else {
+              let page = ShownPage(browserManager.tabs.session(for: itemID), webView: browserManager.getWebView(for: itemID, in: windowState.id)) else {
             return ""
         }
 
@@ -591,7 +591,7 @@ class AIService {
         """
 
         do {
-            let result = try await webView.evaluateJavaScript(script)
+            let result = try await page.evaluateJavaScript(script)
 
             if let dict = result as? [String: Any],
                let title = dict["title"] as? String,

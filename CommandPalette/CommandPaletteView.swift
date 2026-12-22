@@ -8,7 +8,6 @@
 
 import AppKit
 import SwiftUI
-import Garnish
 import NookDesign
 import NookSettings
 import NookWeb
@@ -259,7 +258,7 @@ struct CommandPaletteView: View {
                         if let site = activeSiteSearch {
                             Text(site.name)
                                 .font(NookDesign.Font.label)
-                                .foregroundStyle(Garnish.contrastingShade(of: site.color, targetRatio: 4.5, blendStyle: .strong) ?? .white)
+                                .foregroundStyle(site.color.readableShade(ratio: 4.5))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, NookDesign.Spacing.xs)
                                 .background(site.color)

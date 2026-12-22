@@ -2,6 +2,48 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.21 (2026-12-22)
+
+### Chromium tabs
+
+- **Camera and microphone** now work in Chromium tabs on a Mac that had never been asked, as in Teams: macOS asks for Vega once, as it does for WebKit tabs.
+- **Switching a site between WebKit and Chromium** keeps you signed in, both ways and after a restart. Gmail and other Google pages renew their sign-in while open, and the other engine now gets the newest one: when you switch, when you move between tabs, and once a minute while Chromium is open.
+- **Signing out in one engine** now signs out of the other for good. When a page loaded in the other engine at the same moment, half of the old sign-in could come back, which Google answered with "a problem with your cookie settings".
+- The WebKit page behind a tab that moved to Chromium now closes, so it no longer runs unseen. Back and Forward keep their pages when you switch back.
+- **Videos Chromium cannot play**, as on Pinterest, TED, Twitch or CNN, now offer to open the site in WebKit, where they play.
+- **Forward**, its shortcut and the mouse's forward button now work in Chromium tabs, and holding Back or Forward lists Chromium's own pages.
+- Capture (part, visible area, full page), Save Page As (as a PDF), Copy as Quote, the AI assistant's reading of the page, Boosts and Zap, the developer screenshot and Easel pictures now work on Chromium tabs. Before, they read an old WebKit copy of the page or nothing.
+- Chromium tabs show the sound badge, can be muted, show in the media player and open a video in picture in picture.
+- The address bar shows a Chromium page's loading progress.
+- A Chromium tab takes the keyboard as soon as you open it, switch to it or change its engine. Before, typing did nothing until you clicked the page.
+- **Swipe Back and Forward** in Chromium tabs: one finger on a Magic Mouse, two on a trackpad. A page that uses the swipe itself, as a carousel or Figma's canvas, keeps it.
+- Scrolling works after you go Back or Forward in a Chromium tab. It could stop until the page was reloaded.
+- **Pinch to zoom** and the two-finger double tap work in Chromium tabs.
+- Sites that read which physical key was pressed (design apps, editors, games) now get it in Chromium tabs.
+- Full screen, pointer lock (games), location, links that open apps, and the questions extensions ask now work in Chromium tabs.
+- A page that sets no background no longer shows black on Chromium's dark window (Google Drive after a redirect).
+- A cookie copied into Chromium now also reaches a site shown inside another one.
+
+### Fixes
+
+- A page with one wide area inside another, as Chrome Remote Desktop, shows one scroll bar along its bottom instead of two.
+- **Zoom keys belong to the page first**, as in Safari and Chrome: ⌘+, ⌘− and ⌘0 zoom the canvas in Figma, Canva and similar apps, and Vega zooms the page when the site leaves them. Before, every second press went to Vega.
+- A shortcut Vega leaves to a site (⌘D in Figma, ⌘K in Notion or Slack) reaches it once, not two or three times.
+- Those shortcuts follow the tab in front, in Chromium tabs too. Before, they went by the last page that had loaded, in any tab.
+- When an easel can't be saved, as on a full disk, Vega says so.
+- A tab brought back with Undo Close Tab shows in the sidebar at once, not only after you drag a tab.
+
+### Privacy and security
+
+- Vega Chromium checks every day for a newer stable Chromium, which carries security fixes, and a release of Vega stops when one is out.
+- What Vega keeps between launches to share sign-ins is the names of cookies, never their values.
+- A site's "no" to the camera, microphone or location is not kept by Chromium for good: your choice in Vega decides each time, as for WebKit.
+- Vega's tools work on a Chromium page in a world of their own, which the page's scripts cannot reach.
+
+### Known limits
+
+- Videos in H.264 or HEVC still play only in WebKit tabs; Vega offers to switch.
+
 ## Vega 1.9.20 (2026-12-21)
 
 ### Fixes

@@ -53,7 +53,7 @@ struct SiteSettingsButton: View {
                     guard let store = session.webView?.configuration.websiteDataStore else { return }
                     Task {
                         await CacheManager.clearSiteData(host: host, in: store)
-                        session.webView?.reload()
+                        session.refresh()
                     }
                 }
         }

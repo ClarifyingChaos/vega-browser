@@ -4,7 +4,7 @@
 //  Nook
 //
 //  FORK: Arc's Capture. Over the page: point at a part and click, or drag an area, then choose where the picture
-//  goes from a menu beside it. Laid on the web view itself, so it lines up in splits too, and the page's picture
+//  goes from a menu beside it. Laid on the page's view itself, so it lines up in splits too, and the page's picture
 //  never includes it.
 //
 
@@ -13,62 +13,60 @@ import SwiftUI
 import WebKit
 import NookDesign
 import NookUI
+import NookWeb
 
 /// One capture under way on one page.
 @MainActor
 final class CaptureSession {
     private static var active: [ObjectIdentifier: CaptureSession] = [:]
 
-    let webView: WKWebView
+    let page: ShownPage
     let host: String
+    /// Kept: the tab may change engine meanwhile.
+    let over: NSView
     private var overlay: NSView?
     private var keys: Any?
-    private var navigation: NSKeyValueObservation?
 
     /// Starts a capture on the page, or ends the one already on it.
-    static func toggle(on webView: WKWebView, host: String, accent: Color, browser: BrowserManager) {
-        if let running = active[ObjectIdentifier(webView)] { return running.end() }
-        active[ObjectIdentifier(webView)] = CaptureSession(webView: webView, host: host, accent: accent, browser: browser)
+    static func toggle(on page: ShownPage, host: String, accent: Color, browser: BrowserManager) {
+        if let running = active[ObjectIdentifier(page.view)] { return running.end() }
+        active[ObjectIdentifier(page.view)] = CaptureSession(page: page, host: host, accent: accent, browser: browser)
     }
 
-    private init(webView: WKWebView, host: String, accent: Color, browser: BrowserManager) {
-        self.webView = webView
+    private init(page: ShownPage, host: String, accent: Color, browser: BrowserManager) {
+        self.page = page
+        over = page.view
         self.host = host
         let view = Overlay(rootView: CaptureOverlayView(session: self, accent: accent, browser: browser).vegaText())
         view.onLeave = { [weak self] in self?.end() }
         // The window's title bar must not push the overlay down: its points are the page view's.
         view.safeAreaRegions = []
-        view.frame = webView.bounds
+        view.frame = over.bounds
         view.autoresizingMask = [.width, .height]
-        webView.addSubview(view)
+        over.addSubview(view)
         overlay = view
-        webView.window?.makeFirstResponder(view)
+        over.window?.makeFirstResponder(view)
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             // Escape, in this window only.
-            guard let self, event.keyCode == 53, event.window === self.webView.window else { return event }
+            guard let self, event.keyCode == 53, event.window === self.over.window else { return event }
             self.end()
             return nil
-        }
-        // The picture belongs to this page: another address ends the capture.
-        navigation = webView.observe(\.url) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.end() }
         }
     }
 
     func end() {
-        guard Self.active.removeValue(forKey: ObjectIdentifier(webView)) != nil else { return }
+        guard Self.active.removeValue(forKey: ObjectIdentifier(over)) != nil else { return }
         if let keys { NSEvent.removeMonitor(keys) }
         keys = nil
-        navigation = nil
         let view = overlay
         overlay = nil
         view?.removeFromSuperview()
-        webView.window?.makeFirstResponder(webView)
+        over.window?.makeFirstResponder(over)
     }
 
     /// The box of the page part at `point`, in the view's points. Read in a world the page's scripts cannot reach.
     func part(at point: CGPoint) async -> CGRect? {
-        let zoom = webView.pageZoom * webView.magnification
+        let zoom = page.scale
         guard zoom > 0 else { return nil }
         let script = """
         let e = document.elementFromPoint(x, y);
@@ -77,21 +75,17 @@ final class CaptureSession {
         while (e.parentElement && (r.width < 40 || r.height < 24)) { e = e.parentElement; r = e.getBoundingClientRect(); }
         return [r.x, r.y, r.width, r.height];
         """
-        let result = try? await webView.callAsyncJavaScript(
-            script, arguments: ["x": Double(point.x / zoom), "y": Double(point.y / zoom)], in: nil, contentWorld: .defaultClient)
+        let result = try? await page.callAsyncJavaScript(
+            script, arguments: ["x": Double(point.x / zoom), "y": Double(point.y / zoom)], in: .defaultClient)
         guard let box = result as? [Double], box.count == 4 else { return nil }
         let rect = CGRect(x: box[0] * zoom, y: box[1] * zoom, width: box[2] * zoom, height: box[3] * zoom)
-            .intersection(webView.bounds)
+            .intersection(over.bounds)
         return rect.isEmpty ? nil : rect
     }
 
     /// The picture of an area of the view, at twice its points.
     func picture(of rect: CGRect) async -> NSImage? {
-        let configuration = WKSnapshotConfiguration()
-        configuration.afterScreenUpdates = true
-        configuration.rect = rect
-        configuration.snapshotWidth = NSNumber(value: Double(rect.width * 2))
-        return try? await webView.takeSnapshot(configuration: configuration)
+        try? await page.picture(of: rect)
     }
 
     private final class Overlay<Content: View>: NSHostingView<Content> {
@@ -160,6 +154,8 @@ private struct CaptureOverlayView: View {
                 }
             }
         }
+        // The picture belongs to this page: another address ends the capture.
+        .onChange(of: session.page.session.url) { session.end() }
     }
 
     // MARK: - Picking
@@ -201,11 +197,13 @@ private struct CaptureOverlayView: View {
     }
 
     private func takeFullPage() {
-        browser.pageImage(of: session.webView, fullPage: true) { image, message in
-            guard let image else { return fail(message) }
-            frame = session.webView.bounds.insetBy(dx: Self.edge, dy: Self.edge)
-            query = ""
-            taken = (image, true)
+        Task {
+            do {
+                let image = try await session.page.wholePicture()
+                frame = session.over.bounds.insetBy(dx: Self.edge, dy: Self.edge)
+                query = ""
+                taken = (image, true)
+            } catch { fail(error.localizedDescription) }
         }
     }
 
@@ -244,7 +242,7 @@ private struct CaptureOverlayView: View {
                 session.end()
             },
             Action(id: "save", title: "Save…", icon: "square.and.arrow.down") {
-                guard let png = Self.png(image), let window = session.webView.window else { return fail(nil) }
+                guard let png = Self.png(image), let window = session.over.window else { return fail(nil) }
                 let host = session.host
                 session.end()
                 browser.savePicture(png, named: "\(host.isEmpty ? "Page" : host) capture.png", over: window)

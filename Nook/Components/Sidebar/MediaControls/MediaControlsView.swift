@@ -296,6 +296,7 @@ struct MediaControlsView: View {
     /// The counterpart of the video's minimise button. Falls back to system picture-in-picture
     /// when the video cannot be isolated, or the sidebar is only the hover overlay.
     private func maximize(_ tab: PageSession) {
+        if tab.chromium != nil { return PiPManager.shared.requestPiP(for: tab) }
         // Private tabs never report leaving, and another window's tab or PiP would lose its view.
         guard let controller = windowState.sidebarPiPController, !tab.isPrivate,
             !browserManager.tabs.isOnScreen(tab.itemID),

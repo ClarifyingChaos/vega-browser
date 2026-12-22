@@ -30,15 +30,12 @@ struct BoostOverlay: View {
             BoostPanel(
                 settings: settings,
                 host: host,
-                onPreview: { draft in
-                    guard let webView = session.webView else { return }
-                    BoostTweaks.preview(for: session.url, in: webView, settings: settings, draft: draft)
-                },
+                onPreview: { draft in session.showBoosts(settings: settings, draft: draft) },
                 onZap: {
-                    guard let webView = session.webView else { return nil }
-                    return await BoostTweaks.pickElement(in: webView)
+                    let picked = try? await ShownPage(session)?.callAsyncJavaScript(BoostTweaks.zapJS, arguments: [:], in: BoostTweaks.zapWorld)
+                    return (picked as? String).flatMap { $0.isEmpty ? nil : $0 }
                 },
-                onCancelZap: { session.webView.map { BoostTweaks.cancelPick(in: $0) } },
+                onCancelZap: { Task { try? await ShownPage(session)?.evaluateJavaScript(BoostTweaks.cancelPickScript, in: BoostTweaks.zapWorld) } },
                 onFinish: { close(session, settings) }
             )
             // A different site is a different panel, with its own draft.
@@ -55,10 +52,8 @@ struct BoostOverlay: View {
     /// Whatever was not saved goes away: the page shows the saved Boosts again, and the zap list
     /// catches up with them.
     private func close(_ session: PageSession, _ settings: NookSettingsService) {
-        if let webView = session.webView {
-            BoostTweaks.preview(for: session.url, in: webView, settings: settings)
-            BoostTweaks.syncZapList(settings: settings, blocker: browserManager.contentBlockerManager)
-        }
+        session.showBoosts(settings: settings)
+        BoostTweaks.syncZapList(settings: settings, blocker: browserManager.contentBlockerManager)
         windowState.isBoostPanelVisible = false
     }
 }

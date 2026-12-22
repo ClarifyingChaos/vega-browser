@@ -9,12 +9,20 @@
 import AppKit
 import SwiftUI
 import WebKit
+import NookWeb
 
 @MainActor
 final class EaselManager {
     static let shared = EaselManager()
     private var windows: [UUID: NSWindow] = [:]
     weak var browserManager: BrowserManager?
+
+    private init() {
+        // It stays open as it is, and the next change tries again.
+        EaselStore.shared.onSaveFailure = { easel, error in
+            SystemAlert.present(SystemAlert.make("Couldn't save \u{201C}\(easel.name)\u{201D}", error.localizedDescription, style: .warning, buttons: ["OK"])) { _ in }
+        }
+    }
 
     func newEasel() {
         let easel = EaselStore.shared.create(named: "Untitled Easel")
@@ -60,10 +68,7 @@ final class EaselManager {
 
     /// A picture of the page in front, for its card.
     func currentThumbnail() async -> NSImage? {
-        guard let webView = browserManager?.tabs.activeWindowSession?.webView, webView.bounds.width > 0 else { return nil }
-        let configuration = WKSnapshotConfiguration()
-        configuration.snapshotWidth = 800
-        return try? await webView.takeSnapshot(configuration: configuration)
+        try? await ShownPage(browserManager?.tabs.activeWindowSession)?.picture()
     }
 
     /// Adds the page in front to an easel and shows the easel.

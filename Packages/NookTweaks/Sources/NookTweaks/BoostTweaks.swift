@@ -15,8 +15,8 @@ public enum BoostTweaks {
     private static let styleMarker = "// Nook Boost Style"
     // Styles go in their own world; scripts in another with no message handlers, so a Boost
     // script reaches neither the page's JS world nor any Nook bridge.
-    private static let styleWorld = WKContentWorld.world(name: "NookBoostStyle")
-    private static let scriptWorld = WKContentWorld.world(name: "NookBoostScript")
+    public static let styleWorld = WKContentWorld.world(name: "NookBoostStyle")
+    public static let scriptWorld = WKContentWorld.world(name: "NookBoostScript")
     private static let handlerName = "nookBoostStyle"
 
     private static let installed = NSHashTable<WKUserContentController>.weakObjects()
@@ -55,9 +55,7 @@ public enum BoostTweaks {
             for boost in Boost.matching(url, in: settings.boosts) where boost.scriptEnabled && !boost.script.isEmpty {
                 // The page may have navigated while the Boosts loaded or an earlier script ran.
                 guard let now = webView.url?.host?.lowercased(), now == url.host?.lowercased() else { return }
-                _ = try? await webView.callAsyncJavaScript(
-                    "try {\n\(boost.script)\n} catch (e) { console.error('Nook Boost script:', e); }",
-                    arguments: [:], in: nil, contentWorld: scriptWorld)
+                _ = try? await webView.callAsyncJavaScript(scriptBody(boost), arguments: [:], in: nil, contentWorld: scriptWorld)
             }
         }
     }
@@ -74,6 +72,16 @@ public enum BoostTweaks {
             await settings.waitForBoosts()
             return (BoostTweaks.css(for: url, boosts: settings.boosts), nil)
         }
+    }
+
+    /// The enabled scripts of the Boosts for `url`, as function bodies.
+    public static func scripts(for url: URL, settings: NookSettingsService) async -> [String] {
+        await settings.waitForBoosts()
+        return Boost.matching(url, in: settings.boosts).filter { $0.scriptEnabled && !$0.script.isEmpty }.map(scriptBody)
+    }
+
+    private static func scriptBody(_ boost: Boost) -> String {
+        "try {\n\(boost.script)\n} catch (e) { console.error('Nook Boost script:', e); }"
     }
 
     static func css(for url: URL, boosts: [Boost]) -> String {
@@ -113,29 +121,22 @@ public enum BoostTweaks {
 
     /// Shows the edit on the open page now; nothing is written anywhere. `draft` is an unsaved
     /// edit: it stands in for the saved Boost with its id, or joins the list when it is new.
-    public static func preview(for url: URL, in webView: WKWebView, settings: NookSettingsService, draft: Boost? = nil) {
+    /// The script, for `styleWorld`, that shows the edit on the open page now; nothing is written anywhere. `draft` is an
+    /// unsaved edit: it stands in for the saved Boost with its id, or joins the list when it is new.
+    public static func previewScript(for url: URL, settings: NookSettingsService, draft: Boost? = nil) -> String {
         var boosts = settings.boosts
         if let draft {
             if let i = boosts.firstIndex(where: { $0.id == draft.id }) { boosts[i] = draft } else { boosts.append(draft) }
         }
-        let css = css(for: url, boosts: boosts)
-        webView.evaluateJavaScript("(function(css){\(styleApplier)})(\(jsonString(css)));", in: nil, in: styleWorld) { _ in }
+        return "(function(css){\(styleApplier)})(\(jsonString(css(for: url, boosts: boosts))));"
     }
 
-    /// Zap: lets the person click one element on the page and returns a CSS selector for it, or
-    /// nil when they press Escape or call `cancelPick`. Nothing is hidden or saved here.
-    public static func pickElement(in webView: WKWebView) async -> String? {
-        let result = try? await webView.callAsyncJavaScript(zapJS, arguments: [:], in: nil, contentWorld: zapWorld)
-        return (result as? String).flatMap { $0.isEmpty ? nil : $0 }
-    }
+    /// Zap, a function body for `zapWorld`: lets the person click one element on the page and answers a CSS selector for
+    /// it, or "" when they press Escape or run `cancelPickScript`. Nothing is hidden or saved here.
+    public static let zapWorld = WKContentWorld.world(name: "NookBoostZap")
+    public static let cancelPickScript = "window.__nookZapCancel&&window.__nookZapCancel()"
 
-    public static func cancelPick(in webView: WKWebView) {
-        webView.evaluateJavaScript("window.__nookZapCancel&&window.__nookZapCancel()", in: nil, in: zapWorld) { _ in }
-    }
-
-    private static let zapWorld = WKContentWorld.world(name: "NookBoostZap")
-
-    private static let zapJS = """
+    public static let zapJS = """
     return new Promise(function(resolve){
       var box=document.createElement('div');
       box.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #ff4d4f;background:rgba(255,77,79,.18);border-radius:4px;display:none';

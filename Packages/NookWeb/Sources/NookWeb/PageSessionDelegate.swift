@@ -60,12 +60,6 @@ public protocol PageSessionDelegate: AnyObject {
     func setMuteState(_ muted: Bool, for itemID: UUID)
     func requestPictureInPicture(for session: PageSession, webView: WKWebView?)
 
-    // MARK: Website keyboard shortcuts
-
-    func configureShortcutDetection(in webView: WKWebView)
-    func shortcutDetectorDidNavigate(to url: URL)
-    func updateDetectedShortcuts(for url: String, shortcuts: Set<String>)
-
     // MARK: Chrome Web Store
 
     /// Installs the "Add to Nook" handler and script on a store page. Returns the handler to

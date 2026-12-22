@@ -177,8 +177,7 @@ struct PortraitCaptureView: View {
     }
 
     private func snapshot() async {
-        guard let webView = session.webView else { return }
-        page = try? await webView.takeSnapshot(configuration: nil)
+        page = try? await ShownPage(session)?.picture()
     }
 
     /// The framed page at the page's own resolution: copied at once, then offered for saving.

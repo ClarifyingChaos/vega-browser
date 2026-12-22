@@ -199,14 +199,22 @@ extension BrowserManager {
 
     /// Saves the page as a Safari web archive, the format WebKit writes and Safari opens.
     func savePageAs() {
-        guard let page = tabs.activeWindowSession, let webView = page.webView, let window = activeWindowState?.window else { return }
+        guard let page = tabs.activeWindowSession, let window = activeWindowState?.window else { return }
+        let chromium = page.chromium, webView = page.webView
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.webArchive]
+        panel.allowedContentTypes = [chromium == nil ? .webArchive : .pdf]
         panel.nameFieldStringValue = (page.title.isEmpty ? (page.url.host ?? "Page") : page.title)
             .replacingOccurrences(of: "/", with: "-")
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
-            webView.createWebArchiveData { result in
+            if let chromium {
+                Task {
+                    guard await !chromium.savePDF(to: url) else { return }
+                    SystemAlert.present(SystemAlert.make("Couldn't save the page", "Chromium could not make a PDF of it there.", style: .warning, buttons: ["OK"])) { _ in }
+                }
+                return
+            }
+            webView?.createWebArchiveData { result in
                 // FORK: a failed save says so; before, a full disk or a protected folder was silent.
                 let failure: Error?
                 switch result {
@@ -228,61 +236,32 @@ extension BrowserManager {
     func capturePage(fullPage: Bool) {
         guard let page = tabs.activeWindowSession, let windowID = activeWindowState?.id else { return }
         // The view on screen in this window; the tab's primary view may be another window's, or not displayed at all.
-        guard let webView = getWebView(for: page.itemID, in: windowID) ?? page.webView else { return }
+        guard let shown = ShownPage(page, webView: getWebView(for: page.itemID, in: windowID)) else { return }
         let host = page.url.host ?? ""
         let fail: (String?) -> Void = { message in
             SystemAlert.present(SystemAlert.make("Couldn't capture the page", message ?? "The page has nothing to capture.", style: .warning, buttons: ["OK"])) { _ in }
         }
         // A capture is kept on disk, with the site's name in its file name, and on the clipboard: not from a private window.
         if page.isPrivate { return fail("Captures are not kept from private windows.") }
-        pageImage(of: webView, fullPage: fullPage) { image, message in
-            guard let image, let tiff = image.tiffRepresentation,
-                  let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return fail(message) }
-            do { try CaptureLibrary.shared.save(png: png, image: image, host: host, fullPage: fullPage) } catch { fail(error.localizedDescription) }
+        Task {
+            do {
+                let image = fullPage ? try await shown.wholePicture() : try await shown.picture()
+                guard let png = image.tiffRepresentation.flatMap({ NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }) else { return fail(nil) }
+                try CaptureLibrary.shared.save(png: png, image: image, host: host, fullPage: fullPage)
+            } catch { fail(error.localizedDescription) }
         }
     }
 
     /// Capture: pick part of the page in front, then choose where its picture goes (CaptureOverlay).
     func startCapture() {
         guard let page = tabs.activeWindowSession, let windowID = activeWindowState?.id,
-              let webView = getWebView(for: page.itemID, in: windowID) ?? page.webView else { return }
+              let shown = ShownPage(page, webView: getWebView(for: page.itemID, in: windowID)) else { return }
         // As capturePage: nothing of a private window is kept on disk or on the clipboard.
         guard !page.isPrivate else {
             SystemAlert.present(SystemAlert.make("Couldn't capture the page", "Captures are not kept from private windows.", style: .warning, buttons: ["OK"])) { _ in }
             return
         }
-        CaptureSession.toggle(on: webView, host: page.url.host ?? "", accent: accentColor, browser: self)
-    }
-
-    /// The picture of a page's view: what is on screen, or the whole page.
-    func pageImage(of webView: WKWebView, fullPage: Bool, finish: @escaping (NSImage?, String?) -> Void) {
-        guard fullPage else {
-            let config = WKSnapshotConfiguration()
-            config.afterScreenUpdates = true
-            // Twice the points: a Retina display's own pixels, so the picture is not soft.
-            config.snapshotWidth = NSNumber(value: Double(webView.bounds.width * 2))
-            webView.takeSnapshot(with: config) { image, error in finish(image, error?.localizedDescription) }
-            return
-        }
-        // The whole scrollable page. A snapshot only sees what is on screen, so this asks WebKit for the page as a
-        // PDF of the full rectangle and draws that; capped so a very long page cannot exhaust memory.
-        webView.evaluateJavaScript("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]") { result, _ in
-            let size = (result as? [Double]) ?? []
-            let width = max(1, size.first ?? Double(webView.bounds.width))
-            let height = max(1, min(size.last ?? Double(webView.bounds.height), 16_000))
-            let config = WKPDFConfiguration()
-            config.rect = CGRect(x: 0, y: 0, width: width, height: height)
-            webView.createPDF(configuration: config) { result in
-                switch result {
-                case .failure(let error): finish(nil, error.localizedDescription)
-                case .success(let data):
-                    guard let page = PDFDocument(data: data)?.page(at: 0) else { return finish(nil, nil) }
-                    let box = page.bounds(for: .mediaBox)
-                    let scale = min(2, 20_000 / max(box.height, 1), 4_000 / max(box.width, 1))
-                    finish(page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox), nil)
-                }
-            }
-        }
+        CaptureSession.toggle(on: shown, host: page.url.host ?? "", accent: accentColor, browser: self)
     }
 
     /// Asks where to put a captured picture and writes it there.
@@ -327,10 +306,10 @@ extension BrowserManager {
 
     /// Arc's Copy URL as Quote: the selected text as a Markdown quote, with the page's link.
     func copyURLAsQuote() {
-        guard let page = tabs.activeWindowSession, let webView = page.webView else { return }
+        guard let page = tabs.activeWindowSession, let shown = ShownPage(page) else { return }
         let link = "[\(page.title.replacingOccurrences(of: "]", with: "\\]"))](\(page.url.absoluteString))"
-        webView.evaluateJavaScript("window.getSelection().toString()") { result, _ in
-            let selection = (result as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        Task {
+            let selection = (try? await shown.evaluateJavaScript("window.getSelection().toString()") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let quote = selection.isEmpty ? link
                 : selection.split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n") + "\n\n" + link
             NSPasteboard.general.clearContents()

@@ -32,7 +32,8 @@ public enum SlimScrollbars {
                     '::-webkit-scrollbar-button{display:none !important;width:0 !important;height:0 !important}' +
                     '::-webkit-scrollbar-corner{background:' + col() + ' !important}' +
                     '::-webkit-scrollbar-thumb{background:rgba(128,128,128,.55) !important;border-radius:6px !important;border:3px solid transparent !important;background-clip:padding-box !important;min-height:34px}' +
-                    '::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.8) !important}';
+                    '::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.8) !important}' +
+                    '[data-vega-one-bar]::-webkit-scrollbar:horizontal{height:0 !important}';
         let sheet = null, style = null;
         const apply = () => {
             if (sheet) { sheet.replaceSync(css()); return; }
@@ -40,10 +41,32 @@ public enum SlimScrollbars {
             try { sheet = new CSSStyleSheet(); sheet.replaceSync(css()); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }
             catch (e) { sheet = null; style = document.createElement('style'); style.textContent = css(); (document.head || document.documentElement).appendChild(style); }
         };
+        // A page as wide as another inside it (Chrome Remote Desktop) shows two bars, one on the other, along its bottom.
+        // The outer one stays; a swipe still scrolls both.
+        let hidden = [];
+        const show = (e, on) => {
+            e.toggleAttribute('data-vega-one-bar', !on);
+            // WebKit makes a bar again only when the overflow changes.
+            const was = e.style.overflowX;
+            e.style.overflowX = 'hidden'; e.offsetHeight; e.style.overflowX = was;
+        };
+        const oneBar = () => {
+            const wide = [], root = document.scrollingElement;
+            for (let e = document.elementFromPoint(innerWidth / 2, innerHeight - 40); e; e = e.parentElement) {
+                const flow = getComputedStyle(e).overflowX;
+                if (e.scrollWidth > e.clientWidth + 1 && (e === root ? flow !== 'hidden' : flow === 'auto' || flow === 'scroll')) wide.push(e);
+            }
+            const outer = wide.pop(), edge = e => e === root ? innerHeight : e.getBoundingClientRect().bottom;
+            const inner = wide.filter(e => Math.abs(edge(outer) - edge(e)) <= 24 && e.clientWidth >= outer.clientWidth * .9);
+            hidden.filter(e => !inner.includes(e)).forEach(e => show(e, true));
+            inner.filter(e => !hidden.includes(e)).forEach(e => show(e, false));
+            hidden = inner;
+        };
+        const settle = () => { apply(); oneBar(); };
         apply();
         document.addEventListener('DOMContentLoaded', apply);
-        window.addEventListener('load', () => { apply(); setTimeout(apply, 1000); });
-        window.addEventListener('resize', apply);
+        window.addEventListener('load', () => { settle(); [1000, 4000].forEach(t => setTimeout(settle, t)); });
+        window.addEventListener('resize', settle);
     })();
     """
 

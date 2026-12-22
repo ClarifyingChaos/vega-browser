@@ -51,6 +51,10 @@ public final class PageSession: NSObject, Identifiable {
     public var isDetached: Bool { detachedProfile != nil }
     /// Set while Chromium shows this page instead of WebKit.
     public internal(set) var chromium: ChromiumPage?
+    /// How much of Chromium's page has loaded, 0 to 1.
+    public var chromiumProgress = 0.0
+    /// The pages behind and ahead of Chromium's, nearest first.
+    public var chromiumHistory: (back: [ChromiumHistoryPage], forward: [ChromiumHistoryPage]) = ([], [])
     /// A background reader page for Look It Up: quiet in every way an agent page is, and it
     /// opens no popup and starts no download.
     @ObservationIgnored public internal(set) var isQuiet = false
@@ -771,10 +775,9 @@ public final class PageSession: NSObject, Identifiable {
     /// Whether Back does anything: history to go back through, or a tab to return to.
     public var canGoBackOrReturn: Bool { canGoBack || controller?.opener(of: itemID) != nil }
 
-    public func goForward() {
-        guard canGoForward else { return }
+    public func goForward(in view: WKWebView? = nil) {
         if let chromium { return chromium.goForward() }
-        primaryWebView?.goForward()
+        (view ?? primaryWebView)?.goForward()
     }
 
     public func refresh() {
@@ -850,7 +853,7 @@ public final class PageSession: NSObject, Identifiable {
     }
 
     public func updateNavigationState() {
-        guard let webView = primaryWebView else { return }
+        guard chromium == nil, let webView = primaryWebView else { return }  // Chromium says its own.
         let newCanGoBack = webView.canGoBack
         let newCanGoForward = webView.canGoForward
         if newCanGoBack != canGoBack || newCanGoForward != canGoForward {
@@ -904,6 +907,7 @@ public final class PageSession: NSObject, Identifiable {
         forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
         context: UnsafeMutableRawPointer?
     ) {
+        if chromium != nil, object is WKWebView { return }  // A blank page: see routeToChromium.
         if keyPath == "themeColor", let webView = object as? WKWebView {
             // Debounce: themeColor KVO fires several times during a page load.
             pendingThemeColorUpdate?.cancel()

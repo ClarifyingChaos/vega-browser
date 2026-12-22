@@ -4,7 +4,7 @@
 //  Nook
 //
 //  Thin progress bar shown on the URL bar during page loads.
-//  Observes WKWebView.estimatedProgress + isLoading via KVO.
+//  Observes WKWebView.estimatedProgress + isLoading via KVO; a Chromium page reports its own.
 //
 
 import SwiftUI
@@ -19,16 +19,19 @@ struct PageLoadingProgressBar: View {
     let color: Color
 
     @StateObject private var observer = WebViewLoadingObserver()
+    /// Chromium's page says its own; WebKit's view is then blank.
+    private var progress: CGFloat { session?.chromium == nil ? observer.progress : session?.isLoading == true ? session!.chromiumProgress : 0 }
+    private var isLoading: Bool { session?.chromium == nil ? observer.isLoading : session?.isLoading == true }
 
     var body: some View {
         GeometryReader { geo in
             // Starts at a visible 12% so a fast load still shows, then follows the page's progress.
             Rectangle()
                 .fill(LinearGradient(colors: [color.opacity(0.34), color.opacity(0.18)], startPoint: .leading, endPoint: .trailing))
-                .frame(width: geo.size.width * max(observer.progress, observer.isLoading ? 0.12 : 0))
-                .animation(NookDesign.Motion.standard, value: observer.progress)
-                .opacity(observer.isLoading ? 1 : 0)
-                .animation(NookDesign.Motion.slowEffects, value: observer.isLoading)
+                .frame(width: geo.size.width * max(progress, isLoading ? 0.12 : 0))
+                .animation(NookDesign.Motion.standard, value: progress)
+                .opacity(isLoading ? 1 : 0)
+                .animation(NookDesign.Motion.slowEffects, value: isLoading)
         }
         // Observation tracks the session's web view, so a view created later attaches too.
         .onChange(of: session?.webView) { _, webView in

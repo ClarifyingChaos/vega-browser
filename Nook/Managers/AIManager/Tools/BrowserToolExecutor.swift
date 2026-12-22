@@ -46,8 +46,8 @@ class BrowserToolExecutor {
         }
 
         // On a tab Look It Up opened to act on, no script runs at all, asked or not.
-        if toolCall.name == "executeJavaScript", let webView = getWebView(browserManager: browserManager, windowState: windowState),
-           let refusal = GuardedTools.refusal(tool: toolCall.name, label: nil, guarded: isGuarded(webView, browserManager)) {
+        if toolCall.name == "executeJavaScript", let page = shownPage(browserManager: browserManager, windowState: windowState),
+           let refusal = GuardedTools.refusal(tool: toolCall.name, label: nil, guarded: isGuarded(page)) {
             return AIToolResult(toolCallId: toolCall.id, toolName: toolCall.name, content: refusal, isError: true)
         }
 
@@ -113,10 +113,13 @@ class BrowserToolExecutor {
         return tabs.session(for: itemID)?.title ?? tabs.item(itemID)?.displayTitle ?? ""
     }
 
-    private func getWebView(browserManager: BrowserManager, windowState: BrowserWindowState) -> WKWebView? {
-        if agentSpace != nil { return (try? browserManager.agentWebView()) ?? nil }
+    private func shownPage(browserManager: BrowserManager, windowState: BrowserWindowState) -> ShownPage? {
+        if agentSpace != nil {
+            guard let view = (try? browserManager.agentWebView()) ?? nil else { return nil }
+            return ShownPage(browserManager.tabs.session(for: view), webView: view)
+        }
         guard let itemID = windowState.selectedItemID else { return nil }
-        return browserManager.getWebView(for: itemID, in: windowState.id)
+        return ShownPage(browserManager.tabs.session(for: itemID), webView: browserManager.getWebView(for: itemID, in: windowState.id))
     }
 
     private func tabOrder(_ tabs: TabsController, _ windowState: BrowserWindowState) -> [UUID] {
@@ -180,7 +183,7 @@ class BrowserToolExecutor {
     }
 
     private func executeReadPageContent(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
@@ -214,7 +217,7 @@ class BrowserToolExecutor {
             """
         }
 
-        let result = try await webView.evaluateJavaScript(script)
+        let result = try await page.evaluateJavaScript(script)
         if let dict = result as? [String: Any] {
             if let error = dict["error"] as? String {
                 return "Error: \(error)"
@@ -229,28 +232,26 @@ class BrowserToolExecutor {
     }
 
     /// Whether a tool's page is one Look It Up opened to act on (`PageSession.guardsCommits`).
-    private func isGuarded(_ webView: WKWebView, _ browserManager: BrowserManager) -> Bool {
-        browserManager.tabs.session(for: webView)?.guardsCommits == true
-    }
+    private func isGuarded(_ page: ShownPage) -> Bool { page.session.guardsCommits }
 
     /// Runs a click or fill script. On a guarded page the script first only names its target, and
     /// acts on a second pass when that name commits the person to nothing and is still the same.
-    private func act(_ tool: String, in webView: WKWebView, guarded: Bool, script: (_ dryRun: Bool, _ expected: String?) -> String) async throws -> String {
+    private func act(_ tool: String, in page: ShownPage, guarded: Bool, script: (_ dryRun: Bool, _ expected: String?) -> String) async throws -> String {
         var expected: String?
         if guarded {
-            let found = try await webView.evaluateJavaScript(script(true, nil)) as? [String: Any]
+            let found = try await page.evaluateJavaScript(script(true, nil)) as? [String: Any]
             if let message = found?["message"] as? String { return message }
             let label = found?["secret"] as? Bool == true ? nil : found?["label"] as? String
             if let refusal = GuardedTools.refusal(tool: tool, label: label, guarded: true) { return refusal }
             expected = label
         }
-        let done = try await webView.evaluateJavaScript(script(false, expected)) as? [String: Any]
+        let done = try await page.evaluateJavaScript(script(false, expected)) as? [String: Any]
         if done?["changed"] as? Bool == true, let refusal = GuardedTools.refusal(tool: tool, label: nil, guarded: true) { return refusal }
         return done?["message"] as? String ?? "Done"
     }
 
     private func executeClickElement(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
         // Support clicking by CSS selector OR by visible text
@@ -259,7 +260,7 @@ class BrowserToolExecutor {
         guard selector != nil || text != nil else {
             return "Provide either 'selector' (CSS) or 'text' (visible text) to identify the element"
         }
-        return try await act("clickElement", in: webView, guarded: isGuarded(webView, browserManager)) { dryRun, expected in
+        return try await act("clickElement", in: page, guarded: isGuarded(page)) { dryRun, expected in
             """
             (function() {
                 const sel = \(selector.map(jsLiteral) ?? "null");
@@ -304,13 +305,13 @@ class BrowserToolExecutor {
 
     /// Types into the field whose label, placeholder or name holds `label`: the shortest match.
     private func executeFillField(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
         guard let label = args["label"] as? String, !label.isEmpty, let text = args["text"] as? String else {
             return "Provide the field's 'label' and the 'text' to type"
         }
-        return try await act("fillField", in: webView, guarded: isGuarded(webView, browserManager)) { dryRun, expected in
+        return try await act("fillField", in: page, guarded: isGuarded(page)) { dryRun, expected in
             """
             (function() {
                 const query = \(jsLiteral(label.lowercased()));
@@ -356,7 +357,7 @@ class BrowserToolExecutor {
     }
 
     private func executeGetInteractiveElements(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
@@ -366,7 +367,7 @@ class BrowserToolExecutor {
 
         let script = InteractiveElementsScript.source(filterJSON: filterJSON, limit: limit)
 
-        let result = try await webView.evaluateJavaScript(script)
+        let result = try await page.evaluateJavaScript(script)
         if let jsonString = result as? String {
             return jsonString
         }
@@ -378,7 +379,7 @@ class BrowserToolExecutor {
             return "Missing type parameter"
         }
 
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
@@ -434,12 +435,12 @@ class BrowserToolExecutor {
             return "Unknown extraction type: \(type)"
         }
 
-        let result = try await webView.evaluateJavaScript(script)
+        let result = try await page.evaluateJavaScript(script)
         return result as? String ?? "No data found"
     }
 
     private func executeSummarizePage(browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
@@ -454,7 +455,7 @@ class BrowserToolExecutor {
         })();
         """
 
-        let result = try await webView.evaluateJavaScript(script)
+        let result = try await page.evaluateJavaScript(script)
         if let dict = result as? [String: Any] {
             let title = dict["title"] as? String ?? ""
             let url = dict["url"] as? String ?? ""
@@ -470,7 +471,7 @@ class BrowserToolExecutor {
             return "Missing query parameter"
         }
 
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
@@ -492,7 +493,7 @@ class BrowserToolExecutor {
         return JSON.stringify({ count: matches.length, matches: matches });
         """
 
-        let result = try await webView.callAsyncJavaScript(script, arguments: ["query": query], contentWorld: .page)
+        let result = try await page.callAsyncJavaScript(script, arguments: ["query": query])
         return result as? String ?? "No matches found"
     }
 
@@ -523,8 +524,8 @@ class BrowserToolExecutor {
             parts?.query = nil; parts?.fragment = nil; parts?.user = nil; parts?.password = nil
             let url = parts?.url?.absoluteString ?? ""
             var excerpt = ""
-            if let webView = session?.webView, !webView.isLoading, url.hasPrefix("http") {
-                excerpt = ((try? await webView.evaluateJavaScript(script)) as? String) ?? ""
+            if let page = ShownPage(session), !page.session.isLoading, url.hasPrefix("http") {
+                excerpt = ((try? await page.evaluateJavaScript(script)) as? String) ?? ""
             }
             out.append("[\(index + 1)] \(tabTitle(itemID, in: controller))\n\(url)\n\(excerpt.isEmpty ? "(not loaded)" : excerpt)")
         }
@@ -645,12 +646,12 @@ class BrowserToolExecutor {
     }
 
     private func executeGetSelectedText(browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
         let script = "window.getSelection().toString();"
-        let result = try await webView.evaluateJavaScript(script)
+        let result = try await page.evaluateJavaScript(script)
         let text = result as? String ?? ""
         return text.isEmpty ? "No text selected" : text
     }
@@ -660,11 +661,11 @@ class BrowserToolExecutor {
             return "Missing code parameter"
         }
 
-        guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+        guard let page = shownPage(browserManager: browserManager, windowState: windowState) else {
             return "No active tab"
         }
 
-        let result = try await webView.evaluateJavaScript(code)
+        let result = try await page.evaluateJavaScript(code)
         if let result = result {
             return String(describing: result)
         }

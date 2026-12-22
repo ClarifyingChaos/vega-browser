@@ -11,7 +11,7 @@ APP="$OUT/Release/Vega Chromium.app"
 # Before configuring, which is when CMake writes the app's Info.plist: without it the helper has no bundle id, and
 # Chromium's same-identity check on its own processes crashes it.
 rm -rf "$APP"
-cmake -S . -B "$OUT" -G Ninja -DCEF_ROOT="$KIT" -DPROJECT_ARCH=arm64 -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake -S . -B "$OUT" -G Ninja -DCEF_ROOT="$KIT" -DPROJECT_ARCH=arm64 -Dapi_version=15800 -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$OUT"
 [[ -f "$APP/Contents/Info.plist" ]] || { echo "no Info.plist in $APP"; exit 1; }
 # The licences Chromium, CEF and Yab ask for, with every copy.

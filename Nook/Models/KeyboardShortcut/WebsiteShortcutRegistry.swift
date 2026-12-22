@@ -99,9 +99,6 @@ extension WebsiteShortcutProfile {
             shortcuts: [
                 .init(key: "k", modifiers: [.command], description: "Search / Quick Actions"),
                 .init(key: "d", modifiers: [.command], description: "Duplicate"),
-                .init(key: "+", modifiers: [.command], description: "Zoom In"),
-                .init(key: "-", modifiers: [.command], description: "Zoom Out"),
-                .init(key: "0", modifiers: [.command], description: "Zoom to 100%"),
                 .init(key: "\\", modifiers: [.command], description: "Show/Hide UI"),
                 .init(key: ".", modifiers: [.command], description: "Show/Hide UI"),
                 .init(key: "c", modifiers: [.command, .option], description: "Copy properties"),
@@ -408,9 +405,6 @@ extension WebsiteShortcutProfile {
                 .init(key: "s", modifiers: [.command], description: "Save"),
                 .init(key: "d", modifiers: [.command], description: "Duplicate"),
                 .init(key: "g", modifiers: [.command], description: "Group"),
-                .init(key: "+", modifiers: [.command], description: "Zoom In"),
-                .init(key: "-", modifiers: [.command], description: "Zoom Out"),
-                .init(key: "0", modifiers: [.command], description: "Reset Zoom"),
             ],
             icon: "paintpalette"
         ),

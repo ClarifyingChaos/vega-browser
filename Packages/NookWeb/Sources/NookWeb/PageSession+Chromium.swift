@@ -2,6 +2,8 @@
 
 import Foundation
 import NookSettings
+import NookTweaks
+import WebKit
 #if os(macOS)
 import AppKit
 #endif
@@ -12,10 +14,14 @@ public protocol ChromiumPage: AnyObject {
     func load(_ url: URL)
     func goBack()
     func goForward()
+    /// Goes to a page of `PageSession.chromiumHistory`.
+    func go(to page: PageSession.ChromiumHistoryPage)
     func reload()
     func stop()
     func close()
     func hardReload()
+    /// Gives WebKit's store what this page's sign-in became, and the reverse.
+    func shareCookies() async
     /// Chromium's DevTools, inspecting the element at `point` (from the page's top left) when given.
     func showDevTools(at point: CGPoint?)
     func print()
@@ -28,9 +34,20 @@ public protocol ChromiumPage: AnyObject {
     func evaluate(_ expression: String, world: String) async -> Any?
     /// Runs Vega's `expression` in the main frame's page world (its notification script's news), answering nothing.
     func runInPage(_ expression: String)
+    var pageView: NSView { get }
+    /// An area of the page, in the view's points, or of the whole page in the page's own from its top left.
+    func picture(of area: CGRect, wholePage: Bool) async -> NSImage?
+    func setMuted(_ muted: Bool)
+    /// The page as a PDF file; false when it could not be made.
+    func savePDF(to file: URL) async -> Bool
 }
 
 extension PageSession {
+    public struct ChromiumHistoryPage: Equatable {
+        public let id: Int, url: URL?, title: String
+        public init(id: Int, url: URL?, title: String) { (self.id, self.url, self.title) = (id, url, title) }
+    }
+
     /// Set by the app: the Chromium page that takes a main-frame load of this address, or nil to keep it in WebKit.
     @MainActor public static var chromiumRoute: ((PageSession, URL) -> ChromiumPage?)?
 
@@ -40,14 +57,35 @@ extension PageSession {
         guard chromium == nil, !isAgentPage, !isQuiet, let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http", let page = Self.chromiumRoute?(self, url) else { return false }
         chromium = page
+        chromiumHistory = ([], [])
         load(url)
         controller?.refreshWindows(showing: itemID)  // The window swaps WebKit's view for Chromium's.
-        if let view = primaryWebView {
+        for view in ownWebViews {
             view.stopLoading()
             view.pauseAllMediaPlayback(completionHandler: nil)
             view.setAllMediaPlaybackSuspended(true, completionHandler: nil)
         }
+        // The page itself ends once WebKit has its answer to this load. Else it runs on unseen: Gmail's went on renewing the
+        // sign-in both engines share, against Chromium's. WebKit suspends a page out of sight only after minutes, and its own
+        // _suspendPage makes every later call to the view throw.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, chromium != nil else { return }
+            for view in ownWebViews {
+                view.navigationDelegate = nil  // What the blank page does is not the tab's news.
+                // At its own address, so Back and Forward stay as they are. WebKit may show it again from memory on Back.
+                guard let page = view.backForwardList.currentItem?.url else { continue }
+                view.loadSimulatedRequest(URLRequest(url: page),
+                                          responseHTML: "<script>onpageshow = e => { if (e.persisted) location.reload() }</script>")
+            }
+        }
         return true
+    }
+
+    /// Every WebKit view of this page: each window has its own.
+    private var ownWebViews: [WKWebView] {
+        var views = controller?.webViews?.allWebViews(for: itemID) ?? []
+        if let primary = primaryWebView, !views.contains(where: { $0 === primary }) { views.append(primary) }
+        return views
     }
 
     /// A main frame began loading: an error page Nook put up goes, and dialogs count afresh.
@@ -78,7 +116,28 @@ extension PageSession {
     }
 
     /// A main-frame load finished: offer translation, as for WebKit.
-    public func chromiumLoadFinished() { offerTranslationIfNeeded() }
+    public func chromiumLoadFinished() {
+        offerTranslationIfNeeded()
+        guard let settings = controller?.settings else { return }
+        showBoosts(settings: settings)
+        let url = url
+        Task {
+            for script in await BoostTweaks.scripts(for: url, settings: settings) where self.url == url {
+                _ = try? await ShownPage(self)?.callAsyncJavaScript(script, arguments: [:], in: BoostTweaks.scriptWorld)
+            }
+        }
+    }
+
+    /// A Chromium page's new address: its Boosts, before it has drawn much. WebKit asks for them from its document start.
+    public func chromiumCommitted() {
+        if let settings = controller?.settings, !settings.boosts.isEmpty { showBoosts(settings: settings) }
+    }
+
+    /// The page's Boosts as saved, or with an unsaved edit.
+    public func showBoosts(settings: NookSettingsService, draft: Boost? = nil) {
+        let script = BoostTweaks.previewScript(for: url, settings: settings, draft: draft)
+        Task { try? await ShownPage(self)?.evaluateJavaScript(script, in: BoostTweaks.styleWorld) }
+    }
 
     /// A main-frame load failed: Vega's error page, as for WebKit. `code` and `name` are Chromium's net error.
     public func chromiumLoadFailed(code: Int, name: String, url: URL) {
@@ -169,10 +228,17 @@ extension PageSession {
     /// Back to WebKit at the current address; the Chromium page closes.
     public func leaveChromium() {
         guard let page = chromium else { return }
-        chromium = nil
-        page.close()
-        primaryWebView?.setAllMediaPlaybackSuspended(false, completionHandler: nil)
-        load(url)
-        controller?.refreshWindows(showing: itemID)
+        Task { @MainActor in
+            await page.shareCookies()
+            guard chromium === page else { return }
+            chromium = nil
+            page.close()
+            for view in ownWebViews {
+                view.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+                view.navigationDelegate = self
+            }
+            load(url)
+            controller?.refreshWindows(showing: itemID)
+        }
     }
 }

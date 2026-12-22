@@ -23,17 +23,10 @@ extension PageSession {
               !webView.canGoBack, controller?.opener(of: itemID) != nil else { return }
         let rightToLeft = webView.userInterfaceLayoutDirection == .rightToLeft
         guard rightToLeft ? event.scrollingDeltaX < 0 : event.scrollingDeltaX > 0 else { return }
-        var cancelled = false
-        event.trackSwipeEvent(
-            options: [.lockDirection, .clampGestureAmount],
-            dampenAmountThresholdMin: rightToLeft ? -1 : 0, max: rightToLeft ? 0 : 1
-        ) { [weak self, weak webView] amount, phase, isComplete, _ in
+        event.trackSwipe(of: webView, toRight: !rightToLeft) { [weak self, weak webView] finished in
             guard let webView else { return }
-            webView.layer?.setAffineTransform(CGAffineTransform(translationX: amount * webView.bounds.width, y: 0))
-            if phase == .cancelled { cancelled = true }
-            guard isComplete else { return }
             // Close first, so a finished swipe does not flash the page back into place.
-            if !cancelled { self?.goBack(in: webView) }
+            if finished { self?.goBack(in: webView) }
             webView.layer?.setAffineTransform(.identity)
         }
     }
@@ -76,6 +69,19 @@ private extension WKWebView {
         guard responds(to: selector) else { return }
         typealias Call = @convention(c) (AnyObject, Selector) -> Void
         unsafeBitCast(method(for: selector), to: Call.self)(self, selector)
+    }
+}
+
+extension NSEvent {
+    /// Follows a swipe that began with this scroll, the page sliding with the finger. `ended` puts the page back.
+    @MainActor public func trackSwipe(of view: NSView, toRight: Bool, ended: @escaping @MainActor (_ finished: Bool) -> Void) {
+        var cancelled = false
+        trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: toRight ? 0 : -1, max: toRight ? 1 : 0) {
+            [weak view] amount, phase, isComplete, _ in
+            if let view { view.layer?.setAffineTransform(CGAffineTransform(translationX: amount * view.bounds.width, y: 0)) }
+            if phase == .cancelled { cancelled = true }
+            if isComplete { ended(!cancelled) }
+        }
     }
 }
 #endif

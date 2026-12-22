@@ -36,6 +36,9 @@ if ! $DRY_RUN; then
   gh auth status >/dev/null 2>&1 || { echo "gh is not signed in"; exit 1; }
 fi
 
+# Vega Chromium must be the newest: an older one has known security holes. OLD_CHROMIUM=1 releases Vega anyway.
+[[ -n "${OLD_CHROMIUM:-}" ]] || python3 scripts/check-chromium-update.py || $DRY_RUN || exit 1
+
 # --- Version: marketing from the argument, build number +1 (Sparkle orders by it) --------------
 OLD_BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' "$PBX" | grep -oE '[0-9]+')
 NEW_BUILD=$((OLD_BUILD + 1))

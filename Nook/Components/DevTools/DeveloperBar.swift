@@ -114,9 +114,8 @@ struct DeveloperBar: View {
     }
 
     private func copyScreenshot() {
-        guard let webView = session.webView else { return }
-        webView.takeSnapshot(with: nil) { image, _ in
-            guard let image else { return }
+        Task {
+            guard let image = try? await ShownPage(session)?.picture() else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.writeObjects([image])
             browserManager.showWindowToast("Screenshot copied", in: windowState)

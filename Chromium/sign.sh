@@ -29,5 +29,8 @@ P
 for lib in "$F/Chromium Embedded Framework.framework/Libraries/"*.dylib; do codesign -f -s "$SIGN" -o runtime "$lib"; done
 codesign -f -s "$SIGN" -o runtime "$F/Chromium Embedded Framework.framework"
 for h in "$F/"*.app; do codesign -f -s "$SIGN" -o runtime --entitlements "$ENT" "$h"; done
+# Calls: the app and its plain helper, where Chromium's capture runs, as Chrome's app has. Never the pages' own process.
+plutil -insert 'com\.apple\.security\.device\.camera' -bool YES "$ENT"; plutil -insert 'com\.apple\.security\.device\.audio-input' -bool YES "$ENT"
+codesign -f -s "$SIGN" -o runtime --entitlements "$ENT" "$F/Vega Chromium Helper.app"
 codesign -f -s "$SIGN" -o runtime --entitlements "$ENT" "$APP"
 codesign --verify --deep --strict "$APP"

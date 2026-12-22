@@ -195,14 +195,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                        manager.tabs.selectNextSpace(in: eventWindowState) {
                         return
                     }
-                    guard
-                        let windowState = registry.activeWindow,
-                        let itemID = windowState.selectedItemID,
-                        let webView = manager.getWebView(for: itemID, in: windowState.id)
+                    guard let windowState = registry.activeWindow,
+                          let session = manager.tabs.controllableSession(in: windowState)
                     else {
                         return
                     }
-                    webView.goForward()
+                    session.goForward(in: manager.getWebView(for: session.itemID, in: windowState.id))
                 default:
                     break
                 }

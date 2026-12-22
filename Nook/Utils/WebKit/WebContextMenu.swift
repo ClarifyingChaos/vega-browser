@@ -199,7 +199,7 @@ enum WebContextMenuItem {
         case .pageBack:
             if let session = webView.owningSession { session.goBack(in: webView) } else { webView.goBack() }
         case .pageForward:
-            if let session = webView.owningSession, session.chromium != nil { session.goForward() } else { webView.goForward() }
+            if let session = webView.owningSession { session.goForward(in: webView) } else { webView.goForward() }
         case .pageTranslate:
             webView.owningSession?.toggleTranslation()
         case .pageReload:

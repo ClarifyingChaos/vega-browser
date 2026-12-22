@@ -535,24 +535,17 @@ struct TabCompositorWrapper: NSViewRepresentable {
             context.coordinator.lastSize = size
             context.coordinator.lastVersion = compositorVersion
 
-            // Restore focus when tab changed (webview is now in hierarchy)
-            if previousCurrentId != currentId {
-                windowState.endTabSwitch()
+            if previousCurrentId != currentId { windowState.endTabSwitch() }
+            // The page takes the keyboard when its tab is shown, or when it changed engine: the view that had it is gone,
+            // and the window itself has it. (The page is in the window by now.)
+            if previousCurrentId != currentId || nsView.window?.firstResponder === nsView.window {
                 DispatchQueue.main.async {
                     guard let window = nsView.window else { return }
-                    for subview in nsView.subviews.reversed() {
-                        if subview is SplitDropCaptureView { continue }
-                        if let webView = subview as? WKWebView, !webView.isHidden {
-                            window.makeFirstResponder(webView)
-                            return
-                        }
+                    let isPage = { (view: NSView) in !view.isHidden && (view is WKWebView || view is ChromiumPageView) }
+                    let page = nsView.subviews.last(where: isPage)
                         // Split view: the selected pane's page
-                        if let pane = subview as? SplitPaneView, pane.itemID == currentId,
-                           let webView = pane.content.subviews.first(where: { $0 is WKWebView }) {
-                            window.makeFirstResponder(webView)
-                            return
-                        }
-                    }
+                        ?? nsView.subviews.lazy.compactMap { $0 as? SplitPaneView }.first { $0.itemID == currentId }?.content.subviews.first(where: isPage)
+                    if let page { window.makeFirstResponder(page) }
                 }
             }
         }
@@ -580,7 +573,8 @@ struct TabCompositorWrapper: NSViewRepresentable {
         // either strands the page off screen when fullscreen ends, still playing.
         let pages = [selected] + [split.leftTabId(for: windowState.id), split.rightTabId(for: windowState.id)]
             .map { $0.flatMap(tabs.session(for:)) }
-        if pages.contains(where: { ($0?.webView?.fullscreenState ?? .notInFullscreen) != .notInFullscreen }) { return }
+        if pages.contains(where: { ($0?.webView?.fullscreenState ?? .notInFullscreen) != .notInFullscreen
+            || ($0?.chromium as? ChromiumTabPage)?.isFullScreen == true }) { return }
 
         // Identify overlay (always preserved)
         let overlay = containerView.subviews.compactMap { $0 as? SplitDropCaptureView }.first

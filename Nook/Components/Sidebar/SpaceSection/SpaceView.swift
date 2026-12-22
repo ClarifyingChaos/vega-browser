@@ -515,14 +515,10 @@ struct SpaceView: View {
                         .clipShape(FoldClip(clips: group.folds && !dragSession.isDragging))
                     }
                 }
-                if dragSession.isDragging {
-                    VStack(spacing: 0) { content }
-                } else {
-                    LazyVStack(spacing: 0) { content }
-                        // Keep row identities stable so remaining tabs slide into the gap.
-                        // Apply the same layout animation to temporary and pinned rows.
-                        .animation(reduceMotion ? nil : NookDesign.Motion.fastSpatial, value: rows.map(\.id))
-                }
+                // Not lazy: a lazy stack can leave out a row that comes back (Undo Close Tab) until a scroll or drag.
+                VStack(spacing: 0) { content }
+                    // Remaining tabs slide into the gap; a drag moves its rows itself.
+                    .animation(reduceMotion || dragSession.isDragging ? nil : NookDesign.Motion.fastSpatial, value: rows.map(\.id))
                 // Room for the parted rows. The list pinned apart has it already, in the place to pin below it.
                 if !isSource, gap != nil, !rows.isEmpty, apart != true {
                     Color.clear.modifier(OpeningSlot())

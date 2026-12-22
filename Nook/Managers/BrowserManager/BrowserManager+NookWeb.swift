@@ -112,19 +112,6 @@ extension BrowserManager: PageSessionDelegate {
         PiPManager.shared.requestPiP(for: session, webView: webView)
     }
 
-    func configureShortcutDetection(in webView: WKWebView) {
-        keyboardShortcutManager?.websiteShortcutDetector.configure(webView: webView)
-    }
-
-    func shortcutDetectorDidNavigate(to url: URL) {
-        keyboardShortcutManager?.websiteShortcutDetector.updateCurrentURL(url)
-    }
-
-    func updateDetectedShortcuts(for url: String, shortcuts: Set<String>) {
-        keyboardShortcutManager?.websiteShortcutDetector.updateJSDetectedShortcuts(
-            for: url, shortcuts: shortcuts)
-    }
-
     func installWebStoreScript(in webView: WKWebView) -> AnyObject? {
         guard let url = webView.url, WebStoreScriptHandler.store(for: url) != nil,
               let script = BrowserConfiguration.webStoreInjectorScript()

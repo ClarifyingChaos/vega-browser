@@ -1,23 +1,6 @@
 {
-  "originHash" : "99cbacf46246c55b6c724401c9840701d4aa023f1ba492492114d5947831f7d3",
+  "originHash" : "81b1f3bdd12be64329ac66e3535f3bd2e6feb66ce1360aba546f19d85beb8289",
   "pins" : [
-    {
-      "identity" : "chronicle",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Aeastr/Chronicle.git",
-      "state" : {
-        "revision" : "78f4d0d634c4834f13f7ab1bcca79c150c4c172a",
-        "version" : "3.0.2"
-      }
-    },
-    {
-      "identity" : "garnish",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Aeastr/Garnish",
-      "state" : {
-        "revision" : "ffbd0091ed25eb3e250ca47b5ccc8c4f9a6a3420"
-      }
-    },
     {
       "identity" : "lottie-ios",
       "kind" : "remoteSourceControl",
@@ -52,15 +35,6 @@
       "state" : {
         "revision" : "b601256eab081c0f92f059e12818ac1d4f178ff7",
         "version" : "1.3.0"
-      }
-    },
-    {
-      "identity" : "swift-log",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-log.git",
-      "state" : {
-        "revision" : "bbd81b6725ae874c69e9b8c8804d462356b55523",
-        "version" : "1.10.1"
       }
     },
     {

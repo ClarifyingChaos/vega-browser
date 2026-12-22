@@ -8,7 +8,6 @@
 
 import SwiftUI
 import NookDesign
-import Garnish
 import NookUI
 
 struct NookButtonStyle: ButtonStyle {
@@ -59,9 +58,8 @@ struct NookButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         ZStack {
-            // Calculate colors using Garnish for contrast
             let baseColor = backgroundColor()
-            let contrastingShade = contrastingTextColor(for: baseColor)
+            let contrastingShade = baseColor.readableShade(ratio: 2, preferringWhite: true)
             let backgroundWithHover = baseColor.mix(with: contrastingShade, by: isHovering ? hoverMixAmount : 0)
 
             // Main button label with background
@@ -83,16 +81,6 @@ struct NookButtonStyle: ButtonStyle {
     }
 
     // MARK: - Helper Methods
-
-    /// Returns the contrasting text color for the given background
-    private func contrastingTextColor(for background: Color) -> Color {
-        Garnish.contrastingShade(
-            of: background,
-            targetRatio: 2,
-            direction: .preferLight,
-            blendStyle: .strong
-        ) ?? textColor
-    }
 
     /// Returns the highlight opacity based on button state
     private func highlightOpacity(isPressed: Bool) -> CGFloat {
@@ -132,16 +120,6 @@ struct NookButtonStyle: ButtonStyle {
         case .primary:
             // Use accent color from gradient manager
             return gradientColorManager.accentColor
-        }
-    }
-
-    /// Fallback text color when Garnish contrast calculation fails
-    private var textColor: Color {
-        switch variant {
-        case .secondary:
-            return Color.primary
-        case .primary:
-            return Color.white
         }
     }
 }

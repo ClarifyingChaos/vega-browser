@@ -78,9 +78,8 @@ final class MediaControlsManager {
     /// Refresh a tab's title by reading document.title directly from the webview.
     /// Ensures the tab name stays in sync even if KVO misses a YouTube SPA title change.
     func refreshTitle(for tab: PageSession) async {
-        let webViews = resolveWebViews(for: tab)
-        for webView in webViews {
-            if let title = try? await webView.evaluateJavaScript("document.title") as? String,
+        for page in resolvePages(for: tab) {
+            if let title = try? await page.evaluateJavaScript("document.title") as? String,
                !title.isEmpty, title != tab.title {
                 tab.updateTitle(title)
                 break
@@ -94,7 +93,8 @@ final class MediaControlsManager {
         return mediaHosts.contains(where: { host.contains($0) })
     }
 
-    private func resolveWebViews(for tab: PageSession) -> [WKWebView] {
+    private func resolvePages(for tab: PageSession) -> [ShownPage] {
+        guard tab.chromium == nil else { return [ShownPage(tab)].compactMap(\.self) }
         var webViews: [WKWebView] = []
 
         if let browserManager = browserManager {
@@ -117,18 +117,17 @@ final class MediaControlsManager {
             webViews.append(fallback)
         }
 
-        return webViews
+        return webViews.compactMap { ShownPage(tab, webView: $0) }
     }
 
     @discardableResult
     private func executeMediaScript(for tab: PageSession, script: String, description: String) async -> (handled: Bool, payload: Any?) {
-        let webViews = resolveWebViews(for: tab)
         var handled = false
         var payload: Any?
 
-        for webView in webViews {
+        for page in resolvePages(for: tab) {
             do {
-                let result = try await webView.evaluateJavaScript(script)
+                let result = try await page.evaluateJavaScript(script)
 
                 if let dict = result as? [String: Any],
                    let didHandle = dict["handled"] as? Bool {
@@ -346,9 +345,9 @@ final class MediaControlsManager {
         })();
         """
 
-        for webView in resolveWebViews(for: tab) {
+        for page in resolvePages(for: tab) {
             do {
-                let result = try await webView.evaluateJavaScript(script)
+                let result = try await page.evaluateJavaScript(script)
 
                 if let dict = result as? [String: Any],
                    let handled = dict["handled"] as? Bool,
