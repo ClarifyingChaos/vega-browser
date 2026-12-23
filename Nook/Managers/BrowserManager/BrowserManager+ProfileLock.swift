@@ -74,7 +74,8 @@ extension BrowserManager {
             session.webView?.closeAllMediaPresentations(completionHandler: nil)
             (session.chromium as? ChromiumTabPage)?.returnToCall()
             // A call goes on behind the lock: pausing it would cut the person off.
-            if !Calls.isCall(session) { session.webView?.pauseAllMediaPlayback(completionHandler: nil) }
+            if Calls.isCall(session) { continue }
+            if let chromium = session.chromium { chromium.pauseMedia() } else { session.webView?.pauseAllMediaPlayback(completionHandler: nil) }
         }
     }
 

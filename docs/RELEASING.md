@@ -26,7 +26,7 @@ Vega downloads its Chromium helper (`Chromium/`) the first time someone chooses 
 
 1. Raise `CFBundleVersion` in `Chromium/Info.plist.in` (updates go by it).
 2. `Chromium/build.sh KIT`, with KIT the unpacked minimal CEF build.
-3. `Chromium/publish.sh OLDEST_VEGA_BUILD --publish`: the oldest Vega build that can use it. It makes a GitHub release and puts the signed `chromium.json` beside the update feed.
+3. `Chromium/publish.sh OLDEST_VEGA_BUILD --publish`: the oldest Vega build that can use it. It makes a GitHub release and puts the signed `chromium.json` beside the update feed. Set `ChromiumDownload.oldest` to the same build: `release.sh` stops when they differ or it is not published.
 
 ## Keys and accounts
 

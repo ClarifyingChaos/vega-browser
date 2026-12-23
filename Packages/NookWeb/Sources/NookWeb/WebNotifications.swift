@@ -80,11 +80,19 @@ public enum WebNotificationScript {
     })();
     """
 
+    /// Vega's own script for writing not yet sent, telling through this one's queue.
+    private static let unsentText: String = {
+        let file = Bundle.module.url(forResource: "unsent-text", withExtension: "js", subdirectory: "Resources")
+        return (file.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+            .replacingOccurrences(of: "webkit.messageHandlers.vegaUnsentText.postMessage({ frame, dirty })", with: "tell({ op: 'unsent', frame, dirty })")
+    }()
+
     /// The same script for a Chromium page's main frame, which has no WebKit handler: its port is a queue the helper
     /// takes requests from and answers. It carries the page's own print too, a video Chromium cannot play, and the page's ground. Nothing named webkit appears, so sites do not take Chromium for Safari.
     public static let chromiumSource = """
     (() => {
         const watch = tell => {
+            \(unsentText)
             // Whether the page used a zoom key itself; Vega zooms when it did not. First in line, so nothing stops it.
             window.addEventListener('keydown', e => {
                 if (e.isTrusted && e.metaKey && !e.ctrlKey && !e.altKey && ['+', '=', '-', '_', '0'].includes(e.key))
@@ -125,6 +133,7 @@ public enum WebNotificationScript {
             const item = JSON.stringify({ id, msg });
             if (wake) { const w = wake; wake = null; w(item); } else queue.push(item);
         }) };
+        for (const on of [true, false]) document.addEventListener(on ? 'vega-reader-on' : 'vega-reader-off', () => vegaNotifyPort.postMessage({ op: 'reader', on }));
         window.print = () => { vegaNotifyPort.postMessage({ op: 'print' }); };
         watch(news => vegaNotifyPort.postMessage(news));
         // What a frame says of its own keys and swipes. First in line, so the page never sees it.
@@ -133,6 +142,7 @@ public enum WebNotificationScript {
             if (!news) return;
             e.stopImmediatePropagation();
             if (news.op === 'zoom') vegaNotifyPort.postMessage({ op: 'zoom', used: news.used === true });
+            if (news.op === 'unsent') vegaNotifyPort.postMessage({ op: 'unsent', frame: String(news.frame), dirty: news.dirty === true });
             if (news.op === 'swipe') vegaNotifyPort.postMessage({ op: 'swipe', right: news.right === true, free: news.free === true });
         }, true);
         // What plays, for Vega's sound badge and player.

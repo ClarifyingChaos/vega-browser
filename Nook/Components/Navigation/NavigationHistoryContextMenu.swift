@@ -65,9 +65,9 @@ struct NavigationHistoryContextMenu: View {
 
     private func loadHistoryItemsFresh() -> [NavigationHistoryContextMenuItem] {
         guard let tab = browserManager.tabs.controllableSession(in: windowState) else { return [] }
-        if let chromium = tab.chromium {
+        if tab.chromium != nil {
             return (historyType == .back ? tab.chromiumHistory.back : tab.chromiumHistory.forward).map { page in
-                NavigationHistoryContextMenuItem(id: page.id, url: page.url, title: page.title.isEmpty ? page.url?.host ?? "Untitled" : page.title) { chromium.go(to: page) }
+                NavigationHistoryContextMenuItem(id: page.id, url: page.url, title: page.title.isEmpty ? page.url?.host ?? "Untitled" : page.title) { tab.go(to: page) }
             }
         }
         // Use assignedWebView as fallback to avoid triggering lazy initialization

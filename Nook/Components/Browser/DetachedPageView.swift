@@ -68,20 +68,23 @@ private final class DetachedPageContainer: NSView {
 
 /// A thin bar showing how far the page has loaded; hidden once it finishes.
 struct PageLoadBar: View {
+    let page: PageSession
     let webView: WKWebView
     let tint: Color
     @State private var progress = 0.0
     @State private var isLoading = false
+    /// Chromium's page says its own; WebKit's view is then blank.
+    private var shown: Double { page.chromium == nil ? progress : page.chromiumProgress }
 
     var body: some View {
         GeometryReader { geometry in
             Rectangle()
                 .fill(tint)
-                .frame(width: geometry.size.width * progress)
+                .frame(width: geometry.size.width * shown)
         }
         .frame(height: NookDesign.Size.loadBar)
-        .opacity(isLoading ? 1 : 0)
-        .animation(NookDesign.Motion.quick, value: progress)
+        .opacity((page.chromium == nil ? isLoading : page.isLoading) ? 1 : 0)
+        .animation(NookDesign.Motion.quick, value: shown)
         .animation(NookDesign.Motion.quick, value: isLoading)
         .allowsHitTesting(false)
         .onReceive(webView.publisher(for: \.estimatedProgress)) { progress = $0 }

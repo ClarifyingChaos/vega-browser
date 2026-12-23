@@ -14,8 +14,10 @@ public protocol ChromiumPage: AnyObject {
     func load(_ url: URL)
     func goBack()
     func goForward()
-    /// Goes to a page of `PageSession.chromiumHistory`.
-    func go(to page: PageSession.ChromiumHistoryPage)
+    /// Goes to a page of its own history.
+    func go(to page: ChromiumHistory.Page)
+    /// Loads `url` as the only page of its history.
+    func startAfresh(at url: URL)
     func reload()
     func stop()
     func close()
@@ -35,6 +37,10 @@ public protocol ChromiumPage: AnyObject {
     /// Runs Vega's `expression` in the main frame's page world (its notification script's news), answering nothing.
     func runInPage(_ expression: String)
     var pageView: NSView { get }
+    /// The page has the camera or microphone now.
+    var isCapturing: Bool { get }
+    /// Pauses what plays, in its frames too.
+    func pauseMedia()
     /// An area of the page, in the view's points, or of the whole page in the page's own from its top left.
     func picture(of area: CGRect, wholePage: Bool) async -> NSImage?
     func setMuted(_ muted: Bool)
@@ -43,13 +49,12 @@ public protocol ChromiumPage: AnyObject {
 }
 
 extension PageSession {
-    public struct ChromiumHistoryPage: Equatable {
-        public let id: Int, url: URL?, title: String
-        public init(id: Int, url: URL?, title: String) { (self.id, self.url, self.title) = (id, url, title) }
-    }
-
     /// Set by the app: the Chromium page that takes a main-frame load of this address, or nil to keep it in WebKit.
     @MainActor public static var chromiumRoute: ((PageSession, URL) -> ChromiumPage?)?
+
+    /// Set by the app: Google showed its cookie error page instead of this address.
+    @MainActor public static var googleRefusedCookies: ((PageSession, URL) -> Void)?
+    public static func isGoogleCookieError(_ url: URL) -> Bool { url.host() == "accounts.google.com" && url.path() == "/CookieMismatch" }
 
     /// True when the load went to Chromium. WebKit's page stays as it was (loading another would overwrite the
     /// tab's address) but stops and stays silent.
@@ -57,7 +62,7 @@ extension PageSession {
         guard chromium == nil, !isAgentPage, !isQuiet, let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http", let page = Self.chromiumRoute?(self, url) else { return false }
         chromium = page
-        chromiumHistory = ([], [])
+        chromiumHistory = historyForChromium(at: url)
         load(url)
         controller?.refreshWindows(showing: itemID)  // The window swaps WebKit's view for Chromium's.
         for view in ownWebViews {
@@ -81,15 +86,51 @@ extension PageSession {
         return true
     }
 
+    /// What was behind and ahead when the tab went to sleep in Chromium, else in the WebKit page Chromium takes over from.
+    private func historyForChromium(at url: URL) -> ChromiumHistory {
+        guard let list = primaryWebView?.backForwardList, let shown = list.currentItem else {
+            defer { savedHistory = nil }
+            return savedHistory as? ChromiumHistory ?? ChromiumHistory()
+        }
+        // Files and extensions' pages are WebKit's alone.
+        let pages = { (items: [WKBackForwardListItem]) in
+            items.filter { ["http", "https"].contains($0.url.scheme?.lowercased()) }.map { ChromiumHistory.Page(id: 0, url: $0.url, title: $0.title ?? "") }
+        }
+        let back = Array(list.backList.reversed())
+        // The same page in the other engine, or one opened from it.
+        return shown.url == url ? ChromiumHistory(back: pages(back), forward: pages(list.forwardList)) : ChromiumHistory(back: pages([shown] + back))
+    }
+
+    /// Chromium's list of its own pages.
+    public func chromiumMoved(_ pages: [ChromiumHistory.Page], current: Int) {
+        chromiumHistory.update(pages, current: current)
+        canGoBack = !chromiumHistory.back.isEmpty
+        canGoForward = !chromiumHistory.forward.isEmpty
+    }
+
+    /// Goes to a page of `chromiumHistory`.
+    public func go(to page: ChromiumHistory.Page) {
+        guard page.isEarlier else { chromium?.go(to: page); return }
+        guard let chromium, let url = page.url else { return }
+        chromiumHistory.open(page)
+        chromium.startAfresh(at: url)
+    }
+
     /// Every WebKit view of this page: each window has its own.
-    private var ownWebViews: [WKWebView] {
+    var ownWebViews: [WKWebView] {
         var views = controller?.webViews?.allWebViews(for: itemID) ?? []
         if let primary = primaryWebView, !views.contains(where: { $0 === primary }) { views.append(primary) }
         return views
     }
 
     /// A main frame began loading: an error page Nook put up goes, and dialogs count afresh.
-    public func chromiumLoadStarted() {
+    /// `notToStore`: the page asked browsers to keep nothing of it.
+    public func chromiumLoadStarted(notToStore: Bool) {
+        pageAskedNotToStore = notToStore
+        visitIsNew = true
+        isReaderActive = false
+        holdsChosenFiles = false
+        framesWithUnsentText = []
         loadError = nil
         resetTranslation()
         jsDialogCount = 0
@@ -118,6 +159,17 @@ extension PageSession {
     /// A main-frame load finished: offer translation, as for WebKit.
     public func chromiumLoadFinished() {
         offerTranslationIfNeeded()
+        // A page that moves on by itself loads too, without being a new visit, as in WebKit.
+        if visitIsNew, loadError == nil {
+            visitIsNew = false
+            recordVisit(url, title: title)
+            schedulePageTextCapture(in: nil, sameDocument: false)
+        }
+        Task { [url] in await fetchAndSetFavicon(for: url) }
+        // Once it has drawn, and once a page that builds itself has its colours.
+        for delay in [0.3, 2.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.sampleChromiumColors() }
+        }
         guard let settings = controller?.settings else { return }
         showBoosts(settings: settings)
         let url = url
@@ -130,7 +182,35 @@ extension PageSession {
 
     /// A Chromium page's new address: its Boosts, before it has drawn much. WebKit asks for them from its document start.
     public func chromiumCommitted() {
+        controller?.pageCommitted(itemID: itemID, url: url)
+        controller?.tabEvents?.tabPropertiesChanged(self, properties: [.URL])
+        if !visitIsNew { schedulePageTextCapture(in: nil, sameDocument: true) }
         if let settings = controller?.settings, !settings.boosts.isEmpty { showBoosts(settings: settings) }
+    }
+
+    /// A new title. A site that counts in its icon (Gmail) changes both together.
+    public func chromiumTitled(_ title: String) {
+        updateTitle(title)
+        if loadingState == .didFinish { Task { [url] in _ = await fetchFaviconFromDOM(for: url, live: true) } }
+    }
+
+    public func chromiumReader(open: Bool) { isReaderActive = open }
+
+    /// A page's frame has writing not yet sent, or no longer.
+    public func chromiumUnsent(in frame: String, _ dirty: Bool) {
+        if dirty { framesWithUnsentText.insert(frame) } else { framesWithUnsentText.remove(frame) }
+    }
+
+    /// What the page paints at its top, its top right and beside its scroll bar, for the bar over it and the ground behind it.
+    func sampleChromiumColors() {
+        guard chromium != nil, loadingState == .didFinish, loadError == nil, let page = ShownPage(self), page.view.window != nil else { return }
+        let size = page.view.bounds.size, at = { (x: CGFloat, y: CGFloat) in CGRect(x: x, y: y, width: 1, height: 1) }
+        guard size.width > 40, size.height > 40 else { return }
+        Task {
+            if let color = try? await page.picture(of: at(size.width / 2, 2)).singlePixelColor { pageBackgroundColor = color }
+            if let color = try? await page.picture(of: at(size.width - 1, 0)).singlePixelColor { topBarBackgroundColor = color }
+            if let color = try? await page.picture(of: at(size.width - 20, size.height - 20)).singlePixelColor { gutterColor = color }
+        }
     }
 
     /// The page's Boosts as saved, or with an unsaved edit.

@@ -19,7 +19,6 @@ enum Calls {
 
     /// The page has the camera or microphone, or is a meeting site with something playing.
     @MainActor static func isCall(_ session: PageSession) -> Bool {
-        let capturing = (session.assignedWebView ?? session.webView).map { $0.microphoneCaptureState != .none || $0.cameraCaptureState != .none } == true
-        return capturing || isMeetingSite(session.url) && (session.hasPlayingAudio || session.hasPlayingVideo)
+        session.isCapturing || isMeetingSite(session.url) && (session.hasPlayingAudio || session.hasPlayingVideo)
     }
 }

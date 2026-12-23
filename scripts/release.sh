@@ -39,6 +39,12 @@ fi
 # Vega Chromium must be the newest: an older one has known security holes. OLD_CHROMIUM=1 releases Vega anyway.
 [[ -n "${OLD_CHROMIUM:-}" ]] || python3 scripts/check-chromium-update.py || $DRY_RUN || exit 1
 
+# An updated Vega must bring its Vega Chromium along: `oldest` is the build published with it.
+HELPER=$(grep -oE 'CFBundleVersion</key><string>[0-9]+' Chromium/Info.plist.in | grep -oE '[0-9]+$')
+grep -q "static let oldest = $HELPER\$" Nook/Managers/ChromiumManager/ChromiumDownload.swift || { echo "ChromiumDownload.oldest must be $HELPER, the build in Chromium/Info.plist.in"; $DRY_RUN || exit 1; }
+LIVE=$(curl -fsS "https://clarifyingchaos.github.io/vega-browser/chromium.json" | python3 -c 'import base64,json,sys; print(json.loads(base64.b64decode(json.load(sys.stdin)["manifest"]))["build"])')
+[[ "$LIVE" == "$HELPER" ]] || { echo "Vega Chromium $HELPER is not published (the feed has $LIVE): run Chromium/publish.sh first"; $DRY_RUN || exit 1; }
+
 # --- Version: marketing from the argument, build number +1 (Sparkle orders by it) --------------
 OLD_BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' "$PBX" | grep -oE '[0-9]+')
 NEW_BUILD=$((OLD_BUILD + 1))

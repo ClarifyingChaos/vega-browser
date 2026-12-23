@@ -6,6 +6,36 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.22 (2026-12-23)
+
+### Fixes
+
+- **Google's "problem with your cookie settings"** no longer comes back. The first version of Vega Chromium had saved some sites' cookies twice, and the two engines passed the second copies on to each other. Vega now removes them from WebKit and Chromium the first time it opens, and you stay signed in.
+- If Google still shows that page, Vega repairs its cookies and opens the page you asked for again.
+- **You stay signed in when you change engines.** A sign-in a site had renewed for longer was not passed on, and when the older copy ran out the good one went too. A sign-in renewed just before you quit could be replaced by an older one.
+- Cookies that sites like YouTube and those behind Cloudflare keep apart are no longer sent twice.
+- A sign-in that passes through other sites is now shared for those sites too.
+- **An updated Vega always uses the newest Vega Chromium.** Before, an older one could stay in use for days. While the new one downloads, its sites open in WebKit.
+
+### Chromium pages now work like WebKit pages
+
+- They are in your history and in history search, and their tabs reopen at the page you left, not the one you first opened.
+- Reader opens on them.
+- Back and Forward stay when a Chromium tab sleeps, and when a tab moves from WebKit to Chromium.
+- A sleeping Chromium tab really gives its memory back. A tab in a call, or with writing you have not sent, is not put to sleep.
+- Locking a profile pauses their video and sound.
+- The bar over the page takes the page's color, tabs take their icon from the page, and the Control-Tab switcher shows a picture.
+- Back and Forward keys work in a preview, and it shows its loading bar.
+- A page that could not load no longer offers Back to an empty page.
+- Setting a site, or every site, back to WebKit moves its open tabs too.
+
+### Privacy and security
+
+- Vega never starts a Vega Chromium older than the one released with it, so its security fixes arrive with Vega's own update, also with automatic update checks off.
+- The repair stays on your Mac: it compares cookies there and sends nothing anywhere.
+- The pages kept for Back and Forward are in memory only, and gone when the tab closes or Vega quits.
+- Private windows stay out of history, and pages that ask not to be stored, like many banks', stay out of history search, in Chromium as in WebKit.
+
 ## Vega 1.9.21 (2026-12-22)
 
 ### Chromium tabs

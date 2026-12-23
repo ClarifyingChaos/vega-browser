@@ -13,8 +13,9 @@ import SwiftUI
 @MainActor
 final class ChromiumDownload {
     static let shared = ChromiumDownload()
-    /// The oldest Vega Chromium this Vega can talk to. Raise it when their messages change.
-    static let oldest = 1
+    /// The Vega Chromium released with this Vega (release.sh checks). An older one is replaced, never started: until the new
+    /// one is here, its sites open in WebKit.
+    static let oldest = 7
     private static let feed = URL(string: "https://clarifyingchaos.github.io/vega-browser/chromium.json")!
     private nonisolated static let name = "Vega Chromium.app"
     private let log = Logger(subsystem: "com.vega.browser", category: "Chromium")
@@ -55,6 +56,7 @@ final class ChromiumDownload {
         do {
             try? FileManager.default.removeItem(at: installed)
             try FileManager.default.moveItem(at: waiting, to: installed)
+            try? FileManager.default.removeItem(at: waiting.deletingLastPathComponent())
         } catch { log.error("Chromium update not installed: \(error.localizedDescription)") }
         installedBuild = Self.build(of: installed)
     }
@@ -116,11 +118,11 @@ final class ChromiumDownload {
 
     // MARK: Updates
 
-    /// Once a day at most, quietly, for someone who has Chromium and lets Vega check for updates.
+    /// Quietly, for someone who has Chromium: once a day at most if Vega may check for updates, and always after Vega's own.
     func update() {
         let key = "fork.chromium.checked", outdated = app == nil
         let allowed = UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true  // Settings › Updates.
-        guard allowed, installedBuild > 0, !busy, outdated || Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: key) > 86_400 else { return }
+        guard installedBuild > 0, !busy, outdated || allowed && Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: key) > 86_400 else { return }
         busy = true
         Task {
             defer { busy = false }

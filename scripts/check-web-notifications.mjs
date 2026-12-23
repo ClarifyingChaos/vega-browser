@@ -60,11 +60,15 @@ await assert.rejects(blocked.window.ServiceWorkerRegistration.prototype.showNoti
 
 // A Chromium page: the same script, its port a queue the helper takes requests from (WebNotificationScript.chromiumSource).
 const head = swift.slice(swift.indexOf('chromiumSource = """') + 'chromiumSource = """'.length);
-const prefix = head.slice(0, head.indexOf('"""')).replace(/^\n/, "");
+// Vega's script for unsent writing is put in as the app does it.
+const [, port, tells] = swift.match(/replacingOccurrences\(of: "(webkit[^"]+)", with: "([^"]+)"\)/);
+const unsent = readFileSync(new URL("../Packages/NookWeb/Sources/NookWeb/Resources/unsent-text.js", import.meta.url), "utf8");
+assert.ok(unsent.includes(port), "unsent-text.js no longer has the line WebNotifications.swift replaces");
+const prefix = head.slice(0, head.indexOf('"""')).replace(/^\n/, "").replace("\\(unsentText)", () => unsent.replaceAll(port, tells));
 const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaNotify", "vegaNotifyPort") + "\n})();\n";
 {
-    const keys = [], wheels = [], messages = [];
-    const window = { isSecureContext: true, focus() {}, addEventListener: (type, f) => (type === "keydown" ? keys : type === "wheel" ? wheels : type === "message" ? messages : []).push(f) };
+    const keys = [], wheels = [], messages = [], inputs = [];
+    const window = { isSecureContext: true, focus() {}, addEventListener: (type, f) => (type === "keydown" ? keys : type === "wheel" ? wheels : type === "message" ? messages : type === "input" ? inputs : []).push(f) };
     window.top = window;
     const navigator = { permissions: { query: () => Promise.resolve({ state: "other" }) } };
     // What plays: a page's media elements, told to Vega when it changes.
@@ -73,7 +77,7 @@ const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaN
     class HTMLMediaElement { play() {} }
     class HTMLVideoElement extends HTMLMediaElement {}
     class Element { constructor(style, scrollLeft = 0, scrollWidth = 300) { Object.assign(this, { style, scrollLeft, scrollWidth, clientWidth: 100 }); } }
-    const context = { window, navigator, document, HTMLMediaElement, HTMLVideoElement, EventTarget, Event, Promise, Map, Set, String, TypeError, Object, JSON, setTimeout, Element, getComputedStyle: (n) => ({ overflowX: "visible", overscrollBehaviorX: "auto", direction: "ltr", ...n.style }) };
+    const context = { window, navigator, document, HTMLMediaElement, HTMLVideoElement, addEventListener: window.addEventListener, EventTarget, Event, Promise, Map, Set, String, TypeError, Object, JSON, setTimeout, Element, getComputedStyle: (n) => ({ overflowX: "visible", overscrollBehaviorX: "auto", direction: "ltr", ...n.style }) };
     context.globalThis = window;
     vm.runInNewContext(chromium, context);
     assert.equal(window.webkit, undefined, "no webkit object: sites must not take Chromium for Safari");
@@ -103,6 +107,15 @@ const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaN
     assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "zoom", used: true });
     press("-").defaultPrevented = false;
     assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "zoom", used: false });
+    // Writing not yet sent, so the tab is not put to sleep; a search field does not count, nor a page's made-up typing.
+    const type = (box, isTrusted = true) => inputs.forEach((f) => f({ isTrusted, composedPath: () => [box] }));
+    type({ tagName: "INPUT", isConnected: true, value: "x" }); type({ tagName: "TEXTAREA", isConnected: true, value: "x" }, false);
+    const box = { tagName: "TEXTAREA", isConnected: true, value: "a mail" };
+    type(box);
+    const wrote = JSON.parse(await window.__vegaNotifyNext()).msg;
+    assert.deepEqual([wrote.op, wrote.dirty], ["unsent", true]);
+    box.value = ""; type(box);
+    assert.equal(JSON.parse(await window.__vegaNotifyNext()).msg.dirty, false);
     // A sideways swipe is left for Back and Forward unless the page scrolls that way with it, stops it or keeps such swipes.
     let time = 0;
     const swipe = async (deltaX, more, ...path) => {
@@ -129,15 +142,17 @@ const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaN
     assert.equal(hidden, 0);
     message({ vegaFrame: { op: "print" } });  // Not a frame's to ask for.
     message({ vegaFrame: { op: "zoom", used: true, more: 1 } });
-    assert.equal(hidden, 2);
+    message({ vegaFrame: { op: "unsent", frame: "f", dirty: true, more: 1 } });
+    assert.equal(hidden, 3);
     assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "zoom", used: true });
+    assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "unsent", frame: "f", dirty: true });
     // An iframe gets no bridge, and prints through the page.
     const frame = { isSecureContext: true };
     let printed = 0;
     const up = [], frameKeys = [];
     frame.top = { print() { printed++; }, postMessage: (m) => up.push(m) };
     frame.addEventListener = (type, f) => type === "keydown" && frameKeys.push(f);
-    vm.runInNewContext(chromium, { window: frame, globalThis: frame, navigator, setTimeout, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON });
+    vm.runInNewContext(chromium, { window: frame, globalThis: frame, addEventListener: frame.addEventListener, navigator, setTimeout, EventTarget, Event, Promise, Map, String, TypeError, Object, JSON });
     assert.equal(frame.__vegaNotifyNext, undefined, "no bridge in an iframe");
     frame.print();
     assert.equal(printed, 1);

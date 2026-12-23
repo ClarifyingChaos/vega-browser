@@ -34,6 +34,8 @@ public struct SettingsGeneralTab: View {
     /// Set by the app: "Installed", with Chromium's version once known, or nil when Chromium is not there.
     @MainActor public static var chromiumStatus: () -> String? = { nil }
     /// Set by the app: asks and downloads Chromium if it is not there, then runs the closure.
+    /// The engine setting went back to WebKit.
+    @MainActor public static var leaveChromium: () -> Void = {}
     @MainActor public static var getChromium: (@escaping () -> Void) -> Void = { _ in }
     @State private var chromiumGot = false
 
@@ -107,7 +109,10 @@ public struct SettingsGeneralTab: View {
                         VegaPicker("Load sites in", selection: Binding(
                             get: { settings.chromiumForAllSites },
                             set: { on in
-                                guard on else { return settings.chromiumForAllSites = false }
+                                guard on else {
+                                    settings.chromiumForAllSites = false
+                                    return Self.leaveChromium()
+                                }
                                 Self.getChromium { settings.chromiumForAllSites = true }
                             })) {
                             Text("WebKit").tag(false)

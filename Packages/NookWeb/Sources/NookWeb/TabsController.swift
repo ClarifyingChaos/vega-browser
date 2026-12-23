@@ -567,7 +567,7 @@ public final class TabsController {
     }
 
     /// Every space's data store, made if it does not exist yet. For whole-app cleanup only.
-    var allSpaceProfiles: [Profile] {
+    public var allSpaceProfiles: [Profile] {
         var seen = Set<UUID>()
         return tree.orderedSpaces.compactMap { profile(forSpace: $0.id) }.filter { seen.insert($0.id).inserted }
     }

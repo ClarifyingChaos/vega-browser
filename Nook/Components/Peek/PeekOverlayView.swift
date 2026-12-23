@@ -75,7 +75,7 @@ struct PeekOverlayView: View {
                 TranslationTaskHost(session: page)
 
                 if let webView = page.webView {
-                    PageLoadBar(webView: webView, tint: currentSpaceColor)
+                    PageLoadBar(page: page, webView: webView, tint: currentSpaceColor)
                         .padding(.horizontal, cornerRadius)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .id(page.itemID)

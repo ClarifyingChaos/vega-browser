@@ -22,7 +22,10 @@ struct ChromiumSitesView: View {
                 ForEach(hosts, id: \.self) { host in
                     HStack {
                         Text(host).frame(maxWidth: .infinity, alignment: .leading)
-                        Button("Remove") { SitePreferences.shared.update(host) { $0.chromium = nil } }
+                        Button("Remove") {
+                            SitePreferences.shared.update(host) { $0.chromium = nil }
+                            ChromiumEngine.shared.leaveSites()
+                        }
                     }
                 }
             } header: {

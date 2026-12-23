@@ -874,8 +874,7 @@ extension TabsController {
     /// uploading, unsent writing, tabs marked Keep Loaded and sites allowed to notify.
     public func unloadAllHidden() {
         for page in sessions where !page.isUnloaded && !isOnScreen(page.itemID)
-            && !page.hasPlayingAudio && !page.hasPiPActive && !page.holdsUnsentWork && !staysLoaded(page.itemID) {
-            if let view = page.primaryWebView, view.cameraCaptureState != .none || view.microphoneCaptureState != .none { continue }
+            && !page.hasPlayingAudio && !page.hasPiPActive && !page.isCapturing && !page.holdsUnsentWork && !staysLoaded(page.itemID) {
             page.unload()
         }
     }

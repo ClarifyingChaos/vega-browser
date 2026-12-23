@@ -29,23 +29,11 @@ extension PageSession {
         return scheme == "http" || scheme == "https"
     }
 
-    /// The one entry point for menus and the address bar.
+    /// The one entry point for menus and the address bar. The page knows whether the reader is open: it may have been closed
+    /// there. A page with no article in it stays as it is.
     public func toggleReader() {
-        Task { _ = await callReaderScript(isReaderActive ? "hide()" : "show()") }
-    }
-
-    /// Runs `call` in the main frame's NookReader world, installing the script on first use.
-    /// Returns the script's answer, or nil when it could not run.
-    private func callReaderScript(_ call: String) async -> [String: Any]? {
-        guard canShowReader, let webView = primaryWebView, !Self.readerScript.isEmpty else { return nil }
-        let body = Self.readerScript + "\nreturn window.__nookReader.\(call);"
-        do {
-            let result = try await webView.callAsyncJavaScript(body, arguments: [:], in: nil, contentWorld: Self.readerWorld) as? [String: Any]
-            // A page with no article in it: say so with the page's own title bar, not a dialog.
-            if call.hasPrefix("show"), result?["ok"] as? Bool == false { isReaderActive = false }
-            return result
-        } catch {
-            return nil
-        }
+        guard canShowReader, !Self.readerScript.isEmpty, let page = ShownPage(self, webView: primaryWebView) else { return }
+        let body = Self.readerScript + "\nconst reader = window.__nookReader; reader.active() ? reader.hide() : reader.show(); return reader.active();"
+        Task { isReaderActive = (try? await page.callAsyncJavaScript(body, arguments: [:], in: Self.readerWorld)) as? Bool ?? false }
     }
 }

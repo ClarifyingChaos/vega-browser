@@ -2819,7 +2819,8 @@ if (typeof module === "object") {
   let host = null, prevOverflow = "";
   function loadPrefs() { try { return Object.assign({theme: "auto", size: 19}, JSON.parse(localStorage.getItem(prefsKey) || "{}")); } catch (e) { return {theme: "auto", size: 19}; } }
   function savePrefs(p) { try { localStorage.setItem(prefsKey, JSON.stringify(p)); } catch (e) {} }
-  function post(active) { try { window.webkit.messageHandlers.nookReader.postMessage({active}); } catch (e) {} }
+  // Chromium has no message handlers: Vega's script in the page passes the event on.
+  function post(active) { try { window.webkit.messageHandlers.nookReader.postMessage({active}); } catch (e) { document.dispatchEvent(new Event(active ? "vega-reader-on" : "vega-reader-off")); } }
   const css = `
     :host{all:initial}
     .root{--bg:#ffffff;--fg:#1d1d1f;--mute:#6e6e73;--line:#e5e5ea;--link:#0a64d6;--bar:rgba(255,255,255,.82)}

@@ -28,6 +28,13 @@ extension PageSession {
     private static let switcherSnapshotWidth: CGFloat = 400
 
     func captureSwitcherSnapshot() {
+        if let chromium, !SwitcherPressure.isUnderPressure, chromium.pageView.window != nil {
+            Task { [weak self] in
+                let image = await chromium.picture(of: chromium.pageView.bounds, wholePage: false)?.downscaled(toEdge: Self.switcherSnapshotWidth)
+                if let image, self?.chromium === chromium { self?.switcherSnapshot = image }
+            }
+            return
+        }
         guard !SwitcherPressure.isUnderPressure, let webView, webView.window != nil, webView.bounds.width > 0 else { return }
         let configuration = WKSnapshotConfiguration()
         configuration.snapshotWidth = NSNumber(value: Double(Self.switcherSnapshotWidth))

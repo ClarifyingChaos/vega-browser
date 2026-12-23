@@ -116,8 +116,7 @@ extension TabsController {
             if let split = window.split { ids.formUnion([split.leftItemID, split.rightItemID]) }
         }
         for page in sessions {
-            let capturing = page.primaryWebView.map { $0.cameraCaptureState != .none || $0.microphoneCaptureState != .none } ?? false
-            if page.hasPlayingAudio || page.hasPiPActive || capturing || page.holdsUnsentWork || isOnScreen(page.itemID) { ids.insert(page.itemID) }
+            if page.hasPlayingAudio || page.hasPiPActive || page.isCapturing || page.holdsUnsentWork || isOnScreen(page.itemID) { ids.insert(page.itemID) }
         }
         return ids
     }

@@ -127,6 +127,7 @@ final class ChromiumPageView: NSView {
         if !isShown { freePointer() }
         sendFocus(window?.firstResponder === self)
         page?.send("shown", ["on": isShown])
+        if isShown { page?.session?.resampleBackgroundColor() }  // Not read while it is hidden.
         Task { [page] in await page?.shareCookies() }  // The same site may be open in WebKit, where the person comes from or goes.
     }
     /// Only a page on screen holds focus: the helper keeps a focused one "visible" to its site, and AppKit tells a view

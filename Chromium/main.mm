@@ -173,12 +173,14 @@ struct Tab {
   // page draws no ground of its own, so one that sets no background showed the window's dark one under black text.
   std::string first;
   std::string second;
+  std::string fresh;  // An address that becomes the only page of the tab's history once it is there.
   std::vector<std::string> clears;  // A hidden blank page that only clears these origins' storage, then closes.
   CefRefPtr<CefRegistration> devtools;
   int pressed = 0;
   bool option = false;  // Held at the last click.
   bool pointerLocked = false;  // The page holds the pointer (a game, a remote desktop).
   NSPoint pointer = NSZeroPoint;  // Where it last was, in the page from its top left.
+  std::map<std::string, std::string> passed;  // Sites its load was sent through, by an address of each.
   bool popups = false;  // The site's pop-ups without a click may open (its Pop-ups setting in Vega).  // DevTools' buttons held, for a drag's moves.
 };
 static std::map<std::string, Tab> tabs;
@@ -251,7 +253,13 @@ static void PageMovedIO(int browser, std::string page) {
   auto found = blocking.find(browser);
   if (found != blocking.end()) found->second.page = page;
 }
-static void ForgetBlockingIO(int browser) { blocking.erase(browser); }
+static std::mutex storeLock;
+static std::map<int, bool> notToStore;  // Of the page each browser is loading.
+static void ForgetBlockingIO(int browser) {
+  blocking.erase(browser);
+  std::lock_guard<std::mutex> lock(storeLock);
+  notToStore.erase(browser);
+}
 
 // A page's own hide rules (`site.com##.ad`), as a style in the page; on the UI thread, where the page's DevTools is.
 static void HideOnPage(int browser, std::string css) {
@@ -336,52 +344,84 @@ static void AskHistory(const std::string& id, CefRefPtr<CefBrowser> browser);  /
 
 static NSString* Str(const CefString& s) { return @(s.ToString().c_str()); }
 
+// The page a tab was to start afresh with is there: those before it leave the history.
+static void StartAfresh(Tab& tab, bool there) {
+  if (!there || (tab.second.empty() && tab.fresh.empty())) return;
+  tab.second.clear();
+  tab.fresh.clear();
+  tab.browser->GetHost()->ExecuteDevToolsMethod(0, "Page.resetNavigationHistory", nullptr);
+}
+
 static void State(CefRefPtr<CefBrowser> browser) {
   const std::string id = TabOf(browser);
   if (id.empty() || !tabs[id].first.empty()) return;
   Send(@{@"event": @"state", @"tab": @(id.c_str()), @"url": tabs[id].second.empty() ? Str(browser->GetMainFrame()->GetURL()) : @(tabs[id].second.c_str()),
-         @"loading": @(browser->IsLoading()), @"canGoBack": @(browser->CanGoBack()), @"canGoForward": @(browser->CanGoForward())});
+         @"loading": @(browser->IsLoading())});
+}
+
+// A cookie's own address. Asked for by it, Chromium gives the ordinary cookies only: all of them at once would bring those
+// it keeps apart for one site too (partitioned), with nothing to tell them by, and Vega would double them.
+static std::string CookieAddress(NSString* domain, NSString* path) {
+  NSString* host = [domain hasPrefix:@"."] ? [domain substringFromIndex:1] : domain;
+  return [NSString stringWithFormat:@"https://%@%@", host, path.length ? path : @"/"].UTF8String;
+}
+static NSString* CookieName(const CefCookie& c) {
+  return [@[Str(CefString(&c.name)), Str(CefString(&c.domain)).lowercaseString, Str(CefString(&c.path))] componentsJoinedByString:@"\n"];
 }
 
 // A page's cookies after it loads go back to Vega, for WebKit: a sign-in made in Chromium is then the one every new
 // Chromium tab copies in, not WebKit's older cookie.
 // The whole site's, as a sign-in leaves cookies on a host it only passed through (accounts.google.com). Matched here on
 // the last two labels, which is loose (co.uk); Vega keeps only the page's own site.
-// An empty list is news too (signed out). Vega tells what changed.
+// An empty list is news too (signed out). Vega tells what changed. First every address the site has a cookie for, then the
+// ordinary cookies of each.
 class CookieRead : public CefCookieVisitor {
  public:
-  CookieRead(std::string tab, NSString* site, NSString* when) : tab_(std::move(tab)), site_([@"." stringByAppendingString:site]), when_(when) {}
+  CookieRead(CefRefPtr<CefCookieManager> manager, NSDictionary* message, NSString* site)
+      : manager_(manager), message_(message), site_([@"." stringByAppendingString:site]) {}
   ~CookieRead() override {
-    NSArray* found = found_;
-    std::string tab = tab_;
-    if (read) CefPostTask(TID_UI, base::BindOnce([](std::string id, NSArray* list, NSString* when) {
-      Send(@{@"event": @"cookies", @"tab": @(id.c_str()), @"cookies": list, @"whole": @YES, when: @YES});
-    }, tab, found, when_));
+    if (!read) return;
+    if (!manager_) {
+      NSMutableDictionary* message = [message_ mutableCopy];
+      message[@"cookies"] = found_.allValues;
+      CefPostTask(TID_UI, base::BindOnce([](NSDictionary* m) { Send(m); }, message));
+      return;
+    }
+    CefPostTask(TID_UI, base::BindOnce([](CefRefPtr<CefCookieManager> manager, NSDictionary* message, NSString* site, std::set<std::string> addresses) {
+      CefRefPtr<CookieRead> ordinary = new CookieRead(nullptr, message, site);
+      for (auto& address : addresses) if (!manager->VisitUrlCookies(address, true, ordinary)) ordinary->read = false;
+    }, manager_, message_, [site_ substringFromIndex:1], addresses_));
   }
   bool Visit(const CefCookie& c, int, int, bool&) override {
     if (![[@"." stringByAppendingString:Str(CefString(&c.domain))] hasSuffix:site_]) return true;
+    if (manager_) { addresses_.insert(CookieAddress(Str(CefString(&c.domain)), Str(CefString(&c.path)))); return true; }
     double expires = 0;
     if (c.has_expires) { CefTime time; if (cef_time_from_basetime(c.expires, &time)) expires = time.GetDoubleT(); }
-    [found_ addObject:@{@"name": Str(CefString(&c.name)), @"value": Str(CefString(&c.value)), @"domain": Str(CefString(&c.domain)),
+    found_[CookieName(c)] = @{@"name": Str(CefString(&c.name)), @"value": Str(CefString(&c.value)), @"domain": Str(CefString(&c.domain)),
                         @"path": Str(CefString(&c.path)), @"secure": @(c.secure != 0), @"httpOnly": @(c.httponly != 0), @"expires": @(expires),
-                        @"sameSite": c.same_site == CEF_COOKIE_SAME_SITE_STRICT_MODE ? @"strict" : c.same_site == CEF_COOKIE_SAME_SITE_LAX_MODE ? @"lax" : @""}];
+                        @"sameSite": c.same_site == CEF_COOKIE_SAME_SITE_STRICT_MODE ? @"strict" : c.same_site == CEF_COOKIE_SAME_SITE_LAX_MODE ? @"lax" : @""};
     return true;
   }
   bool read = true;  // Not when the cookies could not be read, which is not "none".
  private:
-  std::string tab_;
+  CefRefPtr<CefCookieManager> manager_;  // Set while the addresses are collected.
+  NSDictionary* message_;
   NSString* site_;
-  NSString* when_;
-  NSMutableArray* found_ = [NSMutableArray array];
+  std::set<std::string> addresses_;
+  NSMutableDictionary* found_ = [NSMutableDictionary dictionary];
   IMPLEMENT_REFCOUNTING(CookieRead);
 };
-// `when`: "first" (before the tab's first page, so Vega knows what Chromium took), "loaded" (a page did) or "asked".
+static NSString* SiteOf(NSString* host) {
+  NSArray<NSString*>* labels = [host.lowercaseString componentsSeparatedByString:@"."];
+  return [[labels subarrayWithRange:NSMakeRange(labels.count - MIN(labels.count, 2u), MIN(labels.count, 2u))] componentsJoinedByString:@"."];
+}
+// `when`: "first" (before the tab's first page, so Vega knows what Chromium took), "loaded" (a page did), "asked", or
+// "passed" (a site the page was sent through).
 static void ReadCookies(const std::string& id, CefRefPtr<CefRequestContext> context, const std::string& url, NSString* when) {
-  NSArray<NSString*>* host = [[NSURL URLWithString:@(url.c_str())].host.lowercaseString componentsSeparatedByString:@"."];
-  if (!host.count) return;
-  NSString* site = [[host subarrayWithRange:NSMakeRange(host.count - MIN(host.count, 2u), MIN(host.count, 2u))] componentsJoinedByString:@"."];
-  CefRefPtr<CookieRead> visitor = new CookieRead(id, site, when);
+  NSString* host = [NSURL URLWithString:@(url.c_str())].host.lowercaseString;
+  if (!host.length) return;
   auto manager = context->GetCookieManager(nullptr);
+  CefRefPtr<CookieRead> visitor = new CookieRead(manager, @{@"event": @"cookies", @"tab": @(id.c_str()), @"host": host, @"whole": @YES, when: @YES}, SiteOf(host));
   visitor->read = manager && manager->VisitAllCookies(visitor);
 }
 
@@ -547,6 +587,20 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     return blocker && nook_adblock_engine_matches(blocker, request->GetURL().ToString().c_str(), found->second.page.c_str(), RequestType(type))
                ? RV_CANCEL : RV_CONTINUE;
   }
+  // Whether a page asked browsers to keep nothing of it: its text then stays out of history search, as for WebKit.
+  bool OnResourceResponse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame>, CefRefPtr<CefRequest> request, CefRefPtr<CefResponse> response) override {
+    if (browser && request->GetResourceType() == RT_MAIN_FRAME) {
+      std::lock_guard<std::mutex> lock(storeLock);
+      notToStore[browser->GetIdentifier()] = [Str(response->GetHeaderByName("Cache-Control")).lowercaseString containsString:@"no-store"];
+    }
+    return false;
+  }
+  static bool NotToStore(int browser) {
+    std::lock_guard<std::mutex> lock(storeLock);
+    // Taken once: a page from memory (Back) has no answer of its own, and what is not known is kept out.
+    auto answer = notToStore.extract(browser);
+    return answer.empty() || answer.mapped();
+  }
   // Vega lists a download and picks its file, as for WebKit's (its folder, name rules, Ask each time, quarantine).
   CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
   // Option-click is Vega's preview; Chrome would save the link.
@@ -655,8 +709,8 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
   void OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, TransitionType) override {
     const std::string id = TabOf(browser);
     if (id.empty() || !frame->IsMain() || !tabs[id].first.empty()) return;
-    if (!std::exchange(tabs[id].second, "").empty()) browser->GetHost()->ExecuteDevToolsMethod(0, "Page.resetNavigationHistory", nullptr);
-    Send(@{@"event": @"commit", @"tab": @(id.c_str()), @"url": Str(frame->GetURL())});
+    StartAfresh(tabs[id], true);
+    Send(@{@"event": @"commit", @"tab": @(id.c_str()), @"url": Str(frame->GetURL()), @"noStore": @(NotToStore(browser->GetIdentifier()))});
     CefPostTask(TID_IO, base::BindOnce(&PageMovedIO, browser->GetIdentifier(), frame->GetURL().ToString()));
     CefPostTask(TID_IO, base::BindOnce(&CosmeticIO, browser->GetIdentifier(), frame->GetURL().ToString()));
     Saw(tabs[id].profile, Str(frame->GetURL()));
@@ -666,6 +720,7 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     const std::string id = TabOf(browser);
     if (External(id, browser, frame, request, gesture)) return true;
     if (!id.empty() && frame->IsMain()) {
+      if ([Str(request->GetURL()) hasPrefix:@"http"]) tabs[id].passed[SiteOf([NSURL URLWithString:Str(request->GetURL())].host ?: @"").UTF8String] = request->GetURL().ToString();
       Unblock(browser->GetHost()->GetRequestContext(), request->GetURL().ToString());
       PageScriptlets(id, tabs[id].blocking ? Scriptlets(request->GetURL().ToString(), tabs[id].blocker) : nil);
     }
@@ -747,7 +802,12 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
   void OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, const CefString&) override {
     if (!frame->IsMain()) return;
     State(browser);
-    AskHistory(TabOf(browser), browser);
+    const std::string id = TabOf(browser);
+    if (!id.empty()) StartAfresh(tabs[id], !tabs[id].fresh.empty() && frame->GetURL() == tabs[id].fresh);  // An address in the same page starts no load.
+    AskHistory(id, browser);
+  }
+  void OnMediaAccessChange(CefRefPtr<CefBrowser> browser, bool video, bool audio) override {
+    if (const std::string id = TabOf(browser); !id.empty()) Send(@{@"event": @"capturing", @"tab": @(id.c_str()), @"on": @(video || audio)});
   }
   void OnLoadingProgressChange(CefRefPtr<CefBrowser> browser, double progress) override {
     if (const std::string id = TabOf(browser); !id.empty()) Send(@{@"event": @"progress", @"tab": @(id.c_str()), @"value": @(progress)});
@@ -756,13 +816,20 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     State(browser);
     const std::string id = TabOf(browser);
     if (loading || id.empty()) return;
-    AskHistory(id, browser);
     if (std::string first = std::exchange(tabs[id].first, ""); !first.empty()) {
       tabs[id].second = first;
       return browser->GetMainFrame()->LoadURL(first);
     }
+    // Still set: the page failed, which starts no load. Back would lead to the throwaway one.
+    const std::string at = browser->GetMainFrame()->GetURL();
+    StartAfresh(tabs[id], !tabs[id].second.empty() || at == tabs[id].fresh || at.rfind("chrome-error:", 0) == 0);
+    AskHistory(id, browser);
     if (id.rfind("extensions-", 0) == 0) return ExtensionsReady(id, browser);
-    ReadCookies(id, browser->GetHost()->GetRequestContext(), browser->GetMainFrame()->GetURL().ToString(), @"loaded");
+    const std::string here = browser->GetMainFrame()->GetURL().ToString();
+    auto passed = std::exchange(tabs[id].passed, {});
+    passed.erase(SiteOf([NSURL URLWithString:@(here.c_str())].host ?: @"").UTF8String);
+    for (auto& [site, address] : passed) ReadCookies(id, browser->GetHost()->GetRequestContext(), address, @"passed");
+    ReadCookies(id, browser->GetHost()->GetRequestContext(), here, @"loaded");
   }
   // A pop-up a click opens is Chromium's, so it keeps its opener (sign-in windows); PageView puts it in a tab of Vega's.
   // One the page opens on its own is refused, as Vega's WebKit blocks it.
@@ -1690,7 +1757,13 @@ static void TakeCookies(CefRefPtr<CefRequestContext> context, NSDictionary* m, s
   NSArray* gone = [m[@"gone"] isKindOfClass:NSArray.class] ? m[@"gone"] : @[];
   auto copy = [context, cookies, then] { CopyCookies(context, cookies, then); };
   auto manager = context->GetCookieManager(nullptr);
-  if (gone.count && manager) manager->VisitAllCookies(new CookieDrop(gone, copy)); else copy();
+  std::set<std::string> addresses;
+  for (NSDictionary* c in gone)
+    if ([c isKindOfClass:NSDictionary.class] && [c[@"domain"] isKindOfClass:NSString.class] && [c[@"path"] isKindOfClass:NSString.class])
+      addresses.insert(CookieAddress(c[@"domain"], c[@"path"]));
+  if (addresses.empty() || !manager) return copy();
+  CefRefPtr<CookieDrop> drop = new CookieDrop(gone, copy);  // Goes, and then copies, with the last address.
+  for (auto& address : addresses) manager->VisitUrlCookies(address, true, drop);
 }
 
 // A scroll goes to the page's own view as the Mac's event, whole (after Yab's wheel_event.h): Chromium then reads its
@@ -2138,6 +2211,7 @@ static void Command(NSDictionary* m) {
   auto browser = t->second.browser;
   auto host = browser->GetHost();
   if ([method isEqualToString:@"navigate"] && url && Web(url)) {
+    t->second.fresh = [m[@"fresh"] boolValue] ? url.UTF8String : "";
     if (!t->second.first.empty()) t->second.first = url.UTF8String; else browser->GetMainFrame()->LoadURL(url.UTF8String);
   }
   else if ([method isEqualToString:@"back"]) browser->GoBack();
@@ -2259,6 +2333,12 @@ static void Command(NSDictionary* m) {
                     [[NSString alloc] initWithData:value encoding:NSUTF8StringEncoding]];
     }
     if (![expression isKindOfClass:NSString.class]) return;
+    if ([m[@"frames"] isEqual:@YES]) {
+      std::vector<CefString> frames;
+      browser->GetFrameIdentifiers(frames);
+      for (auto& frame : frames) if (auto found = browser->GetFrameByIdentifier(frame)) found->ExecuteJavaScript(expression.UTF8String, "", 0);
+      return;
+    }
     auto e = CefDictionaryValue::Create();
     e->SetString("expression", expression.UTF8String);
     if ([m[@"gesture"] isEqual:@YES]) e->SetBool("userGesture", true);  // The person left the tab: its call may open a window.

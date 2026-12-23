@@ -500,6 +500,7 @@ class BrowserManager: ObservableObject {
             guard ChromiumEngine.shared.isAvailable else { return nil }
             return ChromiumEngine.shared.version.map { "Installed · " + $0.split(separator: ".").prefix(2).joined(separator: ".") } ?? "Installed"
         }
+        SettingsGeneralTab.leaveChromium = { ChromiumEngine.shared.leaveSites() }
         SettingsGeneralTab.getChromium = { ChromiumDownload.shared.get(over: nil, then: $0) }
         ChromiumEngine.shared.savedZoom = { [weak self] in self?.zoomManager.savedZoom(for: $0, isPrivate: $1) ?? 1 }
         ChromiumEngine.shared.openInNewWindow = { [weak self] url, session, incognito in

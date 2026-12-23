@@ -11,6 +11,7 @@ import PDFKit
 import NookBlocker
 import NookWeb
 import OSLog
+import SQLite3
 import WebKit
 
 @MainActor
@@ -39,6 +40,9 @@ final class ChromiumEngine {
     /// Each profile's cookies, as WebKit and Chromium last shared them.
     fileprivate var shared: [UUID: ChromiumCookies] = [:]
     private var savedShared: [UUID: Set<[String]>] = [:]
+    /// Profiles whose doubled cookies (ChromiumCookies.doubles) are still to clear, each with the site they are of ("": every).
+    private var doubled: [UUID: String] = [:]
+    private var repaired: [UUID: Date] = [:]
     private var sharingWhileOpen: Task<Void, Never>?
     private var forgetting: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextForget = 0
@@ -66,7 +70,16 @@ final class ChromiumEngine {
     var savedZoom: ((String?, _ isPrivate: Bool) -> Double)?
 
     func install(tabs: TabsController) {
+        ChromiumDownload.shared.useWaiting()
         ChromiumDownload.shared.update()
+        // The next turn: the spaces are there then.
+        Task { [weak self, weak tabs] in
+            guard let self, let tabs, holdsDoubles else { return }
+            for profile in tabs.allSpaceProfiles { await webKitCookies(profile.dataStore.httpCookieStore, profile.id) }
+        }
+        PageSession.googleRefusedCookies = { [weak self, weak tabs] session, asked in
+            if let profile = tabs?.profile(for: session) { self?.repairGoogle(session, profile, asked) }
+        }
         TabsController.forgetInChromium = { [weak self] in await self?.forget(sites: $0) }
         TabsController.dropInChromium = { [weak self] in await self?.forget(sites: nil, profile: $0) }
         TabsController.dropPrivateInChromium = { [weak self] id in
@@ -98,17 +111,45 @@ final class ChromiumEngine {
     }
 
     private func sharedFile(_ profile: UUID) -> URL {
-        dataRoot.appendingPathComponent("profile-" + profile.uuidString).appendingPathComponent("vega-cookies.json")
+        dataRoot.appendingPathComponent("profile-" + profile.uuidString).appendingPathComponent("vega-shared.json")
+    }
+    /// The same from before 1.9.22. A profile that has no newer one may hold Vega Chromium 1's doubles.
+    private func oldSharedFile(_ profile: UUID) -> URL { sharedFile(profile).deletingLastPathComponent().appendingPathComponent("vega-cookies.json") }
+    /// Whether a profile on disk is still to be cleared of Vega Chromium 1's doubles.
+    private var holdsDoubles: Bool {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: dataRoot, includingPropertiesForKeys: nil)) ?? []
+        return folders.contains { $0.lastPathComponent.hasPrefix("profile-") && !FileManager.default.fileExists(atPath: $0.appendingPathComponent("vega-shared.json").path) }
     }
     private func loadShared(_ profile: UUID) {
         guard shared[profile] == nil else { return }
-        let saved = (try? Data(contentsOf: sharedFile(profile))).flatMap { try? JSONDecoder().decode([[String]].self, from: $0) }
+        let file = sharedFile(profile), new = FileManager.default.fileExists(atPath: file.path)
+        if !new, FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path) { doubled[profile] = "" }
+        let saved = (try? Data(contentsOf: new ? file : oldSharedFile(profile))).flatMap { try? JSONDecoder().decode([[String]].self, from: $0) }
         shared[profile] = saved.map(ChromiumCookies.init(saved:)) ?? ChromiumCookies()
+    }
+    /// The cookies Chromium keeps for a site apart from other sites' use of it, from its file (its interface does not tell), and
+    /// those it has an ordinary one beside: YouTube gives WebKit ordinary ones, and before Vega Chromium 7 partitioned ones went
+    /// to WebKit and came back so. Chromium writes the file within half a minute and keeps it locked, hence `immutable`.
+    private func ownPartitioned(_ profile: UUID) -> (all: Set<ChromiumCookies.Key>, doubled: Set<ChromiumCookies.Key>) {
+        var database: OpaquePointer?, rows: OpaquePointer?
+        defer { sqlite3_finalize(rows); sqlite3_close(database) }
+        let file = sharedFile(profile).deletingLastPathComponent().appendingPathComponent("Cookies")
+        guard FileManager.default.fileExists(atPath: file.path), sqlite3_open_v2(file.absoluteString + "?immutable=1", &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK,
+              sqlite3_prepare_v2(database, "SELECT name, host_key, path, top_frame_site_key FROM cookies", -1, &rows, nil) == SQLITE_OK
+        else { return ([], []) }
+        var own: Set<ChromiumCookies.Key> = [], ordinary = own
+        while sqlite3_step(rows) == SQLITE_ROW {
+            let row = (0..<4).map { sqlite3_column_text(rows, $0).map { String(cString: $0) } ?? "" }
+            let key = ChromiumCookies.Key(name: row[0], domain: row[1].lowercased(), path: row[2])
+            if row[3].isEmpty { ordinary.insert(key) } else if ChromiumCookies.own(row[1], partition: row[3]) { own.insert(key) }
+        }
+        return (own, own.intersection(ordinary))
     }
     /// Kept beside the profile's own cookies, and gone with them. A private window has no folder, so nothing is kept.
     fileprivate func saveShared(_ profile: UUID) {
-        guard let saved = shared[profile]?.saved, Set(saved) != savedShared[profile], FileManager.default.fileExists(atPath: sharedFile(profile).deletingLastPathComponent().path) else { return }
+        guard doubled[profile] == nil, let saved = shared[profile]?.saved, Set(saved) != savedShared[profile], FileManager.default.fileExists(atPath: sharedFile(profile).deletingLastPathComponent().path) else { return }
         try? JSONEncoder().encode(saved).write(to: sharedFile(profile), options: .atomic)
+        try? FileManager.default.removeItem(at: oldSharedFile(profile))
         savedShared[profile] = Set(saved)
     }
 
@@ -120,20 +161,69 @@ final class ChromiumEngine {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 guard let self, !Task.isCancelled else { return }
-                var asked: Set<String> = []
-                for page in self.pages.values.compactMap(\.page) {
-                    guard let host = page.session?.url.host?.lowercased(),
-                          asked.insert("\(page.profile) \(PublicSuffixList.shared.registrable(host))").inserted else { continue }
-                    await page.shareCookies()
-                }
+                await self.shareOpen()
             }
+        }
+    }
+    private func shareOpen() async {
+        var asked: Set<String> = []
+        for page in pages.values.compactMap(\.page) {
+            guard let host = page.session?.url.host?.lowercased(),
+                  asked.insert("\(page.profile) \(PublicSuffixList.shared.registrable(host))").inserted else { continue }
+            await page.shareCookies()
+        }
+    }
+    /// A site or every site was set back to WebKit: its open pages go there too. Not a call or unsent writing, which would be lost.
+    func leaveSites() {
+        for session in pages.values.compactMap({ $0.page?.session }) where !session.isCapturing && !session.holdsUnsentWork {
+            guard let host = session.url.host, !(SitePreferences.shared.prefs(for: host).chromium ?? forAllSites()) else { continue }
+            session.leaveChromium()
+        }
+    }
+
+    /// Every cookie in WebKit that Chromium may have too, once the doubled ones are gone from it.
+    @discardableResult
+    fileprivate func webKitCookies(_ store: WKHTTPCookieStore, _ profile: UUID) async -> [HTTPCookie] {
+        loadShared(profile)
+        var all: [HTTPCookie] = [], doubles: Set<ChromiumCookies.Key> = []
+        for cookie in await store.allCookies() {
+            guard let site = ChromiumCookies.partition(cookie) else { all.append(cookie); continue }
+            if ChromiumCookies.own(cookie.domain, partition: site) { doubles.insert(.init(cookie)) }
+        }
+        if let site = doubled[profile] { doubles.formUnion(ChromiumCookies.doubles(of: all, in: site)) }
+        for cookie in all where doubles.contains(.init(cookie)) { await store.deleteCookie(cookie) }
+        return all.filter { !doubles.contains(.init($0)) }
+    }
+
+    /// Google's cookie error page took the place of `asked`: the doubles go from both engines, and the page is asked for
+    /// again. Once in ten minutes, so an error with another cause stays on screen.
+    private func repairGoogle(_ session: PageSession, _ profile: Profile, _ asked: URL) {
+        guard repaired[profile.id].map({ $0.timeIntervalSinceNow < -600 }) ?? true else { return }
+        repaired[profile.id] = Date()
+        let store = profile.dataStore.httpCookieStore
+        Task { [weak self, weak session] in
+            // Chromium's newest first: its own cookie tells which one is the double.
+            await (session?.chromium as? ChromiumTabPage)?.shareCookies()
+            guard let self else { return }
+            loadShared(profile.id)
+            if doubled[profile.id] == nil { doubled[profile.id] = "google.com" }
+            await webKitCookies(store, profile.id)
+            await (session?.chromium as? ChromiumTabPage)?.shareCookies()
+            log.notice("Google's cookie error: cookies repaired, page asked for again")
+            // Opened by its own address, there is no page to go back to but the sign-in.
+            session?.load(PageSession.isGoogleCookieError(asked) ? URL(string: "https://accounts.google.com/")! : asked)
         }
     }
 
     /// What Chromium's copy of a profile needs to match `webKit`, every cookie there.
     fileprivate func changes(_ webKit: [HTTPCookie], _ profile: UUID) -> [String: Any] {
         loadShared(profile)
-        let (new, gone) = shared[profile, default: ChromiumCookies()].toChromium(webKit)
+        let doubles = doubled.removeValue(forKey: profile).map { ChromiumCookies.doubles(of: webKit, in: $0) } ?? []
+        let own = ownPartitioned(profile)
+        shared[profile, default: ChromiumCookies()].drop(doubles)
+        shared[profile]?.keepApart(own.all)
+        var (new, gone) = shared[profile, default: ChromiumCookies()].toChromium(webKit)
+        for key in doubles.union(own.doubled) { gone[key] = "" }
         return ["cookies": new.map {
             ["name": $0.name, "value": $0.value, "domain": $0.domain, "path": $0.path, "secure": $0.isSecure,
              "httpOnly": $0.isHTTPOnly, "expires": $0.expiresDate?.timeIntervalSince1970 ?? 0,
@@ -411,6 +501,8 @@ final class ChromiumEngine {
 class ChromiumTabPage: ChromiumPage {
     let id: String
     let profile: UUID
+    /// What was asked for when Google's cookie error page came instead.
+    private var refused: URL?
     private let cookies: WKHTTPCookieStore
     private(set) weak var session: PageSession?
     private weak var engine: ChromiumEngine?
@@ -429,6 +521,8 @@ class ChromiumTabPage: ChromiumPage {
     private var scripts: [Int: CheckedContinuation<Any?, Never>] = [:]
     /// Camera and microphone the person allowed on this page, until it navigates.
     private var captureGrants: Set<String> = []
+    /// The page has the camera or microphone now.
+    private(set) var isCapturing = false
     private var nextScript = 0
     /// Sign-in prompts per site in this load, so a refused login asks again rather than resending a saved one.
     private var authTries: [String: Int] = [:]
@@ -473,9 +567,9 @@ class ChromiumTabPage: ChromiumPage {
         if let shown { self.shown = nil; if shown == url { return } }
         guard created else {
             created = true
-            cookies.getAllCookies { [weak self] all in
-                guard let self, self.created else { return }
-                self.engine?.add(self, url: url, size: self.view.bounds.size, cookies: all)
+            Task { [weak self, cookies, profile, weak engine] in
+                guard let all = await engine?.webKitCookies(cookies, profile), let self, self.created else { return }
+                engine?.add(self, url: url, size: self.view.bounds.size, cookies: all)
             }
             return
         }
@@ -490,7 +584,11 @@ class ChromiumTabPage: ChromiumPage {
     }
     func goBack() { send("back") }
     func goForward() { send("forward") }
-    func go(to page: PageSession.ChromiumHistoryPage) { send("historyPage", ["id": page.id]) }
+    func go(to page: ChromiumHistory.Page) { send("historyPage", ["id": page.id]) }
+    func startAfresh(at url: URL) {
+        sendBlocking(url.host)
+        send("navigate", ["url": url.absoluteString, "fresh": true])
+    }
     func reload() {
         // After the helper ended, reload opens the page again in a new helper.
         guard created else { return session.map { load($0.url) } ?? () }
@@ -572,6 +670,7 @@ class ChromiumTabPage: ChromiumPage {
     }
 
     func runInPage(_ expression: String) { send("pageScript", ["expression": expression]) }
+    func pauseMedia() { send("pageScript", ["expression": "document.querySelectorAll('video, audio').forEach(m => m.pause())", "frames": true]) }
 
     func offersCallWindow() async -> Bool {
         await evaluate("!document.dispatchEvent(new Event('vega-call-window', { cancelable: true }))", world: "vega-call") as? Bool ?? false
@@ -603,8 +702,7 @@ class ChromiumTabPage: ChromiumPage {
     /// hours. Before its first load there is nothing to add to what it was made with.
     func shareCookies() async {
         guard loaded else { return }
-        let all = await cookies.allCookies()
-        guard loaded, let engine else { return }
+        guard let all = await engine?.webKitCookies(cookies, profile), loaded, let engine else { return }
         send("cookies", engine.changes(all, profile))
         let ask = UUID()
         await withCheckedContinuation { done in
@@ -639,9 +737,11 @@ class ChromiumTabPage: ChromiumPage {
         case "dragAnswer":
             view.dragAnswer = NSDragOperation(rawValue: message["operation"] as? UInt ?? 0)
         case "title":
-            if let title = message["title"] as? String { session.title = title }
+            if let title = message["title"] as? String { session.chromiumTitled(title) }
         case "state":
             if let address = message["url"] as? String, let url = URL(string: address), url != session.url {
+                // Asked for again once this page's own cookies are read ("cookies").
+                if PageSession.isGoogleCookieError(url) { refused = session.url }
                 session.url = url
                 session.chromiumCommitted()
                 view.swipeSettled()
@@ -650,16 +750,13 @@ class ChromiumTabPage: ChromiumPage {
             if loading { offerCandidate() } else { authTries = [:] }
             if !loading, session.loadingState == .didStartProvisionalNavigation { session.chromiumLoadFinished() }
             session.loadingState = loading ? .didStartProvisionalNavigation : .didFinish
-            session.canGoBack = message["canGoBack"] as? Bool ?? false
-            session.canGoForward = message["canGoForward"] as? Bool ?? false
         case "progress":
             session.chromiumProgress = message["value"] as? Double ?? 0
         case "history":
-            guard let pages = message["pages"] as? [[String: Any]], let current = message["current"] as? Int, pages.indices.contains(current) else { return }
-            let all = pages.map { page in
-                PageSession.ChromiumHistoryPage(id: page["id"] as? Int ?? 0, url: (page["url"] as? String).flatMap(URL.init), title: page["title"] as? String ?? "")
-            }
-            session.chromiumHistory = (all[..<current].reversed(), Array(all[(current + 1)...]))
+            guard let pages = message["pages"] as? [[String: Any]], let current = message["current"] as? Int else { return }
+            session.chromiumMoved(pages.map { page in
+                ChromiumHistory.Page(id: page["id"] as? Int ?? 0, url: (page["url"] as? String).flatMap(URL.init), title: page["title"] as? String ?? "")
+            }, current: current)
         case "popup":
             // Every new tab or window a Chromium page opens is Vega's (owner, 2026-12-16), in WebKit or Chromium by its site.
             // shortcut: a scripted pop-up opens as a tab, without its opener; adopting Chromium's own is step (d).
@@ -671,8 +768,9 @@ class ChromiumTabPage: ChromiumPage {
             else { session.openInNewTab(url, foreground: message["background"] as? Bool != true) }
         case "cookies":
             // The loaded page's site's cookies come back for WebKit, so sign-ins go both ways and the newest is the one shared.
-            if message["first"] == nil { loaded = true }
-            guard let host = session.url.host?.lowercased(), let list = message["cookies"] as? [[String: Any]] else { return }
+            // "passed": of a site a sign-in went through on its way here (YouTube, on the way to Gmail).
+            if message["first"] == nil, message["passed"] == nil { loaded = true }
+            guard let host = message["host"] as? String ?? session.url.host?.lowercased(), let list = message["cookies"] as? [[String: Any]] else { return }
             let site = PublicSuffixList.shared.registrable(host)
             let ours = { (domain: String) in
                 let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
@@ -698,9 +796,12 @@ class ChromiumTabPage: ChromiumPage {
                 for cookie in new { await cookies.setCookie(cookie) }
                 // An older helper leaves out the site's other hosts, which are then not gone.
                 for cookie in message["whole"] as? Bool == true && !gone.isEmpty ? await cookies.allCookies() : []
-                    where gone[.init(cookie)] == cookie.value { await cookies.deleteCookie(cookie) }
-                if !new.isEmpty { engine?.shared[profile]?.confirm(await cookies.allCookies()) }
+                    where gone[.init(cookie)] == cookie.value && ChromiumCookies.partition(cookie) == nil { await cookies.deleteCookie(cookie) }
+                if !new.isEmpty { engine?.shared[profile]?.confirm(await cookies.allCookies().filter { ChromiumCookies.partition($0) == nil }) }
                 engine?.saveShared(profile)
+                if message["first"] == nil, message["passed"] == nil, let session = self.session, PageSession.isGoogleCookieError(session.url) {
+                    PageSession.googleRefusedCookies?(session, refused ?? session.url)
+                }
                 if message["asked"] as? Bool == true { self.sharedCookies() }
             }
         case "menu":
@@ -714,6 +815,8 @@ class ChromiumTabPage: ChromiumPage {
             signIn(message)
         case "capture":
             capture(message)
+        case "capturing":
+            isCapturing = message["on"] as? Bool == true
         case "grant":
             grant(message)
         case "external":
@@ -754,7 +857,8 @@ class ChromiumTabPage: ChromiumPage {
         case "commit":
             // Chromium's own error page loading is not a new page: Vega's stays over it.
             guard let address = message["url"] as? String, !address.hasPrefix("chrome-error:") else { break }
-            session.chromiumLoadStarted()
+            session.chromiumLoadStarted(notToStore: message["noStore"] as? Bool ?? true)
+            isCapturing = false
             sendBlocking(URL(string: address)?.host)
             captureGrants = []
             // Vega's level for the site: Chromium's own per-site zoom would differ.
@@ -798,6 +902,14 @@ class ChromiumTabPage: ChromiumPage {
                 send("notifyReply", ["id": id, "value": NSNull()])
                 return session.chromiumMedia(playing: body["playing"] as? Bool == true, sound: body["sound"] as? Bool == true,
                                              video: body["video"] as? Bool == true, picture: body["picture"] as? Bool == true)
+            }
+            if body["op"] as? String == "reader" {
+                send("notifyReply", ["id": id, "value": NSNull()])
+                return session.chromiumReader(open: body["on"] as? Bool == true)
+            }
+            if body["op"] as? String == "unsent" {
+                send("notifyReply", ["id": id, "value": NSNull()])
+                return session.chromiumUnsent(in: body["frame"] as? String ?? "", body["dirty"] as? Bool == true)
             }
             if body["op"] as? String == "zoom" {
                 send("notifyReply", ["id": id, "value": NSNull()])
@@ -1125,6 +1237,7 @@ class ChromiumTabPage: ChromiumPage {
 
     func helperEnded() {
         created = false
+        session?.chromiumHistory.close()
         loaded = false
         sharedCookies()
         finishScripts()

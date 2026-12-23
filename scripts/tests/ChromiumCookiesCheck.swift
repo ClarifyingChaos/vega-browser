@@ -10,8 +10,10 @@
 
 import Foundation
 
-func cookie(_ name: String, _ value: String, _ domain: String) -> HTTPCookie {
-    HTTPCookie(properties: [.name: name, .value: value, .domain: domain, .path: "/"])!
+func cookie(_ name: String, _ value: String, _ domain: String, days: Double? = nil) -> HTTPCookie {
+    var properties: [HTTPCookiePropertyKey: Any] = [.name: name, .value: value, .domain: domain, .path: "/"]
+    properties[.expires] = days.map { Date.now + $0 * 86_400 }
+    return HTTPCookie(properties: properties)!
 }
 
 @main
@@ -94,6 +96,60 @@ struct ChromiumCookiesCheck {
         // Still signed in there: sent again, as only the name was kept.
         c = ChromiumCookies(saved: [[ "SID", ".google.com", "/"]])
         precondition(c.toChromium([sid]).set.count == 1 && c.toChromium([sid]).drop.isEmpty)
+        // Vega Chromium 1's doubles: the host's own cookie again with a dot. The second goes from both, whatever its value;
+        // the site's own and a dotted one alone stay.
+        let double = cookie("LSID", "old", ".accounts.google.com"), all = [sid, lsid, double, other]
+        let doubles = ChromiumCookies.doubles(of: all)
+        precondition(doubles.contains(.init(double)) && !doubles.contains(.init(sid)) && !doubles.contains(.init(lsid)))
+        precondition(!ChromiumCookies.doubles(of: all, in: "example.com").contains(.init(double)))
+        c = ChromiumCookies(saved: [["LSID", ".accounts.google.com", "/"], ["LSID", "accounts.google.com", "/"]])
+        c.drop(doubles)
+        precondition(c.toChromium([sid, lsid, other]).set.count == 3)
+        // Chromium's report from before the drop does not bring it back to WebKit.
+        precondition(c.toWebKit([sid, lsid, double], ours: google).set.isEmpty)
+        // A visit renews a sign-in: the same value, kept longer. It goes to the other engine once, either way.
+        let (week, month) = (cookie("SID", "1", ".google.com", days: 7), cookie("SID", "1", ".google.com", days: 30))
+        c = ChromiumCookies()
+        _ = c.toChromium([week]); precondition(c.toWebKit([month], ours: google).set == [month])
+        precondition(c.toWebKit([month], ours: google).set.isEmpty && c.toChromium([month]).set.isEmpty)
+        c = ChromiumCookies()
+        _ = c.toChromium([week]); _ = c.toWebKit([week], ours: google)
+        precondition(c.toChromium([month]).set == [month] && c.toChromium([month]).set.isEmpty)
+        // Never shortened, and one kept for years is not sent again and again as Chromium caps it at 400 days.
+        precondition(c.toWebKit([week], ours: google).set.isEmpty)
+        let years = cookie("SID", "1", ".google.com", days: 900), capped = cookie("SID", "1", ".google.com", days: 399)
+        c = ChromiumCookies()
+        _ = c.toChromium([years]); _ = c.toWebKit([capped], ours: google)
+        precondition(c.toChromium([years]).set.isEmpty)
+        // Ran out in WebKit, not signed out of: Chromium keeps its own, and WebKit gets it back once renewed.
+        let past = Int(Date.now.timeIntervalSince1970) - 60
+        c = ChromiumCookies(saved: [["SID", ".google.com", "/", "\(past)"]])
+        precondition(c.toChromium([]).drop.isEmpty && c.toWebKit([month], ours: google).set == [month])
+        // Kept over a restart until when it ends; a session's has no end.
+        c = ChromiumCookies()
+        _ = c.toChromium([month, lsid]); _ = c.toWebKit([month, lsid], ours: google)
+        precondition(c.saved.filter { $0[3].isEmpty }.map { $0[0] } == ["LSID"] && !c.saved.joined().contains("1"))
+        precondition(ChromiumCookies(saved: c.saved).saved.count == 2)
+        // Chromium renewed a value just before Vega quit: WebKit's, unchanged since both agreed, does not replace it.
+        let rotated = cookie("SID", "2", ".google.com"), changed = cookie("SID", "3", ".google.com")
+        c = ChromiumCookies()
+        _ = c.toChromium([sid, lsid]); _ = c.toWebKit([sid, lsid], ours: google)
+        let file = c.saved
+        c = ChromiumCookies(saved: file)
+        precondition(c.toChromium([sid, lsid]).set.isEmpty && c.toChromium([sid, lsid]).set.isEmpty && c.saved.count == 2)
+        precondition(c.toWebKit([rotated, lsid], ours: google).set == [rotated])
+        // Changed in WebKit meanwhile: that one goes over.
+        c = ChromiumCookies(saved: file); precondition(c.toChromium([changed, lsid]).set == [changed])
+        // Lost in Chromium (it ended before writing it down): sent again, and WebKit keeps its own.
+        c = ChromiumCookies(saved: file)
+        _ = c.toChromium([sid, lsid])
+        precondition(c.toWebKit([sid], ours: google).drop.isEmpty && c.toChromium([sid, lsid]).set == [lsid])
+        // A site's partitioned cookie in Chromium: the ordinary one of the same name goes neither way.
+        c = ChromiumCookies()
+        c.keepApart([.init(sid)])
+        precondition(c.toChromium([sid, lsid]).set == [lsid] && c.toWebKit([sid, lsid], ours: google).set.isEmpty)
+        precondition(ChromiumCookies.own(".youtube.com", partition: "https://youtube.com") && ChromiumCookies.own("a.b.com", partition: "https://b.com"))
+        precondition(!ChromiumCookies.own(".youtube.com", partition: "https://bbc.com") && !ChromiumCookies.own("notb.com", partition: "https://b.com"))
         print("ChromiumCookiesCheck passed")
     }
 }

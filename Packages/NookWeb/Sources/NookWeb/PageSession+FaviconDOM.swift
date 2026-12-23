@@ -29,11 +29,12 @@ extension PageSession {
     /// last is the one shown, data: pictures included, and it is shown only, not kept: a count is out of date next time.
     @MainActor
     func fetchFaviconFromDOM(for pageURL: URL, live: Bool = false) async -> Bool {
-        guard let webView = primaryWebView,
-              let raw = try? await webView.evaluateJavaScript(Self.iconLinksScript) as? [[String: String]] else { return false }
+        guard let page = ShownPage(self, webView: primaryWebView),
+              let raw = try? await page.evaluateJavaScript(Self.iconLinksScript) as? [[String: String]] else { return false }
+        let shown = { [weak self] in page.webView == nil ? self?.url : page.webView?.url }
         // The page can move on (Behance sends a visitor to Adobe's sign-in) between the load and this reply: its icon links
         // are then another site's, and they must not be stored under this address.
-        guard Self.sameSite(webView.url, pageURL) else { return false }
+        guard Self.sameSite(shown(), pageURL) else { return false }
         var seen = Set<String>()
         let links: [(href: String, edge: Int, touch: Bool)] = raw.compactMap { entry in
             guard let href = entry["href"], let url = URL(string: href),
@@ -58,7 +59,7 @@ extension PageSession {
             if rank.usable, !image.isBlank, best == nil || rank > best!.rank { best = (image, rank) }
             if live, best != nil { break }
         }
-        guard Self.sameSite(webView.url, pageURL),
+        guard Self.sameSite(shown(), pageURL),
               let icon = best?.image.trimmedToContent().downscaled(toEdge: FaviconCache.maxStoredEdge) else { return false }
         if live {
             show(icon, for: pageURL)

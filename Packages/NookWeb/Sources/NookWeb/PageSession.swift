@@ -53,8 +53,7 @@ public final class PageSession: NSObject, Identifiable {
     public internal(set) var chromium: ChromiumPage?
     /// How much of Chromium's page has loaded, 0 to 1.
     public var chromiumProgress = 0.0
-    /// The pages behind and ahead of Chromium's, nearest first.
-    public var chromiumHistory: (back: [ChromiumHistoryPage], forward: [ChromiumHistoryPage]) = ([], [])
+    public var chromiumHistory = ChromiumHistory()
     /// A background reader page for Look It Up: quiet in every way an agent page is, and it
     /// opens no popup and starts no download.
     @ObservationIgnored public internal(set) var isQuiet = false
@@ -308,6 +307,8 @@ public final class PageSession: NSObject, Identifiable {
     @ObservationIgnored var clickedRequestURLs: [URL] = []
     /// The page's main response said `Cache-Control: no-store`, so its text stays out of history.
     @ObservationIgnored var pageAskedNotToStore = false
+    /// Chromium's page is a new one, not yet in history.
+    @ObservationIgnored var visitIsNew = false
     @ObservationIgnored var hasFavicon: Bool = false
     @ObservationIgnored var faviconFetchInFlight: Bool = false
     @ObservationIgnored var faviconFetchAttempts: Int = 0
@@ -502,7 +503,10 @@ public final class PageSession: NSObject, Identifiable {
         isPopupHost = false
         let history = savedHistory
         savedHistory = nil
-        if shouldLoadInitialURL, let history {
+        if shouldLoadInitialURL, let history = history as? ChromiumHistory {
+            load(url)
+            savedHistory = history  // For `routeToChromium`, once WebKit asks about this load.
+        } else if shouldLoadInitialURL, let history {
             webView.interactionState = history
             // Restoring shows the cached copy, as Back does; reload revalidates it like a fresh load.
             if webView.reload() == nil { load(url) }
@@ -598,7 +602,11 @@ public final class PageSession: NSObject, Identifiable {
         let interval = BrowserPerformance.signposter.beginInterval("TabEviction")
         defer { BrowserPerformance.signposter.endInterval("TabEviction", interval) }
         let primary = primaryWebView
-        if let primary, primary.backForwardList.currentItem != nil {
+        // Beside Chromium's page WebKit's is blank: Chromium's address is what loads again.
+        if chromium != nil {
+            chromiumHistory.close()
+            savedHistory = chromiumHistory
+        } else if let primary, primary.backForwardList.currentItem != nil {
             savedHistory = primary.interactionState
         }
         let coordinator = controller?.webViews
@@ -608,6 +616,8 @@ public final class PageSession: NSObject, Identifiable {
         coordinator?.releaseWebViews(for: self)
         if let primary, !primaryIsPooled { cleanupClone(primary) }
         primaryWebView = nil
+        chromium?.close()
+        chromium = nil
         // WebKit only supplies the original popup navigation. A replacement view must load the
         // saved URL through the normal setup path.
         isPopupHost = false
@@ -639,8 +649,6 @@ public final class PageSession: NSObject, Identifiable {
     func tearDown() {
         hasPiPActive = false
         unload()
-        // Now, not when the session is let go of: its sound and any share of it would go on for seconds.
-        chromium?.close()
         savedHistory = nil
         isAudioMuted = false
         if webStoreHandler != nil {
@@ -764,7 +772,7 @@ public final class PageSession: NSObject, Identifiable {
             return
         }
         if let chromium, canGoBack {
-            chromium.goBack()
+            if let page = chromiumHistory.back.first, page.isEarlier { go(to: page) } else { chromium.goBack() }
         } else if chromium == nil, let view = view ?? primaryWebView, view.canGoBack {
             view.goBack()
         } else if !canGoBack, let controller, let window = controller.window(for: self) {
@@ -776,7 +784,10 @@ public final class PageSession: NSObject, Identifiable {
     public var canGoBackOrReturn: Bool { canGoBack || controller?.opener(of: itemID) != nil }
 
     public func goForward(in view: WKWebView? = nil) {
-        if let chromium { return chromium.goForward() }
+        if let chromium {
+            if let page = chromiumHistory.forward.first, page.isEarlier { return go(to: page) }
+            return chromium.goForward()
+        }
         (view ?? primaryWebView)?.goForward()
     }
 
@@ -831,7 +842,7 @@ public final class PageSession: NSObject, Identifiable {
     /// Back to the page under the error page, or closes a page that has none.
     public func leaveFailedLoad() {
         // Chromium keeps its failed page in history, under Vega's error page.
-        if let chromium, canGoBack { loadError = nil; return chromium.goBack() }
+        if chromium != nil, canGoBack { loadError = nil; return goBack() }
         if hasCommittedPage { loadError = nil } else { closeUncommittedPage() }
     }
 
@@ -843,8 +854,13 @@ public final class PageSession: NSObject, Identifiable {
         }
     }
 
+    /// The page has the camera or microphone, in either engine: nothing may unload or pause it.
+    public var isCapturing: Bool {
+        chromium?.isCapturing ?? ownWebViews.contains { $0.cameraCaptureState != .none || $0.microphoneCaptureState != .none }
+    }
+
     /// False until a page commits: a blocked first load leaves nothing to go back to.
-    public var hasCommittedPage: Bool { primaryWebView?.backForwardList.currentItem != nil }
+    public var hasCommittedPage: Bool { chromium != nil ? canGoBack : primaryWebView?.backForwardList.currentItem != nil }
 
     /// Selects this page in the active window (a click inside the web view).
     public func activate() {
@@ -1000,12 +1016,12 @@ public final class PageSession: NSObject, Identifiable {
             faviconSite = nil
             hasFavicon = false
         }
-        if let webView = primaryWebView, webView.isLoading { return }
+        if chromium == nil, let webView = primaryWebView, webView.isLoading { return }
 
         faviconFetchAttempts += 1
 
         // The loaded page's own icon links.
-        if let webView = primaryWebView, webView.url.map(stillShows) == true, await fetchFaviconFromDOM(for: url) { return }
+        if (chromium != nil ? self.url : primaryWebView?.url).map(stillShows) == true, await fetchFaviconFromDOM(for: url) { return }
 
         // A private page asks for no page of its own, only the root icon below.
         if !isPrivate, let nsImage = await FaviconCache.bestIcon(for: url) {

@@ -81,6 +81,7 @@ extension PageSession: WKNavigationDelegate {
         forgetFrameVideo()
 
         if let newURL = webView.url {
+            if Self.isGoogleCookieError(newURL) { Self.googleRefusedCookies?(self, lastAppLoad?.0 ?? newURL) }
             self.url = newURL
             controller?.pageCommitted(itemID: itemID, url: newURL)
             controller?.sessionDelegate?.navigateAcrossWindows(itemID, to: newURL)
@@ -148,17 +149,7 @@ extension PageSession: WKNavigationDelegate {
 
                 // Add to profile-aware history after title is updated
                 if let currentURL = webView.url {
-                    let profile = self?.profile
-                    let profileId = profile?.id ?? self?.controller?.sessionDelegate?.currentProfile?.id
-                    let isEphemeral = self?.isPrivate == true || self?.isAgentPage == true || profile?.isEphemeral == true
-                    self?.controller?.history?.addVisit(
-                        url: currentURL,
-                        title: title,
-                        timestamp: Date(),
-                        tabId: self?.id,
-                        profileId: profileId,
-                        isEphemeral: isEphemeral
-                    )
+                    self?.recordVisit(currentURL, title: title)
                     self?.schedulePageTextCapture(in: webView, sameDocument: false)
                 }
             }
@@ -679,14 +670,24 @@ extension PageSession {
             : [document.title, ((document.body && document.body.innerText) || '').trim().slice(0, 20000)])()
         """
 
+    /// The page in its profile's history; private and agent pages stay out of it.
+    func recordVisit(_ url: URL, title: String) {
+        let profile = profile
+        controller?.history?.addVisit(url: url, title: title, tabId: id, profileId: profile?.id ?? controller?.sessionDelegate?.currentProfile?.id,
+                                      isEphemeral: isPrivate || isAgentPage || profile?.isEphemeral == true)
+    }
+
     /// Reads the page's text into history search once it has settled. A same-document
-    /// navigation reads again only when the path changed.
-    func schedulePageTextCapture(in webView: WKWebView, sameDocument: Bool) {
-        guard let url = webView.url, url.scheme == "http" || url.scheme == "https",
+    /// navigation reads again only when the path changed. `webView` is nil for Chromium's page.
+    func schedulePageTextCapture(in webView: WKWebView?, sameDocument: Bool) {
+        guard let page = ShownPage(self, webView: webView) else { return }
+        let shown = { [weak self] in page.webView == nil ? self?.url : page.webView?.url }
+        guard let url = shown(), url.scheme == "http" || url.scheme == "https",
               !isPrivate, !isAgentPage, !pageAskedNotToStore,
               controller?.settings.searchPageTextInHistory == true else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (sameDocument ? 1.5 : 1)) { [weak self, weak webView] in
-            guard let self, let webView, webView.url == url, !webView.isLoading, !self.isDisplayingPDF,
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(sameDocument ? 1.5 : 1))
+            guard let self, shown() == url, !(page.webView?.isLoading ?? self.isLoading), !self.isDisplayingPDF, self.loadError == nil,
                   self.profile?.isEphemeral != true, !self.pageAskedNotToStore,
                   self.controller?.settings.searchPageTextInHistory == true else { return }
             if let last = self.lastTextCapture {
@@ -694,11 +695,9 @@ extension PageSession {
                 if !sameDocument, last.url == url, Date().timeIntervalSince(last.at) < 5 { return }
             }
             self.lastTextCapture = (url, Date())
-            webView.evaluateJavaScript(Self.pageTextScript, in: nil, in: Self.pageTextWorld) { [weak self] result in
-                guard case .success(let value) = result, let parts = value as? [String], parts.count == 2,
-                      parts[1].utf16.count >= 100 else { return }
-                self?.controller?.history?.recordPageText(url: url, title: parts[0], body: parts[1])
-            }
+            guard let parts = try? await page.evaluateJavaScript(Self.pageTextScript, in: Self.pageTextWorld) as? [String], parts.count == 2,
+                  parts[1].utf16.count >= 100, shown() == url else { return }
+            self.controller?.history?.recordPageText(url: url, title: parts[0], body: parts[1])
         }
     }
 }

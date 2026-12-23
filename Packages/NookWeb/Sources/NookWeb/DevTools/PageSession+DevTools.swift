@@ -158,7 +158,7 @@ extension PageSession {
     /// The page's WebContent process, through the `_webProcessIdentifier` SPI; 0 when there is none.
     public var webProcessID: Int32 {
         let selector = NSSelectorFromString("_webProcessIdentifier")
-        guard let webView = primaryWebView, webView.responds(to: selector) else { return 0 }
+        guard chromium == nil, let webView = primaryWebView, webView.responds(to: selector) else { return 0 }
         typealias Getter = @convention(c) (AnyObject, Selector) -> Int32
         return unsafeBitCast(webView.method(for: selector), to: Getter.self)(webView, selector)
     }
