@@ -6,6 +6,16 @@ let vegaChangelogMarkdown = #"""
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.23 (2026-12-23)
+
+### Fixes
+
+- **Signing in to Gmail no longer ends on Google's "400. That's an error" page** when Gmail opens in Chromium and the sign-in happened in WebKit. The sign-in's last step was opened again without what it carried. The same goes for any site whose sign-in or form leads to a site set to Chromium.
+
+### Privacy and security
+
+- What a form sends stays in the engine that sent it: Vega does not read it or pass it on.
+
 ## Vega 1.9.22 (2026-12-23)
 
 ### Fixes

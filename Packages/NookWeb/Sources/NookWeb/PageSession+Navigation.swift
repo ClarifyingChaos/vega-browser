@@ -349,6 +349,12 @@ extension PageSession: WKNavigationDelegate {
         self.webView(webView, decidePolicyFor: navigationAction) { decisionHandler($0, preferences) }
     }
 
+    /// A form on its way (a sign-in's last step, often). Chromium would get its address without what it sends, so WebKit
+    /// finishes it and the next page goes to Chromium. A reload moves the tab all the same.
+    private func sendsForm(_ action: WKNavigationAction) -> Bool {
+        (action.request.httpMethod ?? "GET") != "GET" && ![.reload, .backForward, .formResubmitted].contains(action.navigationType)
+    }
+
     public func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
@@ -394,7 +400,7 @@ extension PageSession: WKNavigationDelegate {
         }
         // The main frame, or no frame yet: a provider may finish in a window it opens.
         if navigationAction.targetFrame?.isMainFrame != false, let url = navigationAction.request.url,
-           navigationInterceptor?(url) == true || chromium != nil || routeToChromium(url) {
+           navigationInterceptor?(url) == true || chromium != nil || (!sendsForm(navigationAction) && routeToChromium(url)) {
             decisionHandler(.cancel)
             return
         }
