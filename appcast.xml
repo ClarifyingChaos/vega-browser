@@ -4,52 +4,40 @@
     <title>Vega</title>
     <link>https://github.com/ClarifyingChaos/vega-browser</link>
     <item>
-      <title>Vega 1.9.21</title>
-      <pubDate>Tue, 22 Dec 2026 09:36:32 +0000</pubDate>
-      <sparkle:version>179</sparkle:version>
-      <sparkle:shortVersionString>1.9.21</sparkle:shortVersionString>
+      <title>Vega 1.9.22</title>
+      <pubDate>Wed, 23 Dec 2026 08:52:24 +0000</pubDate>
+      <sparkle:version>180</sparkle:version>
+      <sparkle:shortVersionString>1.9.22</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
       <description sparkle:format="markdown"><![CDATA[
-### Chromium tabs
-
-- **Camera and microphone** now work in Chromium tabs on a Mac that had never been asked, as in Teams: macOS asks for Vega once, as it does for WebKit tabs.
-- **Switching a site between WebKit and Chromium** keeps you signed in, both ways and after a restart. Gmail and other Google pages renew their sign-in while open, and the other engine now gets the newest one: when you switch, when you move between tabs, and once a minute while Chromium is open.
-- **Signing out in one engine** now signs out of the other for good. When a page loaded in the other engine at the same moment, half of the old sign-in could come back, which Google answered with "a problem with your cookie settings".
-- The WebKit page behind a tab that moved to Chromium now closes, so it no longer runs unseen. Back and Forward keep their pages when you switch back.
-- **Videos Chromium cannot play**, as on Pinterest, TED, Twitch or CNN, now offer to open the site in WebKit, where they play.
-- **Forward**, its shortcut and the mouse's forward button now work in Chromium tabs, and holding Back or Forward lists Chromium's own pages.
-- Capture (part, visible area, full page), Save Page As (as a PDF), Copy as Quote, the AI assistant's reading of the page, Boosts and Zap, the developer screenshot and Easel pictures now work on Chromium tabs. Before, they read an old WebKit copy of the page or nothing.
-- Chromium tabs show the sound badge, can be muted, show in the media player and open a video in picture in picture.
-- The address bar shows a Chromium page's loading progress.
-- A Chromium tab takes the keyboard as soon as you open it, switch to it or change its engine. Before, typing did nothing until you clicked the page.
-- **Swipe Back and Forward** in Chromium tabs: one finger on a Magic Mouse, two on a trackpad. A page that uses the swipe itself, as a carousel or Figma's canvas, keeps it.
-- Scrolling works after you go Back or Forward in a Chromium tab. It could stop until the page was reloaded.
-- **Pinch to zoom** and the two-finger double tap work in Chromium tabs.
-- Sites that read which physical key was pressed (design apps, editors, games) now get it in Chromium tabs.
-- Full screen, pointer lock (games), location, links that open apps, and the questions extensions ask now work in Chromium tabs.
-- A page that sets no background no longer shows black on Chromium's dark window (Google Drive after a redirect).
-- A cookie copied into Chromium now also reaches a site shown inside another one.
-
 ### Fixes
 
-- A page with one wide area inside another, as Chrome Remote Desktop, shows one scroll bar along its bottom instead of two.
-- **Zoom keys belong to the page first**, as in Safari and Chrome: ⌘+, ⌘− and ⌘0 zoom the canvas in Figma, Canva and similar apps, and Vega zooms the page when the site leaves them. Before, every second press went to Vega.
-- A shortcut Vega leaves to a site (⌘D in Figma, ⌘K in Notion or Slack) reaches it once, not two or three times.
-- Those shortcuts follow the tab in front, in Chromium tabs too. Before, they went by the last page that had loaded, in any tab.
-- When an easel can't be saved, as on a full disk, Vega says so.
-- A tab brought back with Undo Close Tab shows in the sidebar at once, not only after you drag a tab.
+- **Google's "problem with your cookie settings"** no longer comes back. The first version of Vega Chromium had saved some sites' cookies twice, and the two engines passed the second copies on to each other. Vega now removes them from WebKit and Chromium the first time it opens, and you stay signed in.
+- If Google still shows that page, Vega repairs its cookies and opens the page you asked for again.
+- **You stay signed in when you change engines.** A sign-in a site had renewed for longer was not passed on, and when the older copy ran out the good one went too. A sign-in renewed just before you quit could be replaced by an older one.
+- Cookies that sites like YouTube and those behind Cloudflare keep apart are no longer sent twice.
+- A sign-in that passes through other sites is now shared for those sites too.
+- **An updated Vega always uses the newest Vega Chromium.** Before, an older one could stay in use for days. While the new one downloads, its sites open in WebKit.
+
+### Chromium pages now work like WebKit pages
+
+- They are in your history and in history search, and their tabs reopen at the page you left, not the one you first opened.
+- Reader opens on them.
+- Back and Forward stay when a Chromium tab sleeps, and when a tab moves from WebKit to Chromium.
+- A sleeping Chromium tab really gives its memory back. A tab in a call, or with writing you have not sent, is not put to sleep.
+- Locking a profile pauses their video and sound.
+- The bar over the page takes the page's color, tabs take their icon from the page, and the Control-Tab switcher shows a picture.
+- Back and Forward keys work in a preview, and it shows its loading bar.
+- A page that could not load no longer offers Back to an empty page.
+- Setting a site, or every site, back to WebKit moves its open tabs too.
 
 ### Privacy and security
 
-- Vega Chromium checks every day for a newer stable Chromium, which carries security fixes, and a release of Vega stops when one is out.
-- What Vega keeps between launches to share sign-ins is the names of cookies, never their values.
-- A site's "no" to the camera, microphone or location is not kept by Chromium for good: your choice in Vega decides each time, as for WebKit.
-- Vega's tools work on a Chromium page in a world of their own, which the page's scripts cannot reach.
-
-### Known limits
-
-- Videos in H.264 or HEVC still play only in WebKit tabs; Vega offers to switch.]]></description>
-      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.21/Vega-1.9.21.dmg" type="application/octet-stream" sparkle:edSignature="oKIA5h9k2JrosqXyVX/nYcWT6aEJ2V5WoEcTh5wFmpnAaiU51uzixmEQpwjKBYuNAUHONMn8bwlVcgy2nsTCAw==" length="26986232" />
+- Vega never starts a Vega Chromium older than the one released with it, so its security fixes arrive with Vega's own update, also with automatic update checks off.
+- The repair stays on your Mac: it compares cookies there and sends nothing anywhere.
+- The pages kept for Back and Forward are in memory only, and gone when the tab closes or Vega quits.
+- Private windows stay out of history, and pages that ask not to be stored, like many banks', stay out of history search, in Chromium as in WebKit.]]></description>
+      <enclosure url="https://github.com/ClarifyingChaos/vega-browser/releases/download/vega-v1.9.22/Vega-1.9.22.dmg" type="application/octet-stream" sparkle:edSignature="TIhMwqbOsVm07PRHQhEjqnoh/YJcP9/8+Wa0vLblXslHwVKeMbYwL+jpRDiJ2LzICthgoYPJ+BYcXVXPnYbaAg==" length="26966888" />
     </item>
   </channel>
 </rss>
