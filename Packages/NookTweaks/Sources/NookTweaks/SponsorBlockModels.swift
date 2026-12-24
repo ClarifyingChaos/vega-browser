@@ -13,16 +13,6 @@
 import Foundation
 import NookSettings
 
-// MARK: - Action Type
-
-public enum SponsorBlockActionType: String, Codable {
-    case skip
-    case mute
-    case full
-    case poi
-    case chapter
-}
-
 // MARK: - Segment
 
 public struct SponsorBlockSegment: Codable, Identifiable {
@@ -36,8 +26,6 @@ public struct SponsorBlockSegment: Codable, Identifiable {
     public var id: String { UUID }
     public var startTime: Double { segment.count >= 2 ? segment[0] : 0 }
     public var endTime: Double { segment.count >= 2 ? segment[1] : 0 }
-    public var categoryEnum: SponsorBlockCategory? { SponsorBlockCategory(rawValue: category) }
-    public var actionEnum: SponsorBlockActionType? { SponsorBlockActionType(rawValue: actionType) }
 }
 
 // MARK: - Hash-Based API Response

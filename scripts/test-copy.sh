@@ -5,13 +5,23 @@
 #
 #   scripts/test-copy.sh start [path/to/Vega.app]   copy, sign, launch as "Vega Test"
 #   scripts/test-copy.sh stop                        quit it and delete everything it wrote
+#   scripts/test-copy.sh signed-in start|stop|forget the same beside it, for sites that need a sign-in: stop keeps its
+#                                                    data and sign-ins for the next build, forget deletes them
 set -euo pipefail
 ID="com.vega.uitest"
-PREFIX="$ID.kc"
-DIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)/vega-test-copy"
-MATCH="vega-test-copy/Vega Test.app/Contents/MacOS/"
+COPY="vega-test-copy"
 TEST_HELPER="build/chromium/Test/Vega Chromium.app"
 CHROMIUM_KEY="Vega Chromium Testing"  # The real helper's is "Vega Chromium Storage"; same length, see Chromium/sign.sh.
+KEEP=""
+if [[ "${1:-}" == signed-in ]]; then
+  # Not under "$ID": stop deletes everything whose name starts with that.
+  ID="com.vega.signedin"; COPY="vega-signedin-copy"; TEST_HELPER="build/chromium/SignedIn/Vega Chromium.app"
+  CHROMIUM_KEY="Vega Chromium SignIns"; KEEP=1
+  shift
+fi
+PREFIX="$ID.kc"
+DIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)/$COPY"
+MATCH="$COPY/Vega Test.app/Contents/MacOS/"
 cd "$(dirname "$0")/.."
 
 case "${1:-}" in
@@ -44,12 +54,13 @@ start)
   open -n "$DIR/Vega Test.app"
   echo "started: $DIR/Vega Test.app ($ID, Keychain prefix $PREFIX)"
   ;;
-stop)
+stop|forget)
   pkill -f "$MATCH" 2>/dev/null || true
   for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$MATCH" >/dev/null || break; sleep 0.5; done
   pgrep -f "$MATCH" >/dev/null && { echo "the test copy did not quit"; exit 1; }
   # Its Chromium helper quits when the copy does, then stops writing to the copy's data.
   for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "data-root=.*/$ID/Chromium" >/dev/null || break; sleep 0.5; done
+  if [[ -n "$KEEP" && "$1" == stop ]]; then echo "stopped, sign-ins kept: $ID"; exit 0; fi
   defaults delete "$ID" 2>/dev/null || true
   rm -rf "$DIR" "$(dirname "$TEST_HELPER")" ~/Library/Preferences/"$ID".plist
   for d in "Application Support" Caches WebKit HTTPStorages "Saved Application State"; do rm -rf ~/Library/"$d"/"$ID"*; done
@@ -67,5 +78,5 @@ stop)
   security delete-generic-password -a "com.apple.WebKit.WebCrypto.master+$ID" >/dev/null 2>&1 || true
   echo "stopped and cleaned: $ID"
   ;;
-*) echo "usage: scripts/test-copy.sh start [app] | stop"; exit 1 ;;
+*) echo "usage: scripts/test-copy.sh [signed-in] start [app] | stop | forget"; exit 1 ;;
 esac

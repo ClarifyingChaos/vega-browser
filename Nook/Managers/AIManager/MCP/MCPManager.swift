@@ -116,11 +116,6 @@ class MCPManager {
 
     // MARK: - Tool Discovery
 
-    func toolsForServer(_ serverId: String) async -> [MCPTool] {
-        guard let client = clients[serverId] else { return [] }
-        return await client.discoveredTools
-    }
-
     private func refreshTools() {
         Task {
             var tools: [MCPTool] = []
@@ -136,9 +131,5 @@ class MCPManager {
 
     func connectionState(for serverId: String) -> MCPConnectionState {
         connectionStates[serverId] ?? .disconnected
-    }
-
-    var hasConnectedServers: Bool {
-        connectionStates.values.contains { $0.isConnected }
     }
 }

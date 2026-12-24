@@ -50,6 +50,7 @@ struct SidebarWhatsNewCard: View {
                             .frame(width: NookDesign.Size.cornerButton, height: NookDesign.Size.cornerButton)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Dismiss")
                     .padding(NookDesign.Spacing.xs)
                 }
             }

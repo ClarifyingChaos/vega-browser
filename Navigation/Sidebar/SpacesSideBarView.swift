@@ -551,13 +551,6 @@ struct SpacesSideBarView: View {
         }
     }
 
-
-    // MARK: - Computed Properties
-
-    private var menuTransition: AnyTransition {
-        .move(edge: nookSettings.sidebarPosition == .left ? .leading : .trailing)
-            .combined(with: .opacity)
-    }
 }
 
 /// The Agent space while the window shows another: a click opens it, and the icon pulses while a

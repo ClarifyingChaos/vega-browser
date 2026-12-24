@@ -1023,8 +1023,9 @@ public final class PageSession: NSObject, Identifiable {
         // The loaded page's own icon links.
         if (chromium != nil ? self.url : primaryWebView?.url).map(stillShows) == true, await fetchFaviconFromDOM(for: url) { return }
 
-        // A private page asks for no page of its own, only the root icon below.
-        if !isPrivate, let nsImage = await FaviconCache.bestIcon(for: url) {
+        // The site's front page, never this one again: a one-time link can carry its code in the path. A private page asks
+        // for no page at all, only the root icon below.
+        if !isPrivate, let front = URL(string: "/", relativeTo: url)?.absoluteURL, let nsImage = await FaviconCache.bestIcon(for: front) {
             let key = FaviconCache.shared.store(nsImage, forPage: url)
             show(key.flatMap { FaviconCache.shared.image(for: $0) } ?? nsImage, for: url)
             return

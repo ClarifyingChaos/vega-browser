@@ -184,42 +184,6 @@ public enum WebNotificationScript {
             document.addEventListener('DOMContentLoaded', () => { lay(); if (document.body) watch.observe(document.body, attributes); });
             window.addEventListener('load', () => { lay(); setTimeout(lay, 1000); });
         }
-        // Vega's Chromium has no H.264, HEVC or AAC, which WebKit plays. A video in sight that waits on one of them says so
-        // once. Pinterest asks first and then makes no video at all.
-        // shortcut: videos of the page itself, not of a frame in it; watch frames too if embedded players matter.
-        if (typeof MediaSource !== 'undefined') {
-        let wants = false, told = false;
-        const kinds = /avc[13]|h(vc|ev)1|dvh|mp4a|mpegurl/i, asks = /(^|\\.)pinterest\\./.test(location.hostname);
-        const watch = (owner, name) => {
-            const can = owner[name];
-            owner[name] = function (type) {
-                const yes = can.apply(this, arguments);
-                if (!yes && kinds.test(type)) { wants = true; if (asks) later(); }
-                return yes;
-            };
-        };
-        watch(MediaSource, 'isTypeSupported');
-        watch(HTMLMediaElement.prototype, 'canPlayType');
-        const inSight = v => { const b = v.getBoundingClientRect();
-            return b.width >= 200 && b.height >= 100 && b.bottom > 0 && b.top < innerHeight; };
-        // One nobody played counts only when it is what the page is about, not an ad in a corner.
-        const big = v => { const b = v.getBoundingClientRect(); return b.width * b.height > innerWidth * innerHeight / 4; };
-        const look = () => {
-            const videos = [...document.querySelectorAll('video')];
-            if (told || videos.some(v => v.readyState > 1)) return;
-            const stuck = videos.some(v => (big(v) || navigator.userActivation.hasBeenActive) && inSight(v)
-                && (wants || (v.error && v.error.code === 4) || v.networkState === 3));
-            if (!stuck && !(wants && asks)) return;
-            told = true;
-            vegaNotifyPort.postMessage({ op: 'video' });
-        };
-        const later = () => setTimeout(look, 3000);
-        for (const type of ['error', 'play']) document.addEventListener(type, e => {
-            if (e.target instanceof HTMLMediaElement || e.target instanceof HTMLSourceElement) later(); }, true);
-        // A click on one that then never starts, without a word (Twitch).
-        document.addEventListener('click', e => { if (wants && [...document.querySelectorAll('video')].some(v => { const b = v.getBoundingClientRect();
-            return e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; })) later(); }, true);
-        }
     """ + source.replacingOccurrences(of: "window.webkit.messageHandlers.vegaNotify", with: "vegaNotifyPort") + "\n})();\n"
 }
 

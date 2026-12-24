@@ -115,7 +115,7 @@ struct WebsiteView: View {
                !session.isPrivate, !session.isAgentPage {
                 LinkPreviewHost(
                     session: session,
-                    zoom: browserManager.getWebView(for: session.itemID, in: windowState.id)?.pageZoom ?? 1,
+                    zoom: session.chromium.map { CGFloat($0.zoom) } ?? browserManager.getWebView(for: session.itemID, in: windowState.id)?.pageZoom ?? 1,
                     blocker: browserManager.contentBlockerManager)
                     .id(session.itemID)
             }

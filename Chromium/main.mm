@@ -129,6 +129,7 @@ static void Send(NSDictionary* message) {
   const char* bytes = (const char*)data.bytes;
   for (size_t sent = 0; sent < data.length;) {
     const ssize_t n = write(client, bytes + sent, data.length - sent);
+    if (n < 0 && errno == EINTR) continue;  // Half a message would spoil the next.
     if (n <= 0) return;
     sent += (size_t)n;
   }
@@ -176,15 +177,23 @@ struct Tab {
   std::string fresh;  // An address that becomes the only page of the tab's history once it is there.
   std::vector<std::string> clears;  // A hidden blank page that only clears these origins' storage, then closes.
   CefRefPtr<CefRegistration> devtools;
-  int pressed = 0;
+  int pressed = 0;  // DevTools' buttons held, for a drag's moves.
+  std::set<int> capsKeys;  // Keys held that went in as Mac key presses (CapsKey).
   bool option = false;  // Held at the last click.
   bool pointerLocked = false;  // The page holds the pointer (a game, a remote desktop).
   NSPoint pointer = NSZeroPoint;  // Where it last was, in the page from its top left.
   std::map<std::string, std::string> passed;  // Sites its load was sent through, by an address of each.
-  bool popups = false;  // The site's pop-ups without a click may open (its Pop-ups setting in Vega).  // DevTools' buttons held, for a drag's moves.
+  bool clicked = false;  // The person followed a link there.
+  bool mobile = false;  // It says it is a phone's browser (the site's Mobile Site setting).
+  NSDictionary* rules = nil;  // Vega's rules for the page it sent the tab to, and its site.
+  std::string rulesFor;
+  bool popups = false;  // The site's pop-ups without a click may open (its Pop-ups setting in Vega).
+  std::set<uint32_t> downloads;  // Not finished: closing the page would cancel them.
+  bool closing = false;  // Closed in Vega, and gone once they are done.
 };
 static std::map<std::string, Tab> tabs;
-struct Profile { CefRefPtr<CefRequestContext> context; bool ready = false; std::vector<std::function<void()>> waiting; };
+struct Profile { CefRefPtr<CefRequestContext> context; bool ready = false; std::vector<std::function<void()>> waiting;
+  std::map<std::string, NSDictionary*> rules; };  // Vega's rules for sites that a service worker answers (PasswordRelay::Ask).
 static std::map<std::string, Profile> profiles;
 static std::string dataRoot;
 
@@ -267,8 +276,10 @@ static void HideOnPage(int browser, std::string css) {
     if (!tab.browser || tab.browser->GetIdentifier() != browser) continue;
     NSData* text = [NSJSONSerialization dataWithJSONObject:@[@(css.c_str())] options:0 error:nil];
     if (!text) return;
+    // A page that just started may not have its root element yet.
     NSString* expression = [NSString stringWithFormat:@"(css => { const s = document.createElement('style'); s.textContent = css; "
-                            "(document.head || document.documentElement).appendChild(s); })(%@[0])",
+                            "const add = () => { const at = document.head || document.documentElement; if (at) at.appendChild(s); return at; };"
+                            "if (!add()) new MutationObserver((_, seen) => { if (add()) seen.disconnect(); }).observe(document, { childList: true }); })(%@[0])",
                             [[NSString alloc] initWithData:text encoding:NSUTF8StringEncoding]];
     auto e = CefDictionaryValue::Create();
     e->SetString("expression", expression.UTF8String);
@@ -536,6 +547,13 @@ static void OpenInVega(const std::string& tab, const CefString& url, bool window
          @"incognito": @(incognito)});
 }
 
+// The extension stores Vega adds from (WebStoreScriptHandler), which it can in its WebKit pages only.
+static bool Store(NSString* url) {
+  static NSSet* hosts = [NSSet setWithArray:@[@"chromewebstore.google.com", @"chrome.google.com", @"microsoftedge.microsoft.com", @"addons.mozilla.org"]];
+  NSURL* address = [NSURL URLWithString:url];
+  return [address.scheme isEqualToString:@"https"] && [hosts containsObject:address.host.lowercaseString ?: @""];
+}
+
 // A text field's right-click rows for Vega's menu, which shows them at the pointer: Chromium's own opened off it.
 static NSArray* MenuRows(CefRefPtr<CefMenuModel> model) {
   NSMutableArray* rows = [NSMutableArray array];
@@ -565,6 +583,10 @@ static NSArray* MenuRows(CefRefPtr<CefMenuModel> model) {
 
 static void ForgetRelay(const std::string& id);
 static void PageScriptlets(const std::string& id, NSString* source);
+static void AskAbout(const std::string& id, CefRefPtr<CefRequest> request);
+static void WarnBeforeHTTP(CefRefPtr<CefRequestContext> context, NSDictionary* m);
+static std::string Site(const std::string& url) { return url.substr(0, url.find('/', url.find("://") + 3)); }
+static std::string Bare(const std::string& url) { return url.substr(0, url.find('#')); }  // DevTools names a request without its fragment.
 static void AskShare(std::string id, NSString* origin, bool audio, int tries);
 static void PickExtension(const std::string& id, CefRefPtr<CefFileDialogCallback> callback);
 static void ExtensionsReady(const std::string& id, CefRefPtr<CefBrowser> browser);
@@ -617,10 +639,14 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
            @"name": Str(name), @"mime": Str(item->GetMimeType()), @"total": @(item->GetTotalBytes())});
     return true;
   }
-  void OnDownloadUpdated(CefRefPtr<CefBrowser>, CefRefPtr<CefDownloadItem> item, CefRefPtr<CefDownloadItemCallback> callback) override {
+  void OnDownloadUpdated(CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> item, CefRefPtr<CefDownloadItemCallback> callback) override {
     const uint32_t download = item->GetId();
     const bool over = item->IsComplete() || item->IsCanceled() || item->IsInterrupted();
     if (over) downloading.erase(download); else downloading[download] = callback;
+    if (auto t = tabs.find(TabOf(browser)); t != tabs.end()) {
+      if (over) t->second.downloads.erase(download); else t->second.downloads.insert(download);
+      if (t->second.downloads.empty() && std::exchange(t->second.closing, false)) CefPostTask(TID_UI, base::BindOnce(&CefWindow::Close, t->second.window));
+    }
     if (saving.count(download)) return;  // Not Vega's yet.
     Send(@{@"event": @"downloadUpdated", @"tab": @"", @"download": @(download), @"received": @(item->GetReceivedBytes()),
            @"total": @(item->GetTotalBytes()),
@@ -716,13 +742,20 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     Saw(tabs[id].profile, Str(frame->GetURL()));
   }
   // Each page as it starts to load, redirects too: its blocker scripts must be there before its own.
-  bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request, bool gesture, bool) override {
+  bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request, bool gesture, bool redirect) override {
     const std::string id = TabOf(browser);
     if (External(id, browser, frame, request, gesture)) return true;
     if (!id.empty() && frame->IsMain()) {
+      if (Store(Str(request->GetURL()))) {  // Only a click opens it: a page could open tab after tab.
+        if (gesture || tabs[id].popups) OpenInVega(id, request->GetURL(), false, false);
+        else Send(@{@"event": @"popupRefused", @"tab": @(id.c_str()), @"url": Str(request->GetURL())});
+        return true;
+      }
       if ([Str(request->GetURL()) hasPrefix:@"http"]) tabs[id].passed[SiteOf([NSURL URLWithString:Str(request->GetURL())].host ?: @"").UTF8String] = request->GetURL().ToString();
+      if (!redirect) tabs[id].clicked = gesture && (request->GetTransitionType() & TT_SOURCE_MASK) == TT_LINK;
       Unblock(browser->GetHost()->GetRequestContext(), request->GetURL().ToString());
       PageScriptlets(id, tabs[id].blocking ? Scriptlets(request->GetURL().ToString(), tabs[id].blocker) : nil);
+      AskAbout(id, request);
     }
     return false;
   }
@@ -839,6 +872,7 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     const std::string id = TabOf(browser);
     if (id.empty()) return true;
     if (!user_gesture && !tabs[id].popups) { Send(@{@"event": @"popupRefused", @"tab": @(id.c_str()), @"url": Str(url)}); return true; }
+    if (Store(Str(url))) { OpenInVega(id, url, false, disposition == CEF_WOD_NEW_BACKGROUND_TAB); return true; }
     // A size asked for is what tells a sign-in window from a tab, as in Vega's WebKit.
     popupsOpening[id] = {url.ToString(), disposition == CEF_WOD_NEW_BACKGROUND_TAB,
                          features.widthSet && features.heightSet && features.width > 0 && features.height > 0};
@@ -868,14 +902,17 @@ static NSString* const PasswordShim = @"(() => {"
   "let next = 0, wake = null; const waiting = new Map(), queue = [];"
   "globalThis.__vegaPasswordsNext = () => queue.length ? Promise.resolve(queue.shift()) : new Promise((done) => { wake = done; });"
   "globalThis.__vegaPasswordsReply = (id, value) => { const done = waiting.get(id); waiting.delete(id); if (done) done(value); };"
-  "const postMessage = (msg) => new Promise((done) => {"
+  "const to = (handler) => ({ postMessage: (msg) => new Promise((done) => {"
   "  const id = ++next; waiting.set(id, done);"
-  "  const item = JSON.stringify({ id, scheme: location.protocol.slice(0, -1), host: location.hostname, msg });"
+  "  const item = JSON.stringify({ id, scheme: location.protocol.slice(0, -1), host: location.hostname, msg, to: handler });"
   "  if (wake) { const w = wake; wake = null; w(item); } else queue.push(item);"
-  "});"
-  "window.webkit = { messageHandlers: { vegaPasswords: { postMessage } } };"
+  "}) });"
+  // Vega's site tweaks and link previews share the world, and the way back to Vega.
+  "window.webkit = { messageHandlers: Object.fromEntries(['vegaPasswords', 'nookSponsorBlock', 'nookSocialImageDownload',"
+  "  'contextMenuPayload', 'nookLinkPreviewGate'].map(name => [name, to(name)])) };"
   "})();\n";
 
+static NSString* const Phone = [NSString stringWithFormat:@"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Mobile Safari/537.36", CHROME_VERSION_MAJOR];
 class PasswordRelay : public CefDevToolsMessageObserver {
  public:
   explicit PasswordRelay(std::string id) : id_(std::move(id)) {}
@@ -883,16 +920,34 @@ class PasswordRelay : public CefDevToolsMessageObserver {
   void OnDevToolsEvent(CefRefPtr<CefBrowser> browser, const CefString& method, const void* params, size_t size) override {
     NSDictionary* p = Parse(params, size);
     if (method == "Page.frameNavigated") {
+      bool unsure = false;  // Whether the page came before its scripts were in place.
       NSDictionary* frame = [p[@"frame"] isKindOfClass:NSDictionary.class] ? p[@"frame"] : nil;
+      if (frame && !frame[@"parentId"] && !page_.empty() && [frame[@"url"] isKindOfClass:NSString.class] && page_ == [frame[@"url"] UTF8String]) {
+        there_ = true;
+        unsure = ![p[@"type"] isEqual:@"BackForwardCacheRestore"];  // That one had its scripts then.
+        Remember();
+      }
       if (notifies_ && frame && !frame[@"parentId"]) { notifyTries_ = 0; PollNotify(browser->GetHost()); }
-      return World(browser->GetHost(), frame);
+      return World(browser->GetHost(), frame, unsure);
     }
     if (method == "Target.attachedToTarget" && [p[@"sessionId"] isKindOfClass:NSString.class]) return FrameAttached(browser->GetHost(), p[@"sessionId"]);
     if (![p[@"requestId"] isKindOfClass:NSString.class]) return;
     // Only page documents are paused, for their sign-ins: each goes on at once.
     auto e = CefDictionaryValue::Create();
     e->SetString("requestId", [p[@"requestId"] UTF8String]);
-    if (method == "Fetch.requestPaused") { browser->GetHost()->ExecuteDevToolsMethod(0, "Fetch.continueRequest", e); return; }
+    if (method == "Fetch.requestPaused") {
+      // The page itself waits for Vega's rules for it (Ask); its frames do not.
+      NSDictionary* request = [p[@"request"] isKindOfClass:NSDictionary.class] ? p[@"request"] : @{};
+      auto t = tabs.find(id_);
+      if (t != tabs.end() && !going_.empty() && [request[@"url"] isKindOfClass:NSString.class] && going_ == [request[@"url"] UTF8String]) {
+        going_.clear();
+        held_ = With(request, @{@"requestId": p[@"requestId"]});
+        if (answer_) GoOn(t->second);
+        return;
+      }
+      browser->GetHost()->ExecuteDevToolsMethod(0, "Fetch.continueRequest", e);
+      return;
+    }
     if (method != "Fetch.authRequired") return;
     // A site's sign-in (HTTP auth): Chromium never asks CEF's handler for Chrome-style pages, so Vega's sheet answers here.
     NSDictionary* challenge = [p[@"authChallenge"] isKindOfClass:NSDictionary.class] ? p[@"authChallenge"] : @{};
@@ -907,7 +962,12 @@ class PasswordRelay : public CefDevToolsMessageObserver {
     calls_.erase(call);
     auto host = browser->GetHost();
     NSDictionary* r = Parse(result, size);
-    if (c.kind == Kind::scriptlets) { if (success && [r[@"identifier"] isKindOfClass:NSString.class]) scriptlets_.push_back([r[@"identifier"] UTF8String]); return; }
+    if (c.kind == Kind::scriptlets || c.kind == Kind::tweaks) {
+      if (!success || ![r[@"identifier"] isKindOfClass:NSString.class]) return;
+      if (c.context != rounds_[c.kind]) Remove(host, [r[@"identifier"] UTF8String]);  // Replaced before it had its name.
+      else (c.kind == Kind::tweaks ? tweaks_ : scriptlets_).push_back([r[@"identifier"] UTF8String]);
+      return;
+    }
     // Beyond the window Chromium sizes the page for the picture and, in a hidden window, leaves it drawn at twice its size.
     if (c.kind == Kind::picture && c.context) host->ExecuteDevToolsMethod(0, "Emulation.clearDeviceMetricsOverride", nullptr);
     if (c.kind == Kind::picture) return Send(@{@"event": @"scriptResult", @"tab": @(id_.c_str()), @"id": @(c.script), @"value": success && [r[@"data"] isKindOfClass:NSString.class] ? r[@"data"] : NSNull.null});
@@ -917,7 +977,15 @@ class PasswordRelay : public CefDevToolsMessageObserver {
       if (success) World(host, [r[@"frameTree"] isKindOfClass:NSDictionary.class] ? r[@"frameTree"][@"frame"] : nil);
     } else if (c.kind == Kind::world) {
       const int context = [r[@"executionContextId"] intValue];
+      if (success && context && c.context) {  // The number its rules left in Vega's own world.
+        auto e = CefDictionaryValue::Create();
+        e->SetString("expression", "window.__vegaRules || 0");
+        e->SetInt("contextId", context);
+        calls_[host->ExecuteDevToolsMethod(0, "Runtime.evaluate", e)] = {Kind::ran, rounds_[Kind::tweaks]};
+      }
       if (success && context && polled_.insert(context).second) Poll(host, context);
+    } else if (c.kind == Kind::ran) {
+      if (success && [r[@"result"][@"value"] intValue] != c.context && c.context == rounds_[Kind::tweaks] && there_ && ready_) Prepare(tabs[id_], ready_);
     } else {
       // A poll's answer: one request, then wait for the next. A failure means the page's world went.
       NSDictionary* value = [r[@"result"] isKindOfClass:NSDictionary.class] ? r[@"result"] : nil;
@@ -930,16 +998,90 @@ class PasswordRelay : public CefDevToolsMessageObserver {
   }
   // The next page's blocker scripts, in place of the last one's.
   void Scriptlets(CefRefPtr<CefBrowserHost> host, NSString* source) {
-    for (auto& old : scriptlets_) {
-      auto e = CefDictionaryValue::Create();
-      e->SetString("identifier", old);
-      host->ExecuteDevToolsMethod(0, "Page.removeScriptToEvaluateOnNewDocument", e);
+    Drop(host, Kind::scriptlets);
+    if (source) Add(host, Kind::scriptlets, source, nil);
+  }
+  // Vega's rules for a page, asked for as it sets out: one that a service worker answers has no request to hold.
+  void Ask(CefRefPtr<CefRequest> request, bool clicked) {
+    going_ = page_ = Bare(request->GetURL().ToString());
+    held_ = answer_ = ready_ = nil;
+    there_ = false;
+    if (going_.rfind("http", 0) != 0) { going_.clear(); return page_.clear(); }
+    asked_ = [NSString stringWithFormat:@"%d", told_++];
+    Send(@{@"event": @"loading", @"tab": @(id_.c_str()), @"requestId": asked_, @"url": @(going_.c_str()),
+           @"httpMethod": Str(request->GetMethod()), @"clicked": @(clicked)});
+    // Vega's answer can come after a service worker's page: what it sent along, or said last time, is in place until then.
+    Tab& tab = tabs[id_];
+    auto& rules = profiles[tab.profile].rules;
+    if (NSDictionary* sent = std::exchange(tab.rules, nil); sent && tab.rulesFor == Site(page_)) Prepare(tab, sent);
+    else if (auto last = rules.find(Site(page_)); last != rules.end()) Prepare(tab, last->second);
+  }
+  void Remember() { if (answer_ && !Elsewhere(answer_)) profiles[tabs[id_].profile].rules[Site(page_)] = answer_; }
+  static bool Elsewhere(NSDictionary* m) { return [m[@"stop"] boolValue] || [m[@"address"] isKindOfClass:NSString.class]; }
+  // Another address, nothing, or the page with its scripts and settings.
+  void Answer(Tab& tab, NSDictionary* m) {
+    if (![m[@"requestId"] isEqual:asked_]) return;
+    asked_ = nil;
+    NSMutableDictionary* rules = [m mutableCopy];
+    [rules removeObjectsForKeys:@[@"requestId", @"tab", @"method"]];  // To compare with those already in place.
+    answer_ = rules;
+    if (!Elsewhere(rules) && ![rules isEqual:ready_]) Prepare(tab, rules);
+    if (held_) return GoOn(tab);
+    if (there_) Remember();
+    if (!Elsewhere(rules)) return;
+    // Its request may be a moment behind the answer; a service worker's page never has one.
+    CefRefPtr<PasswordRelay> self_(this);
+    CefRefPtr<CefBrowser> page(tab.browser);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+      if (self_->answer_ != rules) return;
+      self_->answer_ = nil;
+      self_->going_.clear();
+      page->StopLoad();
+      if ([m[@"address"] isKindOfClass:NSString.class]) page->GetMainFrame()->LoadURL([m[@"address"] UTF8String]);
+    });
+  }
+  // The held request, now that the answer is here.
+  void GoOn(Tab& tab) {
+    NSDictionary* m = std::exchange(answer_, nil);
+    NSDictionary* had = std::exchange(held_, nil);
+    auto host = tab.browser->GetHost();
+    NSDictionary* request = @{@"requestId": had[@"requestId"]};
+    if ([m[@"stop"] boolValue]) return Tell(host, nil, @"Fetch.failRequest", With(request, @{@"errorReason": @"Aborted"}));
+    if ([m[@"address"] isKindOfClass:NSString.class])
+      return Tell(host, nil, @"Fetch.fulfillRequest", With(request, @{@"responseCode": @302, @"responseHeaders": @[@{@"name": @"Location", @"value": m[@"address"]}]}));
+    if (tab.mobile) {
+      NSMutableArray* headers = [NSMutableArray array];
+      NSDictionary* old = [had[@"headers"] isKindOfClass:NSDictionary.class] ? had[@"headers"] : @{};
+      for (NSString* name in old) if (![name.lowercaseString hasPrefix:@"sec-ch-ua"] && ![name.lowercaseString isEqualToString:@"user-agent"])
+        [headers addObject:@{@"name": name, @"value": old[name]}];
+      [headers addObjectsFromArray:@[@{@"name": @"User-Agent", @"value": Phone}, @{@"name": @"sec-ch-ua-mobile", @"value": @"?1"}, @{@"name": @"sec-ch-ua-platform", @"value": @"\"Android\""}]];
+      request = With(request, @{@"headers": headers});
     }
-    scriptlets_.clear();
-    if (!source) return;
-    auto e = CefDictionaryValue::Create();
-    e->SetString("source", source.UTF8String);
-    calls_[host->ExecuteDevToolsMethod(0, "Page.addScriptToEvaluateOnNewDocument", e)] = {Kind::scriptlets, 0};
+    Tell(host, nil, @"Fetch.continueRequest", request);
+  }
+  void Prepare(Tab& tab, NSDictionary* m) {
+    ready_ = m;
+    auto host = tab.browser->GetHost();
+    Drop(host, Kind::tweaks);
+    NSString* every = [m[@"everyFrame"] isKindOfClass:NSString.class] ? m[@"everyFrame"] : @"";
+    for (NSString* source in Strings(m[@"own"])) Add(host, Kind::tweaks, source, PasswordWorld);
+    for (NSString* source in Strings(m[@"page"])) Add(host, Kind::tweaks, source, nil);
+    if (every.length) Add(host, Kind::tweaks, every, nil);
+    Add(host, Kind::tweaks, [NSString stringWithFormat:@"window.__vegaRules = %d", rounds_[Kind::tweaks]], PasswordWorld);
+    frameScript_ = tab.notifications + "\n" + every.UTF8String;
+    // No JavaScript is Chromium's own setting for the site, so its frames follow it and Vega's scripts still run.
+    const std::string& url = page_;
+    auto context = host->GetRequestContext();
+    const bool off = m[@"javaScript"] && ![m[@"javaScript"] boolValue];
+    if (off || context->GetContentSetting(url, url, CEF_CONTENT_SETTING_TYPE_JAVASCRIPT) == CEF_CONTENT_SETTING_VALUE_BLOCK)
+      context->SetContentSetting(url, url, CEF_CONTENT_SETTING_TYPE_JAVASCRIPT, off ? CEF_CONTENT_SETTING_VALUE_BLOCK : CEF_CONTENT_SETTING_VALUE_DEFAULT);
+    WarnBeforeHTTP(context, m);
+    // The phone's name goes to scripts and later requests by DevTools' setting, and in this request's own headers.
+    const bool phone = [m[@"mobile"] boolValue];
+    if (phone || tab.mobile)
+      Tell(host, nil, @"Emulation.setUserAgentOverride", !phone ? @{@"userAgent": @""} : @{@"userAgent": Phone, @"platform": @"Linux armv81",
+        @"userAgentMetadata": @{@"platform": @"Android", @"platformVersion": @"10", @"architecture": @"", @"model": @"", @"mobile": @YES}});
+    tab.mobile = phone;
   }
   // Frames of another site run in processes of their own, which the page's scripts do not reach: each gets the same
   // script, whose part for frames passes its news up (zoom keys, swipes). `session` is the frame's; none: the page's.
@@ -996,12 +1138,17 @@ class PasswordRelay : public CefDevToolsMessageObserver {
       Send(@{@"event": @"notify", @"tab": @(id_.c_str()), @"request": request, @"url": Str(browser->GetMainFrame()->GetURL())});
     PollNotify(browser->GetHost());
   }
-  // A small picture of the page as it last showed, for Vega's share picker.
+  // A picture of the page: all of it as it shows, or with a scale an area. For an area Chromium redraws the page on screen
+  // zoomed to it, which is seen as a flicker, so only what the person asks for takes one.
   void Picture(CefRefPtr<CefBrowserHost> host, NSDictionary* m) {
-    auto clip = CefDictionaryValue::Create(), e = CefDictionaryValue::Create();
-    for (NSString* key in @[@"x", @"y", @"width", @"height", @"scale"]) clip->SetDouble(key.UTF8String, [m[key] doubleValue]);
-    e->SetDictionary("clip", clip);
-    e->SetString("format", [m[@"jpeg"] boolValue] ? "jpeg" : "png");
+    auto e = CefDictionaryValue::Create();
+    if (m[@"scale"]) {
+      auto clip = CefDictionaryValue::Create();
+      for (NSString* key in @[@"x", @"y", @"width", @"height", @"scale"]) clip->SetDouble(key.UTF8String, [m[key] doubleValue]);
+      e->SetDictionary("clip", clip);
+    }
+    e->SetBool("optimizeForSpeed", !m[@"scale"]);
+    e->SetString("format", "png");
     e->SetBool("captureBeyondViewport", [m[@"whole"] boolValue]);
     calls_[host->ExecuteDevToolsMethod(0, "Page.captureScreenshot", e)] = {Kind::picture, [m[@"whole"] boolValue], [m[@"id"] intValue]};
   }
@@ -1011,7 +1158,7 @@ class PasswordRelay : public CefDevToolsMessageObserver {
     calls_[host->ExecuteDevToolsMethod(0, "Page.getFrameTree", nullptr)] = {Kind::tree, 0, script};
   }
  private:
-  enum class Kind { tree, world, poll, notify, picture, scriptlets };
+  enum class Kind { tree, world, poll, notify, picture, scriptlets, tweaks, ran };
   struct Call { Kind kind; int context; int script = 0; };
   struct Pending { NSString* world; NSString* expression; };
   // Frame tree, then the world by name (the same one each time), then the script; any failure answers null.
@@ -1041,18 +1188,44 @@ class PasswordRelay : public CefDevToolsMessageObserver {
     Send(@{@"event": @"scriptResult", @"tab": @(id_.c_str()), @"id": @(script), @"value": value[@"value"] ?: NSNull.null});
   }
   std::map<int, Pending> scripts_;
-  std::vector<std::string> scriptlets_;
+  std::vector<std::string> scriptlets_, tweaks_;  // Scripts for new pages, by DevTools' ids.
+  std::string page_;  // The page it is on or on its way to.
+  std::string going_;  // The same, until its request is held.
+  NSString* asked_ = nil;  // The question to Vega about it, Vega's answer, and its request while that waits.
+  NSDictionary* answer_ = nil;
+  NSDictionary* held_ = nil;
+  std::map<Kind, int> rounds_;  // How often each kind of script was replaced.
+  NSDictionary* ready_ = nil;  // The rules in place.
+  bool there_ = false;  // The page came.
+  static NSArray* Strings(id list) {
+    return [list isKindOfClass:NSArray.class] ? [list filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id s, NSDictionary*) { return [s isKindOfClass:NSString.class]; }]] : @[];
+  }
+  static NSDictionary* With(NSDictionary* a, NSDictionary* b) { NSMutableDictionary* all = [a mutableCopy]; [all addEntriesFromDictionary:b]; return all; }
+  void Drop(CefRefPtr<CefBrowserHost> host, Kind kind) {
+    rounds_[kind]++;
+    for (auto& old : std::exchange(kind == Kind::tweaks ? tweaks_ : scriptlets_, {})) Remove(host, old);
+  }
+  void Remove(CefRefPtr<CefBrowserHost> host, const std::string& old) {
+    Tell(host, nil, @"Page.removeScriptToEvaluateOnNewDocument", @{@"identifier": @(old.c_str())});
+  }
+  void Add(CefRefPtr<CefBrowserHost> host, Kind kind, NSString* source, NSString* world) {
+    auto e = CefDictionaryValue::Create();
+    e->SetString("source", source.UTF8String);
+    if (world) e->SetString("worldName", world.UTF8String);
+    if (kind == Kind::tweaks && there_) e->SetBool("runImmediately", true);
+    calls_[host->ExecuteDevToolsMethod(0, "Page.addScriptToEvaluateOnNewDocument", e)] = {kind, rounds_[kind]};
+  }
   static NSDictionary* Parse(const void* data, size_t size) {
     id value = data ? [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:data length:size] options:0 error:nil] : nil;
     return [value isKindOfClass:NSDictionary.class] ? value : @{};
   }
   // The script's world in a frame: the same one it runs in, found by name.
-  void World(CefRefPtr<CefBrowserHost> host, NSDictionary* frame) {
+  void World(CefRefPtr<CefBrowserHost> host, NSDictionary* frame, bool unsure = false) {
     if (![frame isKindOfClass:NSDictionary.class] || ![frame[@"id"] isKindOfClass:NSString.class]) return;
     auto e = CefDictionaryValue::Create();
     e->SetString("frameId", [frame[@"id"] UTF8String]);
     e->SetString("worldName", PasswordWorld.UTF8String);
-    calls_[host->ExecuteDevToolsMethod(0, "Page.createIsolatedWorld", e)] = {Kind::world, 0};
+    calls_[host->ExecuteDevToolsMethod(0, "Page.createIsolatedWorld", e)] = {Kind::world, unsure};
   }
   void Poll(CefRefPtr<CefBrowserHost> host, int context) {
     auto e = CefDictionaryValue::Create();
@@ -1080,6 +1253,9 @@ static void AskHistory(const std::string& id, CefRefPtr<CefBrowser> browser) {
   if (auto relay = relays.find(id); relay != relays.end()) relay->second->AskHistory(browser->GetHost());
 }
 static void ForgetRelay(const std::string& id) { relays.erase(id); }
+static void AskAbout(const std::string& id, CefRefPtr<CefRequest> request) {
+  if (auto relay = relays.find(id); relay != relays.end() && !tabs[id].passwords.empty()) relay->second->Ask(request, tabs[id].clicked);
+}
 static void PageScriptlets(const std::string& id, NSString* source) {
   if (relays.count(id) && tabs.count(id)) relays[id]->Scriptlets(tabs[id].browser->GetHost(), source);
 }
@@ -1304,6 +1480,18 @@ static bool Web(NSString* url) {
   return [scheme isEqualToString:@"https"] || [scheme isEqualToString:@"http"] || [url isEqualToString:@"about:blank"];
 }
 
+// Vega's Warn Before HTTP is Chromium's own rule, which else follows a mind of its own.
+static void WarnBeforeHTTP(CefRefPtr<CefRequestContext> context, NSDictionary* m) {
+  if (!m[@"warnBeforeHTTP"]) return;
+  auto on = CefValue::Create(), off = CefValue::Create();
+  on->SetBool([m[@"warnBeforeHTTP"] boolValue]);
+  off->SetBool(false);
+  CefString error;
+  context->SetPreference("https_only_mode_enabled", on, error);
+  context->SetPreference("https_first_mode_incognito_enabled", on, error);
+  context->SetPreference("https_first_balanced_mode_enabled", off, error);
+}
+
 // A saved profile loads in the background; a page opened in it before then crashes Chromium.
 class ProfileReady : public CefRequestContextHandler {
  public:
@@ -1358,6 +1546,10 @@ static std::map<std::string, NSArray*> wantedExtensions;  // By profile, until i
 struct ExtensionWork { std::string profile; NSArray* wanted; NSMutableArray* folders; CefRefPtr<CefRegistration> listener; bool started = false; };
 static std::map<std::string, ExtensionWork> extensionWork;  // By hidden page; one for a profile at a time.
 static void SyncExtensions(const std::string& profile);
+static void TakeRules(Tab& tab, NSDictionary* m) {
+  tab.rules = [m[@"rules"] isKindOfClass:NSDictionary.class] && [m[@"rules"] count] ? m[@"rules"] : nil;
+  tab.rulesFor = Site([m[@"url"] UTF8String]);
+}
 static void Command(NSDictionary* m);
 
 class ExtensionCalls : public CefDevToolsMessageObserver {
@@ -1639,9 +1831,10 @@ static void Forget(NSDictionary* m) {
 }
 
 // Keys go in through DevTools input, which focuses the page itself: SendKeyEvent needs the page's window to be key,
-// and a hidden one never is. Mac key code to DOM key, for the keys that edit or move.
+// and a hidden one never is. Mac key code to DOM key, for the keys that edit, move or modify.
 static const std::map<int, const char*> namedKeys = {
-  {51, "Backspace"}, {48, "Tab"}, {36, "Enter"}, {76, "Enter"}, {53, "Escape"}, {117, "Delete"}, {123, "ArrowLeft"}, {124, "ArrowRight"},
+  {51, "Backspace"}, {48, "Tab"}, {36, "Enter"}, {76, "Enter"}, {53, "Escape"}, {56, "Shift"}, {60, "Shift"},
+  {59, "Control"}, {62, "Control"}, {58, "Alt"}, {61, "Alt"}, {55, "Meta"}, {54, "Meta"}, {57, "CapsLock"}, {117, "Delete"}, {123, "ArrowLeft"}, {124, "ArrowRight"},
   {125, "ArrowDown"}, {126, "ArrowUp"}, {115, "Home"}, {119, "End"}, {116, "PageUp"}, {121, "PageDown"}};
 // Mac key code to the DOM's `code` and, for a key that is no letter, its Windows key code: editors and games read these.
 static const std::map<int, std::pair<const char*, int>> physicalKeys = {
@@ -1661,7 +1854,11 @@ static const std::map<int, std::pair<const char*, int>> physicalKeys = {
   {88, {"Numpad6", 102}}, {89, {"Numpad7", 103}}, {91, {"Numpad8", 104}}, {92, {"Numpad9", 105}}, {67, {"NumpadMultiply", 106}},
   {69, {"NumpadAdd", 107}}, {78, {"NumpadSubtract", 109}}, {65, {"NumpadDecimal", 110}}, {75, {"NumpadDivide", 111}},
   {122, {"F1", 112}}, {120, {"F2", 113}}, {99, {"F3", 114}}, {118, {"F4", 115}}, {96, {"F5", 116}}, {97, {"F6", 117}}, {98, {"F7", 118}},
-  {100, {"F8", 119}}, {101, {"F9", 120}}, {109, {"F10", 121}}, {103, {"F11", 122}}, {111, {"F12", 123}}};
+  {100, {"F8", 119}}, {101, {"F9", 120}}, {109, {"F10", 121}}, {103, {"F11", 122}}, {111, {"F12", 123}},
+  {56, {"ShiftLeft", 16}}, {60, {"ShiftRight", 16}}, {59, {"ControlLeft", 17}}, {62, {"ControlRight", 17}}, {58, {"AltLeft", 18}},
+  {61, {"AltRight", 18}}, {55, {"MetaLeft", 91}}, {54, {"MetaRight", 93}}, {57, {"CapsLock", 20}},
+  {105, {"F13", 124}}, {107, {"F14", 125}}, {113, {"F15", 126}}, {106, {"F16", 127}}, {64, {"F17", 128}}, {79, {"F18", 129}},
+  {80, {"F19", 130}}, {90, {"F20", 131}}, {81, {"NumpadEqual", 187}}, {71, {"NumLock", 144}}, {110, {"ContextMenu", 93}}};
 // CEF's flags (Vega's) to DevTools': Alt 1, Ctrl 2, Meta 4, Shift 8.
 static int Modifiers(int flags) {
   return (flags & EVENTFLAG_ALT_DOWN ? 1 : 0) | (flags & EVENTFLAG_CONTROL_DOWN ? 2 : 0) |
@@ -1682,10 +1879,13 @@ static void Key(CefRefPtr<CefBrowserHost> host, NSDictionary* m) {
   if (physical != physicalKeys.end()) e->SetString("code", physical->second.first);
   // A letter's code goes by what it types, so another layout's shortcuts work; any other key's by where it is.
   e->SetInt("windowsVirtualKeyCode", first < 128 && isalpha(first) ? toupper(first) : physical != physicalKeys.end() ? physical->second.second : 0);
+  if (code >= 54 && code <= 62 && code != 57) e->SetInt("location", code == 54 || code >= 60 ? 2 : 1);  // Which of the pair.
+  e->SetBool("autoRepeat", [m[@"repeats"] boolValue]);
+  e->SetBool("isKeypad", (code >= 65 && code <= 92) && strncmp(physical != physicalKeys.end() ? physical->second.first : "", "Num", 3) == 0);
   const auto named = namedKeys.find(code);
   if (named != namedKeys.end()) e->SetString("key", named->second);
-  else if (text.length && first < 0xF700) e->SetString("key", text.UTF8String);
-  else if (physical != physicalKeys.end() && physical->second.second >= 112) e->SetString("key", physical->second.first);  // F1 to F12.
+  else if (text.length && first < 0xF700) e->SetString("key", [[m[@"key"] description] ?: text UTF8String]);
+  else if (physical != physicalKeys.end() && physical->second.second >= 112 && physical->second.second <= 131) e->SetString("key", physical->second.first);  // F1 to F20.
   if (character) { e->SetString("text", text.UTF8String); e->SetString("unmodifiedText", text.UTF8String); }
   host->ExecuteDevToolsMethod(0, "Input.dispatchKeyEvent", e);
 }
@@ -1791,6 +1991,26 @@ static void FocusPage(Tab& tab, bool on = true) {
   NSNotificationName name = on ? NSWindowDidBecomeKeyNotification : NSWindowDidResignKeyNotification;
   const SEL told = on ? @selector(windowDidBecomeKey:) : @selector(windowDidResignKey:);
   if ([page respondsToSelector:told]) ((void (*)(id, SEL, id))objc_msgSend)(page, told, [NSNotification notificationWithName:name object:tab.native]);
+}
+// DevTools input cannot say Caps Lock is on, and Remote Desktop's other computer then types small letters: with it on, a
+// typed key goes to the page's own view as a Mac key press. That types its text too, so its "char" is done.
+static bool CapsKey(Tab& tab, NSDictionary* m) {
+  const int code = [m[@"code"] intValue], flags = [m[@"modifiers"] intValue];
+  const bool up = [m[@"kind"] isEqualToString:@"up"];
+  if (up && !tab.capsKeys.erase(code)) return false;  // Pressed before Caps Lock was: the page's view would drop its release.
+  if ((!up && !(flags & EVENTFLAG_CAPS_LOCK_ON)) || (code >= 54 && code <= 62) ||
+      flags & (EVENTFLAG_COMMAND_DOWN | EVENTFLAG_CONTROL_DOWN | EVENTFLAG_ALT_DOWN)) return false;
+  NSView* page = tab.native ? FindView(tab.native.contentView.superview ?: tab.native.contentView, @"RenderWidgetHostViewCocoa") : nil;
+  if (!page) return false;
+  if ([m[@"kind"] isEqualToString:@"char"]) return true;
+  if (!up) tab.capsKeys.insert(code);
+  NSString* text = [m[@"key"] isKindOfClass:NSString.class] ? m[@"key"] : @"";
+  NSEvent* event = [NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint
+                               modifierFlags:(flags & EVENTFLAG_CAPS_LOCK_ON ? NSEventModifierFlagCapsLock : 0) | (flags & EVENTFLAG_SHIFT_DOWN ? NSEventModifierFlagShift : 0)
+                                   timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:tab.native.windowNumber context:nil
+                                  characters:text charactersIgnoringModifiers:text isARepeat:[m[@"repeats"] boolValue] keyCode:code];
+  if (event) up ? [page keyUp:event] : [page keyDown:event];
+  return true;
 }
 static void Wheel(Tab& tab, NSDictionary* m) {
   NSData* data = [m[@"event"] isKindOfClass:NSString.class] ? [[NSData alloc] initWithBase64EncodedString:m[@"event"] options:0] : nil;
@@ -1953,6 +2173,8 @@ static void Drag(const std::string& tabID, Tab& tab, NSDictionary* m) {
   const NSPoint point = NSMakePoint([m[@"x"] doubleValue], [m[@"y"] doubleValue]);
   if (!page || ![phase isKindOfClass:NSString.class] || !std::isfinite(point.x) || !std::isfinite(point.y)) return;
   if ([phase isEqualToString:@"end"]) {
+    // Chromium stops itself at an end without its begin; said together, a tab closed during a drag leaves none open.
+    [(id<NSDraggingSource>)page draggingSession:(NSDraggingSession* _Nonnull)nil willBeginAtPoint:point];
     [(id<NSDraggingSource>)page draggingSession:(NSDraggingSession* _Nonnull)nil endedAtPoint:point operation:[m[@"operations"] unsignedIntegerValue]];
     [DragBoard() clearContents];
     return;
@@ -2187,9 +2409,11 @@ static void Command(NSDictionary* m) {
     fresh.blocking = [m[@"blocking"] boolValue];
     if ([m[@"scriptlets"] isKindOfClass:NSString.class]) { std::lock_guard<std::mutex> lock(blockerLock); scriptletFile = [m[@"scriptlets"] UTF8String]; }
     if ([m[@"blocker"] isKindOfClass:NSString.class]) fresh.blocker = [m[@"blocker"] UTF8String];
+    TakeRules(fresh, m);
     tabs[id] = fresh;
     const std::string address = url.UTF8String;
     WithProfile(profile, [id, address, m](CefRefPtr<CefRequestContext> context) {
+      WarnBeforeHTTP(context, m);
       // The page opens once WebKit's sign-ins are in, so it starts signed in where Vega's WebKit pages are.
       TakeCookies(context, m, [id, address, context] {
         if (!tabs.count(id)) return;  // Closed while its profile loaded.
@@ -2211,6 +2435,7 @@ static void Command(NSDictionary* m) {
   auto browser = t->second.browser;
   auto host = browser->GetHost();
   if ([method isEqualToString:@"navigate"] && url && Web(url)) {
+    TakeRules(t->second, m);
     t->second.fresh = [m[@"fresh"] boolValue] ? url.UTF8String : "";
     if (!t->second.first.empty()) t->second.first = url.UTF8String; else browser->GetMainFrame()->LoadURL(url.UTF8String);
   }
@@ -2236,7 +2461,11 @@ static void Command(NSDictionary* m) {
     asks.erase(ask);
     if (NSArray* buttons = sheet.visible ? AskButtons(sheet) : nil) Press(buttons[[m[@"allow"] boolValue] ? 1 : 0]);
   }
-  else if ([method isEqualToString:@"close"]) t->second.window->Close();
+  else if ([method isEqualToString:@"close"]) {
+    if (t->second.downloads.empty()) return t->second.window->Close();
+    t->second.closing = true;
+    browser->GetMainFrame()->LoadURL("about:blank");
+  }
   else if ([method isEqualToString:@"resize"] && sized) {
     t->second.width = width; t->second.height = height;
     t->second.window->SetSize(CefSize(width, height + t->second.bars));
@@ -2288,8 +2517,11 @@ static void Command(NSDictionary* m) {
     if (![kind isEqualToString:@"leave"]) t->second.pointer = NSMakePoint([m[@"x"] doubleValue], [m[@"y"] doubleValue]);
     const bool down = [kind isEqualToString:@"down"], up = [kind isEqualToString:@"up"];
     if (!down && !up && ![kind isEqualToString:@"move"]) return;  // A leave needs nothing: the next move says where.
-    const int button = [m[@"button"] intValue];  // CEF's: left 0, middle 1, right 2.
-    const int mask = button == 2 ? 2 : button == 1 ? 4 : 1;
+    const int button = [m[@"button"] intValue];  // CEF's: left 0, middle 1, right 2; then a mouse's Back 3 and Forward 4.
+    if (button < 0 || button > 4) return;
+    static const char* const names[] = {"left", "middle", "right", "back", "forward"};
+    static const int masks[] = {1, 4, 2, 8, 16};
+    const int mask = masks[button];
     if (down) { t->second.option = [m[@"modifiers"] intValue] & EVENTFLAG_ALT_DOWN; t->second.pressed |= mask; host->SetFocus(true); FocusPage(t->second); CancelMenu(id); }
     auto e = CefDictionaryValue::Create();
     e->SetString("type", down ? "mousePressed" : up ? "mouseReleased" : "mouseMoved");
@@ -2297,14 +2529,14 @@ static void Command(NSDictionary* m) {
     const double zoom = std::pow(1.2, host->GetZoomLevel());
     e->SetDouble("x", [m[@"x"] doubleValue] / zoom);
     e->SetDouble("y", [m[@"y"] doubleValue] / zoom);
-    e->SetString("button", !down && !up ? (t->second.pressed & 1 ? "left" : t->second.pressed & 2 ? "right" : "none")
-                                         : button == 2 ? "right" : button == 1 ? "middle" : "left");
+    e->SetString("button", !down && !up ? (t->second.pressed & 1 ? "left" : t->second.pressed & 2 ? "right" : t->second.pressed & 4 ? "middle" : "none")
+                                         : names[button]);
     e->SetInt("buttons", t->second.pressed);
     e->SetInt("clickCount", down || up ? MAX(1, [m[@"clicks"] intValue]) : 0);
     e->SetInt("modifiers", Modifiers([m[@"modifiers"] intValue]));
     if (up) t->second.pressed &= ~mask;
     host->ExecuteDevToolsMethod(0, "Input.dispatchMouseEvent", e);
-  } else if ([method isEqualToString:@"key"]) Key(host, m);
+  } else if ([method isEqualToString:@"key"]) { if (!CapsKey(t->second, m)) Key(host, m); }
   else if ([method isEqualToString:@"text"] || [method isEqualToString:@"compose"]) {
     // Typed text and an input method's composition (Chinese, Japanese, dead keys) through DevTools input, as keys go.
     NSString* text = [m[@"text"] isKindOfClass:NSString.class] ? m[@"text"] : @"";
@@ -2323,6 +2555,8 @@ static void Command(NSDictionary* m) {
     e->SetString("expression", [NSString stringWithFormat:@"__vegaPasswordsReply(%lld, %@[0])", [m[@"id"] longLongValue], list].UTF8String);
     e->SetInt("contextId", [m[@"context"] intValue]);
     host->ExecuteDevToolsMethod(0, "Runtime.evaluate", e);
+  } else if ([method isEqualToString:@"answerLoad"]) {
+    if (auto relay = relays.find(id); relay != relays.end()) relay->second->Answer(t->second, m);
   } else if ([method isEqualToString:@"notifyReply"] || [method isEqualToString:@"pageScript"]) {
     // Vega's answer to the notification script, or its news (a click, a changed answer), in the main frame's page world.
     NSString* expression = m[@"expression"];
@@ -2443,6 +2677,7 @@ static void Command(NSDictionary* m) {
     if ([m[@"blocker"] isKindOfClass:NSString.class]) t->second.blocker = [m[@"blocker"] UTF8String];
     SetBlocking(browser->GetIdentifier(), t->second.blocking, "", t->second.blocker);
   }
+  else if ([method isEqualToString:@"save"] && url && Web(url)) host->StartDownload(url.UTF8String);
   else if ([method isEqualToString:@"devtools"]) {
     // Chromium's DevTools, in a window of its own, as WebKit's Web Inspector is the engine's own.
     const bool at = [m[@"x"] isKindOfClass:NSNumber.class] && [m[@"y"] isKindOfClass:NSNumber.class];
@@ -2487,6 +2722,8 @@ class App : public CefApp, public CefBrowserProcessHandler {
     };
     line->AppendSwitch("no-first-run");
     line->AppendSwitch("no-default-browser-check");
+    // As WebKit in Vega: a site's Auto-Play setting is Vega's to keep.
+    line->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
     // Chromium would judge a page by its hidden window, which stays behind other apps' windows when Vega comes to the
     // front: the page then froze on screen. Vega says what shows ("shown").
     line->AppendSwitch("disable-backgrounding-occluded-windows");

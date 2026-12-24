@@ -102,8 +102,7 @@ public class BrowserConfiguration {
 
         // Keyboard clicking (from satyasaibhushan/Nook): Option-F labels what is clickable in view. See Resources/link-hints.js.
         // Its own world, so a page cannot see or fake the labels.
-        if let url = Bundle.module.url(forResource: "link-hints", withExtension: "js", subdirectory: "Resources"),
-           let source = try? String(contentsOf: url, encoding: .utf8) {
+        if let source = PageSession.linkHints {
             config.userContentController.addUserScript(
                 WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .world(name: "VegaLinkHints"))
             )
@@ -256,31 +255,33 @@ public class BrowserConfiguration {
         }
 
         // FORK: relay-only WebRTC when the person turned it on (read once, at start-up).
-        if UserDefaults.standard.bool(forKey: "settings.webRTCRelayOnly") {
-            config.userContentController.addUserScript(WKUserScript(
-                source: """
-                // Nook WebRTC relay
-                (function() {
-                    const Native = window.RTCPeerConnection || window.webkitRTCPeerConnection;
-                    if (!Native) return;
-                    function Relay(configuration, constraints) {
-                        const c = Object.assign({}, configuration || {});
-                        c.iceTransportPolicy = 'relay';
-                        return new Native(c, constraints);
-                    }
-                    Relay.prototype = Native.prototype;
-                    Object.setPrototypeOf(Relay, Native);
-                    window.RTCPeerConnection = Relay;
-                    if (window.webkitRTCPeerConnection) window.webkitRTCPeerConnection = Relay;
-                })();
-                """,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: false
-            ))
+        if let source = Self.relayOnlyScript {
+            config.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
 
         return config
     }()
+
+    /// Calls go through a relay only, which hides this Mac's address (Settings > Privacy). Nil while that is off.
+    public static var relayOnlyScript: String? {
+        guard UserDefaults.standard.bool(forKey: "settings.webRTCRelayOnly") else { return nil }
+        return """
+        // Nook WebRTC relay
+        (function() {
+            const Native = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+            if (!Native) return;
+            function Relay(configuration, constraints) {
+                const c = Object.assign({}, configuration || {});
+                c.iceTransportPolicy = 'relay';
+                return new Native(c, constraints);
+            }
+            Relay.prototype = Native.prototype;
+            Object.setPrototypeOf(Relay, Native);
+            window.RTCPeerConnection = Relay;
+            if (window.webkitRTCPeerConnection) window.webkitRTCPeerConnection = Relay;
+        })();
+        """
+    }
 
     /// Optional hook for ContentBlockerManager to apply rule lists to new controllers.
     public var contentRuleListApplicator: ((WKUserContentController) -> Void)?
@@ -307,11 +308,6 @@ public class BrowserConfiguration {
 
     // MARK: - Cache-Optimized Configuration
     // Derives from shared config to preserve process pool + extension controller
-    public func cacheOptimizedWebViewConfiguration() -> WKWebViewConfiguration {
-        let config = webViewConfiguration.copy() as! WKWebViewConfiguration
-        config.userContentController = freshUserContentController()
-        return config
-    }
 
     // MARK: - Profile-Aware Configurations
     // Derive from the shared config so extension controller + process pool are inherited

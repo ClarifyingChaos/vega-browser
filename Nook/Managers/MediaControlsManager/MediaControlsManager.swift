@@ -37,12 +37,6 @@ final class MediaControlsManager {
 
     // MARK: - Media Tab Detection
 
-    /// Check if any tab has actively playing media from supported hosts
-    func hasActiveMediaTab() -> Bool {
-        guard browserManager != nil else { return false }
-        return findActiveMediaTab() != nil
-    }
-
     /// Find the first tab with actively playing media (prioritize tabs with playing media).
     /// Uses a cached weak reference to avoid iterating all tabs when possible.
     func findActiveMediaTab() -> PageSession? {

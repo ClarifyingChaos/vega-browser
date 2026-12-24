@@ -197,6 +197,7 @@ private struct SplitPaneButton: View {
         }
         .buttonStyle(PlainButtonStyle())
         .vegaHelp(help)
+        .accessibilityLabel(help)
         .onHoverTracking { isHovering = $0 }
     }
 }

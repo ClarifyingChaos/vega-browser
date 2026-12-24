@@ -537,16 +537,9 @@ extension PageSession: WKNavigationDelegate {
         // Air Traffic Control — route cross-domain navigations to designated spaces.
         // Main frame only: an embedded iframe must not open tabs in another space.
         if navigationAction.targetFrame?.isMainFrame == true,
-           let url = navigationAction.request.url {
-            var currentHost = self.url.host?.lowercased() ?? ""
-            if currentHost.hasPrefix("www.") { currentHost = String(currentHost.dropFirst(4)) }
-            var destHost = url.host?.lowercased() ?? ""
-            if destHost.hasPrefix("www.") { destHost = String(destHost.dropFirst(4)) }
-            if !currentHost.isEmpty && !destHost.isEmpty && currentHost != destHost,
-               controller?.siteRouting.applyRoute(url: url, from: self) == true {
-                decisionHandler(.cancel)
-                return
-            }
+           let url = navigationAction.request.url, goesToItsSpace(url) {
+            decisionHandler(.cancel)
+            return
         }
 
         // A favorite or pinned tab stays on its site: a clicked link to another site opens in Peek,

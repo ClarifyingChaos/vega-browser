@@ -234,14 +234,19 @@ final class NativeMessagingHandler: NSObject {
 
     // MARK: - Host lookup
 
-    private static let manifestDirectories = [
-        "Library/Application Support/Nook/NativeMessagingHosts",
-        "Library/Application Support/Google/Chrome/NativeMessagingHosts",
-        "Library/Application Support/Chromium/NativeMessagingHosts",
-        "Library/Application Support/Microsoft Edge/NativeMessagingHosts",
-        "Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts",
-        "Library/Application Support/Mozilla/NativeMessagingHosts",
-    ]
+    /// Each browser's folder for the person's own hosts, then the one for the whole Mac: Chrome's and Edge's differ.
+    private static let manifestFolders: [URL] = {
+        let own = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let all = URL(fileURLWithPath: "/Library")
+        return [
+            own.appendingPathComponent("Nook"),
+            own.appendingPathComponent("Google/Chrome"), all.appendingPathComponent("Google/Chrome"),
+            own.appendingPathComponent("Chromium"), all.appendingPathComponent("Application Support/Chromium"),
+            own.appendingPathComponent("Microsoft Edge"), all.appendingPathComponent("Microsoft/Edge"),
+            own.appendingPathComponent("BraveSoftware/Brave-Browser"),
+            own.appendingPathComponent("Mozilla"), all.appendingPathComponent("Application Support/Mozilla"),
+        ].map { $0.appendingPathComponent("NativeMessagingHosts") }
+    }()
 
     /// Find a host manifest for `applicationId` that allows the calling extension, and return
     /// its validated executable. Mirrors Chrome's rules: the manifest `name` must match, the
@@ -258,56 +263,64 @@ final class NativeMessagingHandler: NSObject {
             return nil
         }
 
-        let fm = FileManager.default
-        let home = fm.homeDirectoryForCurrentUser
-        let manifestName = "\(applicationId).json"
-        var manifestPaths: [URL] = []
-        for dir in Self.manifestDirectories {
-            manifestPaths.append(home.appendingPathComponent(dir).appendingPathComponent(manifestName))
-            manifestPaths.append(URL(fileURLWithPath: "/\(dir)").appendingPathComponent(manifestName))
-        }
-
-        for manifestURL in manifestPaths {
-            guard let data = try? Data(contentsOf: manifestURL),
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else { continue }
-
-            guard json["name"] as? String == applicationId,
-                  (json["type"] as? String ?? "stdio") == "stdio",
-                  let binaryPath = json["path"] as? String, binaryPath.hasPrefix("/")
-            else {
-                Self.logger.error("Ignoring malformed host manifest \(manifestURL.path, privacy: .public)")
-                continue
-            }
-
-            let allowedOrigins = Set(json["allowed_origins"] as? [String] ?? [])
-            guard !allowedOrigins.isDisjoint(with: callerOrigins) else {
-                Self.logger.info("Host manifest \(manifestURL.path, privacy: .public) does not allow this extension")
-                continue
-            }
-
-            let canonicalURL = URL(fileURLWithPath: binaryPath).resolvingSymlinksInPath()
-            let canonicalPath = canonicalURL.path
-            let allowedPrefixes = [
-                "\(home.path)/Library/",
-                "/Applications/",
-                "/usr/local/",
-                "/usr/bin/",
-                "/opt/",
-                "/Library/",
-            ]
-            guard !binaryPath.contains(".."),
-                  fm.isExecutableFile(atPath: canonicalPath),
-                  allowedPrefixes.contains(where: { canonicalPath.hasPrefix($0) })
-            else {
-                Self.logger.error("SECURITY: Refusing host binary \(canonicalPath, privacy: .public) from \(manifestURL.path, privacy: .public)")
-                continue
-            }
-
-            Self.logger.info("Using native host \(canonicalPath, privacy: .public) from \(manifestURL.path, privacy: .public)")
-            return canonicalURL
+        for manifestURL in Self.manifestFolders.map({ $0.appendingPathComponent("\(applicationId).json") }) {
+            guard let host = Self.executable(ofHost: applicationId, in: manifestURL, for: callerOrigins) else { continue }
+            Self.logger.info("Using native host \(host.path, privacy: .public) from \(manifestURL.path, privacy: .public)")
+            return host
         }
         return nil
+    }
+
+    /// The manifests of the Mac's native hosts that allow one of these origins, by host name: Chromium's extensions use the
+    /// hosts Vega's own do.
+    static func manifests(for origins: Set<String>) -> [String: URL] {
+        var found: [String: URL] = [:]
+        for folder in manifestFolders {
+            for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where file.pathExtension == "json" {
+                let name = file.deletingPathExtension().lastPathComponent
+                if found[name] == nil, executable(ofHost: name, in: file, for: origins) != nil { found[name] = file }
+            }
+        }
+        return found
+    }
+
+    private static func executable(ofHost name: String, in manifestURL: URL, for origins: Set<String>) -> URL? {
+        guard let data = try? Data(contentsOf: manifestURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+
+        guard json["name"] as? String == name,
+              (json["type"] as? String ?? "stdio") == "stdio",
+              let binaryPath = json["path"] as? String, binaryPath.hasPrefix("/")
+        else {
+            logger.error("Ignoring malformed host manifest \(manifestURL.path, privacy: .public)")
+            return nil
+        }
+
+        guard !origins.isDisjoint(with: json["allowed_origins"] as? [String] ?? []) else {
+            logger.info("Host manifest \(manifestURL.path, privacy: .public) does not allow this extension")
+            return nil
+        }
+
+        let fm = FileManager.default
+        let canonicalURL = URL(fileURLWithPath: binaryPath).resolvingSymlinksInPath()
+        let canonicalPath = canonicalURL.path
+        let allowedPrefixes = [
+            "\(fm.homeDirectoryForCurrentUser.path)/Library/",
+            "/Applications/",
+            "/usr/local/",
+            "/usr/bin/",
+            "/opt/",
+            "/Library/",
+        ]
+        guard !binaryPath.contains(".."),
+              fm.isExecutableFile(atPath: canonicalPath),
+              allowedPrefixes.contains(where: { canonicalPath.hasPrefix($0) })
+        else {
+            logger.error("SECURITY: Refusing host binary \(canonicalPath, privacy: .public) from \(manifestURL.path, privacy: .public)")
+            return nil
+        }
+        return canonicalURL
     }
 
     // MARK: - Framing

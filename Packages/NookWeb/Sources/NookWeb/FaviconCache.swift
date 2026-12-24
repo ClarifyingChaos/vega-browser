@@ -264,11 +264,6 @@ public final class FaviconCache: @unchecked Sendable {
         return (memoryCount, diskCount)
     }
 
-    /// Keys currently in memory.
-    public var memoryKeys: [String] {
-        lock.withLock { Array(memory.keys) }
-    }
-
     // MARK: - Private
 
     /// How many icons the disk keeps. Memory holds fewer; leaving memory no longer deletes a file.

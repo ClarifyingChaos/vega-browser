@@ -104,7 +104,7 @@ final class ChromiumPageView: NSView {
                     MainActor.assumeIsolated {
                         switch name {
                         case NSWindow.didMoveNotification: self?.place()
-                        case NSWindow.didResignKeyNotification: self?.freePointer()
+                        case NSWindow.didResignKeyNotification: self?.freePointer(); self?.releaseModifiers()
                         default: self?.sendShown()
                         }
                     }
@@ -132,7 +132,10 @@ final class ChromiumPageView: NSView {
     }
     /// Only a page on screen holds focus: the helper keeps a focused one "visible" to its site, and AppKit tells a view
     /// taken out of its window nothing.
-    private func sendFocus(_ on: Bool) { page?.send("focus", ["on": on && isShown]) }
+    private func sendFocus(_ on: Bool) {
+        if !(on && isShown) { releaseModifiers() }
+        page?.send("focus", ["on": on && isShown])
+    }
     override func viewDidHide() { super.viewDidHide(); sendShown() }
     override func viewDidUnhide() { super.viewDidUnhide(); sendShown() }
 
@@ -162,6 +165,7 @@ final class ChromiumPageView: NSView {
     }
 
     private func mouse(_ kind: String, _ event: NSEvent, button: Int = 0, extra: [String: Any] = [:]) {
+        releaseModifiers(except: event.modifierFlags)
         var extra = extra
         if holdsPointer, kind != "wheel", let data = event.cgEvent?.data as Data? { extra["event"] = data.base64EncodedString() }
         let point = convert(event.locationInWindow, from: nil)
@@ -178,8 +182,11 @@ final class ChromiumPageView: NSView {
     override func mouseUp(with event: NSEvent) { mouse("up", event) }
     override func rightMouseDown(with event: NSEvent) { window?.makeFirstResponder(self); mouse("down", event, button: 2) }
     override func rightMouseUp(with event: NSEvent) { mouse("up", event, button: 2) }
-    override func otherMouseDown(with event: NSEvent) { mouse("down", event, button: 1) }
-    override func otherMouseUp(with event: NSEvent) { mouse("up", event, button: 1) }
+    override func otherMouseDown(with event: NSEvent) { mouse("down", event, button: Self.otherButton(event)) }
+    override func otherMouseUp(with event: NSEvent) { mouse("up", event, button: Self.otherButton(event)) }
+    override func otherMouseDragged(with event: NSEvent) { mouse("move", event) }
+    /// AppKit counts the middle button as 2, Chromium as 1; a mouse's Back (3) and Forward (4) are the same in both.
+    private static func otherButton(_ event: NSEvent) -> Int { event.buttonNumber == 2 ? 1 : event.buttonNumber }
     override func mouseMoved(with event: NSEvent) { mouse("move", event) }
     override func mouseDragged(with event: NSEvent) { mouse("move", event) }
     override func rightMouseDragged(with event: NSEvent) { mouse("move", event) }
@@ -311,6 +318,7 @@ final class ChromiumPageView: NSView {
         if event.keyCode == 53, let escaped = (page as? ChromiumExtensionPage)?.escaped { return escaped() }
         if event.keyCode == 53, holdsPointer { return freePointer() }
         if event.keyCode == 53, page?.isFullScreen == true { page?.send("exitFullscreen") }
+        releaseModifiers(except: event.modifierFlags)
         let composing = marked != nil
         typed = ""; methodTook = false; inKeyDown = true
         interpretKeyEvents([event])
@@ -326,8 +334,30 @@ final class ChromiumPageView: NSView {
     }
     override func keyUp(with event: NSEvent) { key("up", event, text: event.charactersIgnoringModifiers ?? "") }
 
+    /// Shift and its like are keys too: a page that passes keys on, as Remote Desktop does, needs their own press and release.
+    private static let modifierKeys: [UInt16: NSEvent.ModifierFlags] = [
+        56: .shift, 60: .shift, 59: .control, 62: .control, 58: .option, 61: .option, 55: .command, 54: .command, 57: .capsLock]
+    private var heldModifiers: Set<UInt16> = []
+    override func flagsChanged(with event: NSEvent) {
+        guard let flag = Self.modifierKeys[event.keyCode] else { return }
+        let down = event.modifierFlags.contains(flag) && !heldModifiers.contains(event.keyCode)
+        // As in Chrome on a Mac, Caps Lock is pressed while it is on: nothing to let go of when the page is left.
+        if flag != .capsLock { if down { heldModifiers.insert(event.keyCode) } else { heldModifiers.remove(event.keyCode) } }
+        key(down ? "down" : "up", event, text: "")
+    }
+    /// A release that goes to another view, a menu or another app never comes here.
+    private func releaseModifiers(except held: NSEvent.ModifierFlags = []) {
+        for (code, flag) in Self.modifierKeys where !held.contains(flag) && heldModifiers.remove(code) != nil {
+            page?.send("key", ["kind": "up", "code": Int(code), "text": "", "modifiers": 0])
+        }
+    }
+
     private func key(_ kind: String, _ event: NSEvent, text: String) {
-        page?.send("key", ["kind": kind, "code": Int(event.keyCode), "text": text, "modifiers": Self.modifiers(event)])
+        // What the page hears as the key: with Caps Lock or Option what it types, unlike `text`, its plain letter.
+        let typing = event.type != .flagsChanged && event.modifierFlags.isDisjoint(with: [.command, .control])
+        let name = !typing ? text : event.characters?.isEmpty == false ? event.characters! : "Dead"
+        page?.send("key", ["kind": kind, "code": Int(event.keyCode), "text": text, "key": name,
+                           "repeats": event.type == .keyDown && event.isARepeat, "modifiers": Self.modifiers(event)])
     }
 
     // The Edit menu, on the page's focused field.
@@ -341,7 +371,6 @@ final class ChromiumPageView: NSView {
     override func selectAll(_ sender: Any?) { edit("selectAll") }
     private func edit(_ action: String) { page?.send("edit", ["action": action]) }
 
-    /// CEF's event flags (cef_event_flags_t).
     /// CEF's event flags (cef_event_flags_t).
     private static func modifiers(_ event: NSEvent) -> Int {
         let flags = event.modifierFlags

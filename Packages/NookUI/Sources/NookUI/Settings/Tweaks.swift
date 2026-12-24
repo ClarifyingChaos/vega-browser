@@ -32,6 +32,7 @@ public struct SettingsTweaksTab: View {
                                 .foregroundStyle(NookDesign.Surface.danger)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Remove Site")
                     } label: {
                         Text(site)
                     }

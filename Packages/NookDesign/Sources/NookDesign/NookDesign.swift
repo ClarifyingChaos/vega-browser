@@ -60,7 +60,6 @@ public enum NookDesign {
         public static let folderIndent: CGFloat = 20
         #endif
         public static let sidebarTop: CGFloat = 46     // FORK: Arc's title band (was 52); its buttons are centred at 23 pt
-        public static let trafficLights: CGFloat = 88  // leading space the traffic lights take in the title row
         public static let titleFade: CGFloat = 20      // trailing fade on long row titles
     }
 
@@ -114,15 +113,12 @@ public enum NookDesign {
         public static let pipSkip: CGFloat = 48        // PiP skip buttons, as in the system PiP window
         public static let pipPlay: CGFloat = 64        // PiP play/pause, as in the system PiP window
         public static let pipScrub: CGFloat = 4        // PiP scrubber track
-        public static let spaceTarget: CGFloat = 32    // space switcher button
         public static let libraryList: CGFloat = 420   // preferred width of the library's History and Downloads
         public static let librarySpaces: CGFloat = 840 // ...and of its Spaces page
         public static let libraryMin: CGFloat = 417    // narrowest the library gets, whatever the window
         public static let libraryEdgeGap: CGFloat = 56 // window width the library leaves uncovered
 
         // Settings
-        public static let settingsChip: CGFloat = 22           // tinted icon chip in the settings sidebar
-        public static let settingsIcon: CGFloat = 32           // icon tile in a settings list row
         public static let statusDot: CGFloat = 8               // inline state dot in a settings row
         public static let fieldNarrow: CGFloat = 100           // numeric field, inline progress bar
         public static let textEditorHeight: CGFloat = 200      // multi-line editor, scrolling value box
@@ -132,8 +128,6 @@ public enum NookDesign {
         public static let sheetSmallHeight: CGFloat = 360
         public static let sheetMediumWidth: CGFloat = 600      // record detail
         public static let sheetMediumHeight: CGFloat = 500
-        public static let sheetLargeWidth: CGFloat = 800       // data management browser
-        public static let sheetLargeHeight: CGFloat = 600
     }
 
     /// Sidebar navigation/footer controls, sized independently of inline row actions.
@@ -145,7 +139,6 @@ public enum NookDesign {
         public static let button: CGFloat = 32   // FORK: Arc's 32 pt title-row and bottom-bar buttons (was 30)
         public static let gap: CGFloat = 2
         public static let trafficLightsInset: CGFloat = 77   // FORK: Arc's toggle starts 3 pt past the zoom button, which ends at 74
-        public static let footerSideReserve: CGFloat = 66
     }
 
     /// The user's sidebar icon size, read from the global defaults domain where System Settings
@@ -198,12 +191,7 @@ public enum NookDesign {
         }
         public static var font: SwiftUI.Font { NookDesign.Font.ui(SidebarSize.current.titleSize) } // tab title; FORK: Arc's regular weight (was medium)
         public static let pressScale: CGFloat = 0.985
-        public static let dragScale: CGFloat = 1.025
-        public static let dragOpacity: Double = 0.96
         public static let previewPadding: CGFloat = 12
-        public static let liftShadowRadius: CGFloat = 8
-        public static let liftShadowY: CGFloat = 3
-        public static let liftShadowOpacity: Double = 0.20
         public static let dropIndicatorHeight: CGFloat = 2
     }
 

@@ -135,21 +135,6 @@ class CookieManager: ObservableObject {
         await loadCookies()
     }
     
-    func searchCookies(_ query: String) -> [CookieInfo] {
-        guard !query.isEmpty else { return cookies }
-        
-        let lowercaseQuery = query.lowercased()
-        return cookies.filter { cookie in
-            cookie.name.lowercased().contains(lowercaseQuery) ||
-            cookie.domain.lowercased().contains(lowercaseQuery) ||
-            cookie.value.lowercased().contains(lowercaseQuery)
-        }
-    }
-    
-    func filterCookies(_ filter: CookieFilter) -> [CookieInfo] {
-        return cookies.filter { filter.matches($0) }
-    }
-    
     func sortCookies(_ cookies: [CookieInfo], by sortOption: CookieSortOption, ascending: Bool = true) -> [CookieInfo] {
         let sorted = cookies.sorted { lhs, rhs in
             switch sortOption {
@@ -214,19 +199,6 @@ class CookieManager: ObservableObject {
 // MARK: - Cookie Management Extensions
 
 extension CookieManager {
-    func exportCookies() -> String {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = .prettyPrinted
-        
-        do {
-            let data = try encoder.encode(cookies)
-            return String(data: data, encoding: .utf8) ?? ""
-        } catch {
-            return ""
-        }
-    }
-    
     func getCookieDetails(_ cookie: CookieInfo) -> [String: String] {
         var details: [String: String] = [:]
         

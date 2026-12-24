@@ -35,7 +35,6 @@ struct ExtensionActionButton: View {
     @Environment(BrowserWindowState.self) private var windowState
     @State private var isHovering: Bool = false
     @State private var badgeText: String?
-    @State private var badgeRefreshId: UUID = UUID()
 
     /// The extension set of the space this window shows.
     private var extensionSet: ExtensionManager { ExtensionSetRegistry.shared.manager(for: windowState) }

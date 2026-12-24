@@ -4,7 +4,7 @@
 <key>CFBundleExecutable</key><string>Vega Chromium</string>
 <key>CFBundleIdentifier</key><string>com.vega.chromium</string>
 <!-- One higher with each Vega Chromium published, whatever Chromium's own version: updates go by it. -->
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>CFBundleShortVersionString</key><string>158.0.8127.108</string>
 <key>CFBundleName</key><string>Vega Chromium</string>
 <key>CFBundlePackageType</key><string>APPL</string>

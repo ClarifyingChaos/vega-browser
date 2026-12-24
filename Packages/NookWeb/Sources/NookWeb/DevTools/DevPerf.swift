@@ -21,8 +21,6 @@ public struct DevInteraction: Equatable {
     /// Last handler to the next paint.
     public var presentationDelay: Double
     public var target: String
-    /// Unique selector for highlighting.
-    public var path: String
 }
 
 public struct DevPerf: Equatable {
@@ -33,7 +31,6 @@ public struct DevPerf: Equatable {
     public var lcp: Double?
     public var lcpSize: Int?
     public var lcpTarget: String?
-    public var lcpPath: String?
     public var lcpURL: String?
     /// Longest entry per interaction id.
     public private(set) var interactions: [Int: DevInteraction] = [:]
@@ -62,14 +59,13 @@ public struct DevPerf: Equatable {
                 id: id, name: m["name"] as? String ?? "", duration: duration,
                 inputDelay: max(0, ps - start), processing: max(0, pe - ps),
                 presentationDelay: max(0, start + duration - pe),
-                target: m["target"] as? String ?? "", path: m["path"] as? String ?? "")
+                target: m["target"] as? String ?? "")
             if let old = interactions[id], old.duration >= duration { return }
             interactions[id] = next
         case "lcp":
             lcp = num("time")
             lcpSize = (m["size"] as? NSNumber)?.intValue
             lcpTarget = m["target"] as? String
-            lcpPath = m["path"] as? String
             lcpURL = (m["url"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         case "fcp":
             fcp = num("time")

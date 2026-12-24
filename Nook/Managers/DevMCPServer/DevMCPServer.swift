@@ -735,7 +735,6 @@ final class DevMCPServer {
                 if let s = session {
                     status["blockingApplied"] = cb.shouldApplyBlocking(to: s)
                     status["oauthFlow"] = s.isOAuthFlow
-                    status["temporarilyDisabled"] = cb.isTemporarilyDisabled(tabId: s.itemID)
                 }
                 return text(json(status))
 

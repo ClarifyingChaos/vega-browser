@@ -46,15 +46,6 @@ public extension Color {
             return Color(.sRGB, red: t.red, green: t.green, blue: t.blue)
         }
     }
-
-    /// This colour, darkened until white text reads on it (relative luminance at most `limit`).
-    func deepened(to limit: Double) -> Color {
-        let c = resolve(in: EnvironmentValues())
-        let r = Double(c.linearRed), g = Double(c.linearGreen), b = Double(c.linearBlue)
-        let light = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        let share = light > limit ? limit / light : 1
-        return Color(.sRGBLinear, red: r * share, green: g * share, blue: b * share)
-    }
 }
 
 /// The space's colour for whatever sets none nearer, and its controls' tint.

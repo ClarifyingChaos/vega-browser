@@ -4,7 +4,7 @@
 //  Nook
 //
 //  One page's console and network log while Developer Mode is on. The capture script posts
-//  batches to PageSession, which hands them here; the DevPanel and DevMCP read from it.
+//  batches to PageSession, which hands them here; DevMCP reads from it.
 //
 
 import Foundation
@@ -83,11 +83,6 @@ public final class DevCapture {
         for e in blocked.items where e.action == .blocked { counts[e.host, default: 0] += 1 }
         // ponytail: counts distinct URLs per host; repeats of one URL do not add.
         return counts.map { ($0.key, $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.host < $1.host }
-    }
-
-    /// For lines Nook writes itself: the evaluate field's input and result.
-    public func appendLocal(level: String, _ text: String) {
-        console.append(DevConsoleEntry(level: level, message: text))
     }
 
     /// Takes one posted batch. Anything that is not the expected shape is ignored.

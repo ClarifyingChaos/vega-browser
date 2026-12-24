@@ -46,17 +46,7 @@ class DragLockManager: ObservableObject {
         lockStartTime = nil
     }
 
-    func forceReleaseAll() {
-        isLocked = false
-        lockOwner = nil
-        lockStartTime = nil
-    }
-
     // MARK: - Convenience Methods
-
-    func canStartAnyDrag() -> Bool {
-        return !isLocked
-    }
 
     func startDrag(ownerID: String = UUID().uuidString) -> Bool {
         return attemptLock(ownerID: ownerID)
@@ -64,15 +54,5 @@ class DragLockManager: ObservableObject {
 
     func endDrag(ownerID: String = UUID().uuidString) {
         releaseLock(ownerID: ownerID)
-    }
-
-    // MARK: - Debug Info
-
-    var debugInfo: String {
-        if isLocked {
-            return "🔒 LOCKED by \(lockOwner ?? "unknown") for \(String(format: "%.2f", lockStartTime.map { Date().timeIntervalSince($0) } ?? 0))s"
-        } else {
-            return "🔓 UNLOCKED"
-        }
     }
 }

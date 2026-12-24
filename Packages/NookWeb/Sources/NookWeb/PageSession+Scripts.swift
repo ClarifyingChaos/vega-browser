@@ -378,32 +378,8 @@ extension PageSession: WKScriptMessageHandler {
 
         case "nookSponsorBlock":
             // Only a YouTube page has a reason to ask for segments or report a skip.
-            if let sponsorBlock = controller?.sponsorBlock,
-               sponsorBlock.isYouTubeDomain(message.frameInfo.securityOrigin.host),
-               let body = message.body as? [String: Any],
-               let type = body["type"] as? String
-            {
-                switch type {
-                case "video-changed":
-                    if let videoID = body["videoID"] as? String,
-                       videoID.range(of: "^[A-Za-z0-9_-]{11}\\z", options: .regularExpression) != nil {
-                        Task { @MainActor [weak self] in
-                            guard let webView = message.webView else { return }
-                            let segments = await self?.controller?.sponsorBlock
-                                .fetchSegments(for: videoID) ?? []
-                            self?.controller?.sponsorBlock
-                                .deliverSegments(segments, to: webView)
-                        }
-                    }
-                case "segment-skipped":
-                    // Telemetry: report viewed segment to SponsorBlock
-                    if let uuid = body["uuid"] as? String,
-                       uuid.range(of: "^[0-9a-f]{64,}\\z", options: .regularExpression) != nil {
-                        sponsorBlock.reportViewedSegment(uuid: uuid, isPrivate: isPrivate)
-                    }
-                default:
-                    break
-                }
+            sponsorBlockAsked(message.body, host: message.frameInfo.securityOrigin.host) { [weak self, weak webView = message.webView] segments in
+                if let webView { self?.controller?.sponsorBlock.deliverSegments(segments, to: webView) }
             }
 
         default:

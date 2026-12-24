@@ -2,6 +2,37 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.24 (2026-12-24)
+
+### Fixes
+
+- **Chromium pages play H.264, HEVC and AAC**, so videos on Pinterest, X and the many other sites that use them play there too. The offer to open them in WebKit is gone.
+- **Drag links, pictures and text out of Chromium pages**, or around in them, with the picture under the pointer as in WebKit.
+- **Chromium pages can start a download from an extension**, so Chrome Remote Desktop can fetch its installer on a Mac that does not have it yet.
+- **A site's settings count in Chromium too**: JavaScript, Mobile Site and Auto-Play now do there what they do in WebKit, also on sites that answer from the Mac itself.
+- **Your tweaks work on Chromium pages**: YouTube, SponsorBlock, Hide Shorts, Reddit, Facebook, the picture and video download button, sites that open in a space of their own, Link Previews and link hints.
+- **Chromium pages no longer flicker** after loading and when you switch tabs. Reading a page's colors for the bar around it redrew the page on screen.
+- **Chrome Remote Desktop finds its app on your Mac**, in WebKit and in Chromium. Vega looked for apps installed for the whole Mac in the wrong folder, so the site kept asking to install it.
+- **Shift, Caps Lock, Control, Option and Command work inside Remote Desktop** and other Chromium pages that pass on each key, so capital letters arrive on the other computer. The number pad and F13 to F20 are passed on too.
+- **Dragging with the middle mouse button** works on Chromium pages, and a mouse's Back and Forward buttons no longer count as a middle click there.
+- **Closing a Chromium tab no longer loses its download**: the file finishes, as in WebKit.
+- **Vega recovers better when Chromium stops**: a new start is no longer shut down by the old one ending.
+- **The ad blocker no longer hides innocent pages and pictures** whose address only begins like a blocked one, such as Google's holiday pictures. Ads and trackers are blocked as before.
+- **YouTube's Sponsored tiles and other ad boxes are hidden again.** The filter lists had grown past Vega's limit, and the rules that hide things, Vega's own for YouTube among them, were the ones left out.
+- **YouTube tweaks work again on more of the site.** Frame thumbnails also cover custom thumbnails, and hiding Shorts also hides it from the wide menu.
+- **Games and 3D pages can capture the mouse** in WebKit, which Vega always refused before. Escape gives it back.
+- **Switching away from a Chromium tab is smoother**, most of all on Retina displays.
+- **The extension stores always open in WebKit**, where Vega can add extensions, also from a link on a Chromium page.
+- **The Library's last buttons and Back can be reached in a short window**, View says Hide Library while it is open, and more buttons have names for VoiceOver.
+- **Console, Network and Performance are gone from the developer bar**, along with Developer Panel in the View menu. They only opened Ask Vega; Web Inspector has all three, and the error count in the address bar now opens it.
+
+### Privacy and security
+
+- Chromium pages now follow Vega's privacy settings that only WebKit followed before: trackers are removed from links you open, known redirectors are skipped, Warn Before HTTP asks first, and calls can be kept to a relay.
+- Looking for a site's icon never opens the page you are on a second time, so a one-time link is used once.
+- A Chromium page can't open the extension stores without a click; Vega shows its pop-up notice instead.
+- In Chromium an extension reaches only the apps on your Mac that name that extension, with the checks Vega makes in WebKit.
+
 ## Vega 1.9.23 (2026-12-23)
 
 ### Fixes

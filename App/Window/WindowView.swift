@@ -408,7 +408,7 @@ struct WindowView: View {
     private func FloatingAIChat() -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.panelRadius)
         VStack(spacing: 0) {
-            DevPanelColumn()
+            SidebarAIChat()
         }
         // As tall as 560 pt, less when the window is shorter.
         .frame(width: min(max(windowState.aiSidebarWidth, 320), 440))
@@ -552,7 +552,7 @@ struct WindowView: View {
 
     @ViewBuilder
     private func AISidebar() -> some View {
-        DevPanelColumn()
+        SidebarAIChat()
             .frame(width: windowState.aiSidebarWidth)
             .overlay(alignment: .leading) {
                 AISidebarResizeView()
@@ -565,20 +565,6 @@ struct WindowView: View {
             .environmentObject(browserManager)
             .environment(windowState)
             .environment(nookSettings)
-    }
-
-    private func websiteColumnClipShape(cornerRadius: CGFloat, hasTopBar: Bool) -> AnyShape {
-        if hasTopBar {
-            return AnyShape(UnevenRoundedRectangle(
-                topLeadingRadius: 0,
-                bottomLeadingRadius: cornerRadius,
-                bottomTrailingRadius: cornerRadius,
-                topTrailingRadius: 0,
-                style: .continuous
-            ))
-        } else {
-            return AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        }
     }
 }
 

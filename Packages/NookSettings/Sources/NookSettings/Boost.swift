@@ -45,7 +45,6 @@ public struct Boost: Codable, Identifiable, Equatable, Sendable {
 
     public static let brightnessRange = 0.5...1.5
     public static let contrastRange = 0.5...1.5
-    public static let fontScaleRange = 0.8...2.0
     public static let tintStrengthRange = 0.05...0.8
 
     public init(

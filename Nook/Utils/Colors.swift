@@ -8,7 +8,6 @@ import AppKit
 struct AppColors {
     static let textPrimary = Color(nsColor: .labelColor)
     static let textSecondary = Color(nsColor: .secondaryLabelColor)
-    static let textTertiary = Color(nsColor: .tertiaryLabelColor)
 
 }
 

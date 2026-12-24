@@ -71,9 +71,7 @@ public class BrowserWindowState {
     /// Whether the AI chat panel is visible in this window
     public var isSidebarAIChatVisible: Bool = false
 
-    /// The right column's tab while Developer Mode is on. The column is the AI chat otherwise.
-    public var devPanelTab: DevPanelTab = .agent
-    /// Text a pick or Send to Agent put in the Agent tab's compose box; the chat takes it and clears it.
+    /// Text a pick or Look It Up put in the chat's compose box; the chat takes it and clears it.
     public var agentDraft: String?
 
     /// Whether the command palette is visible in this window
@@ -102,9 +100,6 @@ public class BrowserWindowState {
 
     /// Frame of the URL bar within this window
     public var urlBarFrame: CGRect = .zero
-
-    /// Toast info for this window
-    var toastInfo: WindowToastInfo?
 
     /// Presentation flag for the copy URL toast
     public var isShowingCopyURLToast: Bool = false
@@ -157,9 +152,6 @@ public class BrowserWindowState {
     public var ephemeralProfile: Profile?
     /// A private window's extension set, that of the window it was opened from. Nil is the default.
     @ObservationIgnored public var privateExtensionSetID: UUID?
-
-    /// Whether the download warning has been shown in this incognito session
-    var hasShownDownloadWarning: Bool = false
 
     // MARK: - Tab Model (TabsController)
 
@@ -232,19 +224,6 @@ public enum SidebarMenuTab: Hashable, Sendable {
     case archive
     case media   // FORK: Arc's Media view
     case easels  // FORK: Arc's Easels in the library
-}
-
-/// Toast information specific to a window
-struct WindowToastInfo: Equatable {
-    public let message: String
-    public let timestamp: Date
-    public let duration: TimeInterval
-
-    public init(message: String, duration: TimeInterval = 2.0) {
-        self.message = message
-        self.timestamp = Date()
-        self.duration = duration
-    }
 }
 
 /// `progress` of the way from space `from` to space `to`, while a swipe is under way.

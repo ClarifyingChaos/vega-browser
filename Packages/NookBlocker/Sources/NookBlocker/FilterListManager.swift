@@ -136,30 +136,6 @@ public final class FilterListManager {
 
     // MARK: - Public API
 
-    /// Returns all cached filter list contents. Downloads any missing lists first.
-    func loadAllFilterLists() async -> [String] {
-        var results: [String] = []
-
-        for list in Self.defaultLists {
-            if let content = loadCachedList(list) {
-                results.append(content)
-            }
-        }
-
-        return results
-    }
-
-    /// Returns true if any lists were actually downloaded (changed on disk).
-    var hasCachedLists: Bool {
-        for list in Self.defaultLists {
-            let file = cacheDir.appendingPathComponent(list.filename)
-            if FileManager.default.fileExists(atPath: file.path) {
-                return true
-            }
-        }
-        return false
-    }
-
     /// Download filter lists (default + enabled optional) whose `! Expires:` interval has elapsed
     /// since the last check, or all of them when `force` is set. Returns true if any list changed.
     @discardableResult

@@ -185,6 +185,12 @@ public enum RedditTweaks {
         return components.url
     }
 
+    /// The page-world script for the page at `url`, nil when it needs none.
+    public static func source(for url: URL, settings: NookSettingsService) -> String? {
+        let host = url.host?.lowercased() ?? ""
+        return settings.redditSortHot && (host == "reddit.com" || host.hasSuffix(".reddit.com")) ? script : nil
+    }
+
     /// Main-frame navigation hook, next to FacebookTweaks. The script gates on hostname itself,
     /// so it is only rewritten when the setting changes.
     public static func apply(in webView: WKWebView, settings: NookSettingsService) {

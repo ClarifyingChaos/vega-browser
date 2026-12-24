@@ -33,32 +33,8 @@ class WebViewCoordinator {
         }
     }
 
-    func compositorContainerView(for windowId: UUID) -> NSView? {
-        if let view = compositorContainerViews[windowId]?.view {
-            return view
-        }
-        compositorContainerViews.removeValue(forKey: windowId)
-        return nil
-    }
-
     func removeCompositorContainerView(for windowId: UUID) {
         compositorContainerViews.removeValue(forKey: windowId)
-    }
-
-    func compositorContainers() -> [(UUID, NSView)] {
-        var result: [(UUID, NSView)] = []
-        var staleIdentifiers: [UUID] = []
-        for (windowId, entry) in compositorContainerViews {
-            if let view = entry.view {
-                result.append((windowId, view))
-            } else {
-                staleIdentifiers.append(windowId)
-            }
-        }
-        for id in staleIdentifiers {
-            compositorContainerViews.removeValue(forKey: id)
-        }
-        return result
     }
 
     // MARK: - WebView Pool Management
@@ -245,10 +221,6 @@ class WebViewCoordinator {
             components.port = nil
         }
         return components.string ?? url.absoluteString
-    }
-
-    func reloadTab(_ itemID: UUID) {
-        getAllWebViews(for: itemID).forEach { $0.reload() }
     }
 
     func setMuteState(_ muted: Bool, for itemID: UUID, excludingWindow originatingWindowId: UUID?) {

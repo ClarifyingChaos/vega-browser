@@ -97,16 +97,6 @@ extension BrowserManager {
         frontPage?.refresh()
     }
 
-    /// Toggle mute for the current tab in the active window
-    func toggleMuteCurrentTabInActiveWindow() {
-        tabs.activeWindowSession?.toggleMute()
-    }
-
-    /// Request picture-in-picture for the current tab in the active window
-    func requestPiPForCurrentTabInActiveWindow() {
-        tabs.activeWindowSession?.requestPictureInPicture()
-    }
-
     /// An Escape the page left alone (`EscapeKey`). Closes the innermost thing the window shows:
     /// a page's own full screen, then Peek, then the find bar. The window itself stays as it is.
     func escapePressed(in nsWindow: NSWindow) {
@@ -124,26 +114,6 @@ extension BrowserManager {
         } else {
             state.multiSelection.clear()
         }
-    }
-
-    /// Check if the current tab in the active window has video content
-    func currentTabHasVideoContent() -> Bool {
-        return tabs.activeWindowSession?.hasVideoContent ?? false
-    }
-
-    /// Check if the current tab in the active window has PiP active
-    func currentTabHasPiPActive() -> Bool {
-        return tabs.activeWindowSession?.hasPiPActive ?? false
-    }
-
-    /// Check if the current tab in the active window is muted
-    func currentTabIsMuted() -> Bool {
-        return tabs.activeWindowSession?.isAudioMuted ?? false
-    }
-
-    /// Check if the current tab in the active window has audio content
-    func currentTabHasAudioContent() -> Bool {
-        return tabs.activeWindowSession?.hasAudioContent ?? false
     }
 
     // MARK: - URL Utilities

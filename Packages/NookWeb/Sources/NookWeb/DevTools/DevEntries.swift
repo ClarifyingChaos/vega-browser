@@ -8,10 +8,6 @@
 
 import Foundation
 
-public enum DevPanelTab: String, CaseIterable, Sendable {
-    case agent, console, network, blocker, perf
-}
-
 /// Something the content blocker did to this page: a load or its cookies blocked, a load moved
 /// to HTTPS, or a navigation rewritten by `$removeparam` or `urlskip`.
 public struct DevBlockEntry: DevLogEntry, Identifiable {
@@ -88,8 +84,6 @@ public struct DevConsoleEntry: DevLogEntry, Identifiable {
     public var isError: Bool {
         ["error", "uncaught", "unhandledRejection", "loadError"].contains(level)
     }
-
-    public var isWarning: Bool { level == "warn" }
 }
 
 public struct DevNetworkEntry: DevLogEntry, Identifiable {
@@ -128,16 +122,5 @@ public struct DevNetworkEntry: DevLogEntry, Identifiable {
         guard let components = URLComponents(string: url) else { return url }
         let last = components.path.split(separator: "/").last.map(String.init) ?? ""
         return last.isEmpty ? (components.host ?? url) : last
-    }
-
-    public var curl: String {
-        func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-        var parts = ["curl", quote(url)]
-        if method != "GET" { parts += ["-X", quote(method)] }
-        for (name, value) in requestHeaders.sorted(by: { $0.key < $1.key }) {
-            parts += ["-H", quote("\(name): \(value)")]
-        }
-        if let body = requestBody { parts += ["--data-raw", quote(body)] }
-        return parts.joined(separator: " ")
     }
 }

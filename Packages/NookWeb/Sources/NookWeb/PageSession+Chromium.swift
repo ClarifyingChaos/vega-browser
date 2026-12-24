@@ -43,9 +43,13 @@ public protocol ChromiumPage: AnyObject {
     func pauseMedia()
     /// An area of the page, in the view's points, or of the whole page in the page's own from its top left.
     func picture(of area: CGRect, wholePage: Bool) async -> NSImage?
+    /// The page as it shows. Unlike an area's picture it leaves the page on screen alone.
+    func pictureAsShown() async -> NSImage?
     func setMuted(_ muted: Bool)
     /// The page as a PDF file; false when it could not be made.
     func savePDF(to file: URL) async -> Bool
+    /// As a download of the page's own.
+    func download(_ url: URL)
 }
 
 extension PageSession {
@@ -128,6 +132,8 @@ extension PageSession {
     public func chromiumLoadStarted(notToStore: Bool) {
         pageAskedNotToStore = notToStore
         visitIsNew = true
+        navigationRewrites = 0
+        linkPreview = nil
         isReaderActive = false
         holdsChosenFiles = false
         framesWithUnsentText = []
@@ -182,6 +188,8 @@ extension PageSession {
 
     /// A Chromium page's new address: its Boosts, before it has drawn much. WebKit asks for them from its document start.
     public func chromiumCommitted() {
+        // A Short reached inside YouTube, which loads no page.
+        if controller?.settings.youTubeHideShorts == true, let watch = youTubeShortsWatchURL(url) { chromium?.load(watch); return }
         controller?.pageCommitted(itemID: itemID, url: url)
         controller?.tabEvents?.tabPropertiesChanged(self, properties: [.URL])
         if !visitIsNew { schedulePageTextCapture(in: nil, sameDocument: true) }
@@ -203,13 +211,19 @@ extension PageSession {
 
     /// What the page paints at its top, its top right and beside its scroll bar, for the bar over it and the ground behind it.
     func sampleChromiumColors() {
-        guard chromium != nil, loadingState == .didFinish, loadError == nil, let page = ShownPage(self), page.view.window != nil else { return }
-        let size = page.view.bounds.size, at = { (x: CGFloat, y: CGFloat) in CGRect(x: x, y: y, width: 1, height: 1) }
+        guard let chromium, loadingState == .didFinish, loadError == nil, chromium.pageView.window != nil else { return }
+        let size = chromium.pageView.bounds.size
         guard size.width > 40, size.height > 40 else { return }
         Task {
-            if let color = try? await page.picture(of: at(size.width / 2, 2)).singlePixelColor { pageBackgroundColor = color }
-            if let color = try? await page.picture(of: at(size.width - 1, 0)).singlePixelColor { topBarBackgroundColor = color }
-            if let color = try? await page.picture(of: at(size.width - 20, size.height - 20)).singlePixelColor { gutterColor = color }
+            guard let picture = await chromium.pictureAsShown()?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+            let scale = CGFloat(picture.width) / size.width
+            let color = { (x: CGFloat, y: CGFloat) in
+                picture.cropping(to: CGRect(x: floor(x * scale), y: floor(y * scale), width: 1, height: 1))
+                    .flatMap { NSImage(cgImage: $0, size: NSSize(width: 1, height: 1)).singlePixelColor }
+            }
+            if let color = color(size.width / 2, 2) { pageBackgroundColor = color }
+            if let color = color(size.width - 1, 0) { topBarBackgroundColor = color }
+            if let color = color(size.width - 20, size.height - 20) { gutterColor = color }
         }
     }
 
@@ -221,6 +235,8 @@ extension PageSession {
 
     /// A main-frame load failed: Vega's error page, as for WebKit. `code` and `name` are Chromium's net error.
     public func chromiumLoadFailed(code: Int, name: String, url: URL) {
+        // Chromium's own warning before a page without HTTPS, which Vega shows as a question.
+        if code == -20, url.scheme == "http", controller?.settings.warnBeforeHTTP == true { return }
         let mapped: Int
         switch code {
         case -106: mapped = NSURLErrorNotConnectedToInternet

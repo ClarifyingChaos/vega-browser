@@ -299,6 +299,7 @@ private struct HistoryPageRow: View {
                 Image(systemName: "ellipsis")
             }
             .buttonStyle(NookIconButtonStyle())
+            .accessibilityLabel("More")
             .opacity(isHovered ? 1 : 0)
         }
         .padding(.horizontal, NookDesign.Spacing.lg)

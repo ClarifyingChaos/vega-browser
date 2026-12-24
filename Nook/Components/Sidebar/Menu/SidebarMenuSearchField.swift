@@ -34,6 +34,7 @@ struct SidebarMenuSearchField: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear Search")
             }
         }
         .padding(.horizontal, NookDesign.Spacing.lg)

@@ -116,6 +116,7 @@ struct SidebarBottomBar: View {
         } label: {
             AnimatedIcon("plus-to-x", fallback: "plus", holdWhileHovered: true)
         }
+        .accessibilityLabel("New")
         .nookSidebarIconButtons()
     }
 }
@@ -205,26 +206,5 @@ struct CreateMenuItems: View {
     private var selectedPageIsWeb: Bool {
         guard let url = tabs.selectedSession(in: windowState)?.url else { return false }
         return url.scheme == "http" || url.scheme == "https"
-    }
-}
-
-/// Vega's AI mark from the brand sheet: four pixels around an empty centre, on a 3 x 3 grid.
-/// Filled (the centre pixel too) while the chat panel is open. Drawn, not an SF Symbol, so it
-/// stays on the pixel grid and takes the button's colour.
-struct VegaAIGlyph: View {
-    var filled = false
-
-    var body: some View {
-        Canvas { context, size in
-            let cell = (min(size.width, size.height) / 3).rounded(.down)
-            let origin = CGPoint(x: (size.width - cell * 3) / 2, y: (size.height - cell * 3) / 2)
-            var cells = [(1, 0), (0, 1), (2, 1), (1, 2)]
-            if filled { cells.append((1, 1)) }
-            for (x, y) in cells {
-                let rect = CGRect(x: origin.x + CGFloat(x) * cell, y: origin.y + CGFloat(y) * cell, width: cell, height: cell)
-                context.fill(Path(rect), with: .foreground)
-            }
-        }
-        .frame(width: 13, height: 13)
     }
 }

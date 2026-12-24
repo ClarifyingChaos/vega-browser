@@ -413,6 +413,7 @@ struct EaselCard: View {
                                     .font(.system(size: 14)).foregroundStyle(todo.done ? NookDesign.Surface.accent : .secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(todo.done ? "Mark as Not Done" : "Mark as Done")
                             TextField("Item", text: Binding(
                                 get: { todo.text },
                                 set: { text in update { change in if let i = change.todos?.firstIndex(where: { $0.id == todo.id }) { change.todos?[i].text = text } } }))
@@ -425,6 +426,7 @@ struct EaselCard: View {
                                 update { $0.todos?.removeAll { $0.id == todo.id } }
                             } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary) }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Remove Item")
                         }
                     }
                     Button { addTodo(after: todos.last?.id) } label: {

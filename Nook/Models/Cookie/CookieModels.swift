@@ -107,11 +107,6 @@ struct CookieInfo: Identifiable, Hashable, Codable {
         return expiresDate < Date()
     }
     
-    var shouldRetain: Bool {
-        // Apply data minimization: don't retain expired or high-risk cookies
-        return !isExpired && privacyRisk != .high
-    }
-    
     var complianceIssues: [String] {
         var issues: [String] = []
         

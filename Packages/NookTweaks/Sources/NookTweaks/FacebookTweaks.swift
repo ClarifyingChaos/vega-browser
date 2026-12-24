@@ -32,7 +32,7 @@ public enum FacebookTweaks {
 
     /// Main-frame navigation hook, next to YouTubeTweaks. Settings apply on the next page load.
     public static func apply(for url: URL, in webView: WKWebView, settings: NookSettingsService) {
-        let source = isFacebook(url.host) ? userScriptSource(settings) : nil
+        let source = source(for: url, settings: settings)
         let ucc = webView.configuration.userContentController
         // Read everything from the lazily bridged array before removeAllUserScripts (Release-only trap).
         let all = ucc.userScripts
@@ -46,8 +46,9 @@ public enum FacebookTweaks {
         }
     }
 
-    private static func userScriptSource(_ settings: NookSettingsService) -> String? {
-        guard let filter, settings.facebookHideReels || settings.facebookHideSuggested else { return nil }
+    /// The page-world script for the page at `url`, nil when it needs none.
+    public static func source(for url: URL, settings: NookSettingsService) -> String? {
+        guard isFacebook(url.host), let filter, settings.facebookHideReels || settings.facebookHideSuggested else { return nil }
         return """
         \(marker)
         (function(){ if (!/(^|\\.)facebook\\.com$/.test(location.hostname)) return;

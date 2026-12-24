@@ -44,7 +44,6 @@ extension BrowserManager {
         guard nookSettings?.showAIAssistant == true else { return }
         window.agentDraft = text
         withAnimation(NookDesign.Motion.standard) {
-            window.devPanelTab = .agent
             window.isSidebarAIChatVisible = true
             window.isSidebarMenuVisible = false
         }

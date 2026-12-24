@@ -235,7 +235,9 @@ struct NookCommands: Commands {
             Button(window?.isSidebarAIChatVisible == true ? "Hide AI Assistant" : "Show AI Assistant") { browserManager.toggleAISidebar() }
                 .modifier(dynamicShortcut(.toggleAIAssistant))
                 .disabled(!nookSettings.showAIAssistant)
-            Button("Show Library") { if let window { LibraryMotion.present(window) } }
+            Button(window?.isSidebarMenuVisible == true ? "Hide Library" : "Show Library") {
+                if let window { window.isSidebarMenuVisible ? LibraryMotion.close(window) : LibraryMotion.present(window) }
+            }
                 .disabled(window == nil)
             Divider()
             // The app's own settings object: in Commands, @Environment(\.nookSettings) is a separate default copy.
@@ -311,8 +313,6 @@ struct NookCommands: Commands {
                     .modifier(dynamicShortcut(.openDevTools))
                     .disabled(page == nil)
                 if nookSettings.developerModeEnabled {
-                    Button("Developer Panel") { browserManager.toggleDevPanel(.console) }
-                        .modifier(dynamicShortcut(.openDevPanel))
                     Button("Pick Element") { browserManager.startElementPicker() }
                         .modifier(dynamicShortcut(.pickElement))
                         .disabled(page == nil)

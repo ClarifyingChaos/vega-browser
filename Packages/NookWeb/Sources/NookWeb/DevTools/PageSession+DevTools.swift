@@ -51,14 +51,6 @@ extension PageSession {
                                    in: nil, in: DevPickerScript.world)
     }
 
-    /// Outlines the element at `selector` for a moment, from the picker's world.
-    public func devHighlight(_ selector: String) {
-        guard developerModeOn, let webView = primaryWebView, !selector.isEmpty else { return }
-        webView.callAsyncJavaScript(
-            DevPickerScript.source + "\nreturn window.__nookDevPicker.flash(selector);",
-            arguments: ["selector": selector], in: nil, in: DevPickerScript.world)
-    }
-
     /// Accessibility outline of the element at `selector` (the body when empty), one line per role.
     public func devSnapshot(_ selector: String, maxDepth: Int, maxNodes: Int) async throws -> String? {
         guard developerModeOn, let webView = primaryWebView else { return nil }
@@ -92,30 +84,6 @@ extension PageSession {
     func receiveDevCapture(_ message: WKScriptMessage) {
         let frame = message.frameInfo.isMainFrame ? nil : message.frameInfo.request.url?.absoluteString
         devCapture?.ingest(message.body, frameURL: frame)
-    }
-
-    /// Runs the Console's evaluate field in the page world and logs input and result.
-    public func devEvaluate(_ code: String) async {
-        guard let webView = primaryWebView, let capture = devCapture else { return }
-        capture.appendLocal(level: "input", code)
-        do {
-            let value = try await webView.evaluateJavaScript(code)
-            capture.appendLocal(level: "result", Self.describe(value))
-        } catch {
-            let info = (error as NSError).userInfo
-            let message = info["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
-            capture.appendLocal(level: "error", message)
-        }
-    }
-
-    static func describe(_ value: Any?) -> String {
-        guard let value, !(value is NSNull) else { return "undefined" }
-        if let s = value as? String { return s }
-        if JSONSerialization.isValidJSONObject(value),
-           let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
-            return String(decoding: data, as: UTF8.self)
-        }
-        return String(describing: value)
     }
 }
 

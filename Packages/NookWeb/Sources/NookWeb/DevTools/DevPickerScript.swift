@@ -233,21 +233,6 @@ enum DevPickerScript {
         host = current = null;
         document.documentElement.style.removeProperty('cursor');
       }
-      // Outlines an element for 1.5 s and scrolls it into view: the Perf tab's LCP and INP targets.
-      function flash(selector) {
-        let el = null;
-        try { el = document.querySelector(selector); } catch (_) {}
-        if (!el) return false;
-        el.scrollIntoView({ block: 'center', inline: 'nearest' });
-        const r = el.getBoundingClientRect();
-        const ring = document.createElement('div');
-        ring.style.cssText = 'all: initial; position: fixed; pointer-events: none; z-index: 2147483647; box-sizing: border-box;' +
-          'border: 2px solid rgba(10,132,255,.95); background: rgba(10,132,255,.15); border-radius: 4px;' +
-          'left:' + r.left + 'px; top:' + r.top + 'px; width:' + r.width + 'px; height:' + r.height + 'px';
-        document.documentElement.appendChild(ring);
-        setTimeout(() => ring.remove(), 1500);
-        return true;
-      }
       // Accessibility outline for agents: one line per role, generic wrappers flattened, hidden content skipped.
       const LEAF = new Set(['link', 'button', 'heading', 'img', 'textbox', 'searchbox', 'checkbox', 'radio',
         'slider', 'combobox', 'option', 'progressbar', 'switch', 'tab', 'menuitem']);
@@ -297,7 +282,7 @@ enum DevPickerScript {
         if (omitted) lines.push('- … cut at maxNodes or maxDepth; raise them or pick a narrower selector');
         return lines.join('\\n');
       }
-      window.__nookDevPicker = { start, stop, flash, snapshot };
+      window.__nookDevPicker = { start, stop, snapshot };
     })();
     """
 }

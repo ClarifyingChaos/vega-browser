@@ -203,7 +203,7 @@ struct URLBarView: View {
                             .lineLimit(1)
                             if let errors = devErrorCount(for: session) {
                                 Button {
-                                    browserManager.toggleDevPanel(.console)
+                                    browserManager.openWebInspector()
                                 } label: {
                                     Text("\(errors)")
                                         .font(NookDesign.Font.micro.monospacedDigit())
@@ -212,7 +212,7 @@ struct URLBarView: View {
                                         .background(NookDesign.Radius.shape(NookDesign.Radius.xs).fill(.red))
                                 }
                                 .buttonStyle(.plain)
-                                .vegaHelp("Console")
+                                .vegaHelp("Errors on this page. Opens Web Inspector.")
                             }
                         }
                     } else {
@@ -470,15 +470,6 @@ struct URLBarView: View {
         case .tab(let match): return match.url
         case .url: return URL(string: normalizeURL(suggestion.text, queryTemplate: SearchProvider.google.queryTemplate))
         case .search, .command: return nil
-        }
-    }
-
-    private func suggestionIcon(_ suggestion: SearchManager.SearchSuggestion) -> String {
-        switch suggestion.type {
-        case .history: return "clock"
-        case .search: return "magnifyingglass"
-        case .url, .tab: return "globe"
-        case .command: return "command"
         }
     }
 

@@ -22,11 +22,6 @@ final class BasicAuthCredentialStore {
         let password: String
     }
 
-    private enum KeychainError: Error {
-        case unexpectedData
-        case unhandled(OSStatus)
-    }
-
     private let service = KeychainVault.isolated("com.nook.basicAuth")
 
     /// Keychain account for a protection space inside one space's data store. Scheme, port and

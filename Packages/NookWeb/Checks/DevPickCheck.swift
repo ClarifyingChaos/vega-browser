@@ -58,10 +58,6 @@ struct DevPickCheck {
         let ctx = DevHandoff.context(errors: many, failed: []).joined(separator: "\n")
         precondition(!ctx.contains("e9\n") && ctx.contains("e10") && ctx.contains("e29"), "last 20 only")
 
-        var post = DevNetworkEntry(key: "p", kind: "fetch", method: "POST", url: "https://a.test/x")
-        post.requestBody = "{\"a\":\"it's\"}"
-        precondition(DevHandoff.markdown(network: post, pageURL: nil).contains("--data-raw '{\"a\":\"it'\\''s\"}'"))
-
         let before = "- main\n  - heading \"Cart\" [level 1]\n  - button \"Checkout\""
         let after = "- main\n  - heading \"Cart\" [level 1]\n  - text \"2 items\"\n  - button \"Checkout\" [disabled]"
         let diff = DevHandoff.snapshotDiff(old: before, new: after)
@@ -77,8 +73,6 @@ struct DevPickCheck {
         ])!, errors: [], failed: [], imagePath: nil)
         precondition(hostile.contains("`````html\n<p>```</p>"), "fence longer than the page's longest run")
         precondition(hostile.contains("## Element `a[title=\"'x'\"]`"), "backticks out of inline code")
-        precondition(DevHandoff.markdown(console: DevConsoleEntry(level: "log", message: "a ``` b"), pageURL: nil)
-            .contains("````\na ``` b\n````"))
         precondition(DevHandoff.pageContent("hi", nonce: "ab12") == "<page_content_ab12>\nhi\n</page_content_ab12>")
 
         print("DevPickCheck passed")

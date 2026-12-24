@@ -96,6 +96,7 @@ public struct TabFolderView: View {
                         Image(systemName: "ellipsis.circle.fill")
                     }
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton, radius: NookDesign.Radius.sm))
+                    .accessibilityLabel("Folder Options")
                 }
             }
             .padding(.leading, NookDesign.Tab.iconInset)

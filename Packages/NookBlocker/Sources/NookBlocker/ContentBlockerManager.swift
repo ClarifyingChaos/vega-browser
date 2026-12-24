@@ -54,12 +54,11 @@ public final class ContentBlockerManager: NSObject {
     /// How often to look for due lists; each list's own `! Expires:` decides whether it is fetched.
     private static let updateCheckInterval: TimeInterval = 60 * 60
 
-    /// Webviews whose blocking has been removed (whitelisted domain, temporary disable, OAuth flow).
+    /// Webviews whose blocking has been removed (whitelisted domain, OAuth flow).
     private let exemptedWebViews = NSHashTable<WKWebView>.weakObjects()
 
     // MARK: - Exceptions
 
-    private var temporarilyDisabledTabs: [UUID: Date] = [:]
     private var allowedDomains: Set<String> = []
     /// Hosts a page continued to past the blocked-page card. Dropped when that page navigates to
     /// another host, so a redirector opens and its destination is blocked as usual.
@@ -68,26 +67,6 @@ public final class ContentBlockerManager: NSObject {
     /// Lets `session` load `url`'s host unblocked until it navigates to another host.
     public func continueToBlockedPage(_ url: URL, in session: any BlockablePage) {
         continuedHosts[session.itemID] = url.host?.lowercased()
-    }
-
-    public func isTemporarilyDisabled(tabId: UUID) -> Bool {
-        if let until = temporarilyDisabledTabs[tabId] {
-            if until > Date() { return true }
-            temporarilyDisabledTabs.removeValue(forKey: tabId)
-        }
-        return false
-    }
-
-    public func disableTemporarily(for session: any BlockablePage, duration: TimeInterval) {
-        temporarilyDisabledTabs[session.itemID] = Date().addingTimeInterval(duration)
-        reconcileAndReload(session)
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self, weak session] in
-            guard let self, let session else { return }
-            if let exp = self.temporarilyDisabledTabs[session.itemID], exp <= Date() {
-                self.temporarilyDisabledTabs.removeValue(forKey: session.itemID)
-                self.reconcileAndReload(session)
-            }
-        }
     }
 
     public func allowDomain(_ host: String, allowed: Bool = true) {
@@ -109,7 +88,7 @@ public final class ContentBlockerManager: NSObject {
 
     /// The site or tab is left alone by both the blocker and link cleaning.
     private func isSiteExempt(_ session: any BlockablePage, host: String?) -> Bool {
-        isTemporarilyDisabled(tabId: session.itemID) || isDomainAllowed(host) || session.isOAuthFlow
+        isDomainAllowed(host) || session.isOAuthFlow
             || (host != nil && continuedHosts[session.itemID] == host?.lowercased())
     }
 

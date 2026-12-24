@@ -61,9 +61,6 @@ final class ExtensionCompatIdle: ExtensionCompatAPI {
 
     init(bridge: ExtensionCompatBridge) { self.bridge = bridge }
 
-    /// Whether anything is armed: a notification observer, the timer or the input monitor. For the harness and diagnostics.
-    var isWatching: Bool { !observers.isEmpty || cancelTimer != nil || stopInput != nil }
-
     // MARK: - Rules
 
     static func state(locked: Bool, idleFor seconds: TimeInterval, interval: TimeInterval) -> State {

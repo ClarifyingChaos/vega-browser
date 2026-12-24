@@ -18,18 +18,6 @@ struct ExtensionUtils {
         return false
     }
 
-    /// Whether MAIN/ISOLATED execution worlds are supported for `chrome.scripting` and content scripts.
-    /// Newer WebKit builds honor `world: 'MAIN'|'ISOLATED'` and `content_scripts[].world`.
-    static var isWorldInjectionSupported: Bool {
-        if #available(iOS 18.5, macOS 15.5, *) { return true }
-        return false
-    }
-    
-    /// Show an alert when extensions are not available on older OS versions
-    static func showUnsupportedOSAlert() {
-        // This will be implemented when we add alert functionality
-    }
-    
     /// Validate a manifest.json file structure
     static func validateManifest(at url: URL) throws -> [String: Any] {
         let data = try Data(contentsOf: url)
@@ -51,11 +39,6 @@ struct ExtensionUtils {
         }
         
         return manifest
-    }
-    
-    /// Generate a unique extension identifier
-    static func generateExtensionId() -> String {
-        return UUID().uuidString.lowercased()
     }
 }
 

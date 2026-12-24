@@ -86,12 +86,6 @@ final class NookDragSessionManager: ObservableObject {
     /// Whether the pointer is in the right half of the window the drag began in.
     var isInRightHalf: Bool { sourceWindow.map { cursorScreenLocation.x > $0.frame.midX } ?? false }
 
-    var isCursorInSidebar: Bool {
-        guard sidebarScreenFrame.width > 0 else { return false }
-        return cursorScreenLocation.x >= sidebarScreenFrame.minX &&
-               cursorScreenLocation.x <= sidebarScreenFrame.maxX
-    }
-
     private var previewWindow: NookDragPreviewWindow?
 
     private func ensurePreviewWindow() {

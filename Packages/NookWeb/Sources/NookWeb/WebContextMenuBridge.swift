@@ -226,10 +226,7 @@ public final class WebContextMenuBridge: NSObject, WKScriptMessageHandler, WKScr
 
     /// Link Previews listen only on a page that asked and was told yes: the setting is on and
     /// the page is neither private nor the Agent's. Checked again for every message received.
-    private var previewsAllowed: Bool {
-        guard let session else { return false }
-        return session.controller?.settings.linkPreviews == true && !session.isPrivate && !session.isAgentPage
-    }
+    private var previewsAllowed: Bool { session?.showsLinkPreviews == true }
 
     public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                       replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
@@ -259,11 +256,7 @@ public final class WebContextMenuBridge: NSObject, WKScriptMessageHandler, WKScr
             return
         }
         if dictionary.keys.contains("linkPreview") {
-            guard message.frameInfo.isMainFrame, previewsAllowed || dictionary["linkPreview"] is NSNull else { return }
-            session?.linkPreview = (dictionary["linkPreview"] as? String).flatMap(URL.init(string:)).map { url in
-                let number = { (key: String) in (dictionary[key] as? NSNumber)?.doubleValue ?? 0 }
-                return LinkPreviewTarget(url: url, rect: CGRect(x: number("x"), y: number("y"), width: number("width"), height: number("height")))
-            }
+            if message.frameInfo.isMainFrame { session?.linkPreviewAsked(dictionary) }
             return
         }
         let payload = WebContextMenuPayload(dictionary: dictionary)
@@ -420,7 +413,7 @@ public final class WebContextMenuBridge: NSObject, WKScriptMessageHandler, WKScr
     // the viewport; leaving, scrolling, typing or switching away takes the preview down. Main
     // frame only, so the box is in the web view's own coordinates. Every listener ignores events
     // the page dispatched itself (isTrusted), and none is added until the app answers the gate.
-    private static let previewSource = """
+    static let previewSource = """
     // Nook Link Preview
     (function() {
         if (window.__nookLinkPreviewInstalled) { return; }

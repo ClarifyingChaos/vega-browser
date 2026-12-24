@@ -3,8 +3,8 @@
 //  DevPick.swift
 //  Nook
 //
-//  What the element picker hands an agent: the picked element, or a console line or request,
-//  as Markdown, plus a screenshot path. Goes to the clipboard and to DevMCP's `selection`.
+//  What the element picker hands an agent: the picked element as Markdown, plus a screenshot path.
+//  Goes to the clipboard and to DevMCP's `selection`.
 //
 
 import CoreGraphics
@@ -88,27 +88,6 @@ public enum DevHandoff {
             lines += fenced(e.styles.map { "\($0.0): \($0.1);" }.joined(separator: "\n"), "css")
         }
         lines += context(errors: errors, failed: failed)
-        return lines.joined(separator: "\n")
-    }
-
-    public static func markdown(console e: DevConsoleEntry, pageURL: String?) -> String {
-        var lines = ["## Console \(e.level) on \(pageURL ?? "page")", ""] + fenced(e.message)
-        if let at = e.location { lines.append("- At: `\(at)`") }
-        if let frame = e.frameURL { lines.append("- Frame: \(frame)") }
-        if e.repeatCount > 1 { lines.append("- Repeated \(e.repeatCount) times") }
-        return lines.joined(separator: "\n")
-    }
-
-    public static func markdown(network e: DevNetworkEntry, pageURL: String?) -> String {
-        let status = e.error ?? e.status.map(String.init) ?? e.state.rawValue
-        var lines = ["## Request on \(pageURL ?? "page")", "", "- \(e.method) \(e.url)", "- Result: \(status)", "- Kind: \(e.kind)"]
-        if let ms = e.duration { lines.append("- Time: \(Int(ms.rounded())) ms") }
-        if e.hasDetail {
-            lines += [""] + fenced(e.curl, "sh")
-            if let body = e.responseBody, !body.isEmpty {
-                lines += ["", "### Response", ""] + fenced(String(body.prefix(4_000)))
-            }
-        }
         return lines.joined(separator: "\n")
     }
 

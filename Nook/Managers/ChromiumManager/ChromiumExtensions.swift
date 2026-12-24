@@ -4,6 +4,7 @@
 // each from the store's own package, as Vega's copy is adapted for WebKit. They keep separate settings there, and their
 // buttons open the Chromium copy's pop-up over a Chromium page (ChromiumExtensionPopup). Never in a private window.
 
+import AppKit
 import Combine
 import Foundation
 import OSLog
@@ -14,6 +15,8 @@ final class ChromiumExtensions {
     private let log = Logger(subsystem: "com.vega.browser", category: "Chromium")
     private var watching: [UUID: AnyCancellable] = [:]
     private var work: [UUID: Task<Void, Never>] = [:]
+    private var given: [UUID: [Item]] = [:]
+    private var returned: AnyCancellable?
 
     /// Extensions just went in: the welcome pages they open were shown when Vega installed them.
     private(set) var isSettling = false
@@ -65,10 +68,33 @@ final class ChromiumExtensions {
         if let profile {
             guard watching.removeValue(forKey: profile) != nil else { return }
             use(profile: profile)
-        } else { (watching, running) = ([:], [:]) }
+        } else { (watching, running, given) = ([:], [:], [:]) }
+    }
+
+    /// The Mac's native hosts of these extensions (Chrome Remote Desktop's), where Chromium looks for them. Again when the
+    /// person comes back to Vega: they may have just installed one.
+    private func linkHosts() {
+        let folder = ChromiumEngine.shared.dataRoot.appendingPathComponent("NativeMessagingHosts")
+        let files = FileManager.default
+        let hosts = NativeMessagingHandler.manifests(for: Set(given.values.joined().map { "chrome-extension://\($0.id)/" }))
+        do {
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            for link in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            where (try? files.destinationOfSymbolicLink(atPath: link.path)) != hosts[link.deletingPathExtension().lastPathComponent]?.path {
+                try files.removeItem(at: link)
+            }
+            for (name, manifest) in hosts {
+                let link = folder.appendingPathComponent(name + ".json")
+                if (try? files.destinationOfSymbolicLink(atPath: link.path)) == nil { try files.createSymbolicLink(at: link, withDestinationURL: manifest) }
+            }
+        } catch { log.error("Native hosts not in Chromium: \(error.localizedDescription, privacy: .public)") }
     }
 
     private func sync(_ items: [Item], profile: UUID) {
+        given[profile] = items
+        linkHosts()
+        returned = returned ?? NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.linkHosts() } }
         work[profile]?.cancel()
         work[profile] = Task {
             var packages: [[String: String]] = []

@@ -1,0 +1,32 @@
+diff --git a/libcef/browser/download_manager_delegate_impl.cc b/libcef/browser/download_manager_delegate_impl.cc
+index e5363cc46..90b874bca 100644
+--- a/libcef/browser/download_manager_delegate_impl.cc
++++ b/libcef/browser/download_manager_delegate_impl.cc
+@@ -14,6 +14,7 @@
+ #include "base/strings/utf_string_conversions.h"
+ #include "cef/include/cef_download_handler.h"
+ #include "cef/libcef/browser/browser_host_base.h"
++#include "cef/libcef/browser/browser_info_manager.h"
+ #include "cef/libcef/browser/context.h"
+ #include "cef/libcef/browser/download_item_impl.h"
+ #include "cef/libcef/browser/thread_util.h"
+@@ -494,6 +495,19 @@ CefDownloadManagerDelegateImpl::GetOrAssociateBrowser(
+   if (contents) {
+     browser = CefBrowserHostBase::GetBrowserForContents(contents);
+     LOG_IF(WARNING, !browser) << "No CefBrowser for download item";
++  } else if (item->GetState() == DownloadItem::IN_PROGRESS) {
++    // Vega: an extension's background download has no page of its own (Chrome
++    // Remote Desktop fetches its installer so), so any page of its profile
++    // stands in, where it was canceled before.
++    const auto* context = content::DownloadItemUtils::GetBrowserContext(item);
++    for (const auto& info :
++         CefBrowserInfoManager::GetInstance()->GetBrowserInfoList()) {
++      auto other = info->browser();
++      if (other && other->GetBrowserContext() == context) {
++        browser = other;
++        break;
++      }
++    }
+   }
+   if (!browser) {
+     return nullptr;

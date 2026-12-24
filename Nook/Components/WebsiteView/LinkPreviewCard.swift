@@ -266,6 +266,7 @@ struct LinkPreviewCard: View {
         .buttonStyle(.plain)
         .fixedSize()
         .vegaHelp("Share")
+        .accessibilityLabel("Share")
     }
 
     private func copyText() {

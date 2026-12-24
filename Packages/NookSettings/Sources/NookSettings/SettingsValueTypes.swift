@@ -46,7 +46,7 @@ public enum SearchProvider: String, CaseIterable, Identifiable, Codable, Sendabl
         case .brave: return "search.brave.com"
         case .yahoo: return "search.yahoo.com"
         case .perplexity: return "www.perplexity.ai"
-        case .unduck: return "duckduckgo.com"
+        case .unduck: return "unduck.link"
         case .ecosia: return "www.ecosia.org"
         case .kagi: return "kagi.com"
         }

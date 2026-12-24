@@ -61,12 +61,18 @@ class KeyboardShortcutManager {
 
     // MARK: - Persistence
 
+    /// Nil for an action this version no longer has, so one of those can't lose the whole list.
+    private struct SavedShortcut: Decodable {
+        let shortcut: KeyboardShortcut?
+        init(from decoder: Decoder) { shortcut = try? KeyboardShortcut(from: decoder) }
+    }
+
     private func loadShortcuts() {
         let savedVersion = userDefaults.integer(forKey: shortcutsVersionKey)
 
         // Load from UserDefaults or use defaults
         if let data = userDefaults.data(forKey: shortcutsKey),
-           let decoded = try? JSONDecoder().decode([KeyboardShortcut].self, from: data) {
+           let decoded = try? JSONDecoder().decode([SavedShortcut].self, from: data).compactMap(\.shortcut) {
             // Populate hash map from loaded shortcuts
             for shortcut in decoded {
                 shortcutMap[shortcut.lookupKey] = shortcut
@@ -456,8 +462,6 @@ class KeyboardShortcutManager {
                 self.windowRegistry?.activeWindow?.commandPalette?.open()
             case .openDevTools:
                 browserManager.openWebInspector()
-            case .openDevPanel:
-                browserManager.toggleDevPanel(.console)
             case .pickElement:
                 browserManager.startElementPicker()
             case .viewDownloads:

@@ -422,7 +422,7 @@ public final class NookSettingsService {
         }
     }
 
-    /// Gates every developer tool: capture scripts, the DevPanel tabs and Browser Control.
+    /// Gates every developer tool: capture scripts, the element picker and Browser Control.
     public var developerModeEnabled: Bool {
         didSet {
             userDefaults.set(developerModeEnabled, forKey: developerModeKey)
@@ -941,10 +941,6 @@ public enum AIProvider: String, CaseIterable, Identifiable {
         case .openRouter: return "OpenRouter"
         case .ollama: return "Ollama (Local)"
         }
-    }
-    
-    public var isRecommended: Bool {
-        return false
     }
 }
 

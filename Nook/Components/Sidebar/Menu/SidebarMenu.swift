@@ -73,71 +73,13 @@ struct SidebarMenu: View {
         VStack {
 
             Spacer()
-            VStack(spacing: NookDesign.Spacing.xxl) {
-                SidebarMenuTab(
-                    image: "clock",
-                    activeImage: "clock.fill",
-                    title: "History",
-                    animation: "clock",
-                    isActive: windowState.sidebarMenuSelectedTab == .history,
-                    action: {
-                        windowState.sidebarMenuSelectedTab = .history
-                    }
-                )
-                if !windowState.isIncognito {
-                SidebarMenuTab(
-                    image: "archivebox",
-                    activeImage: "archivebox.fill",
-                    title: "Archive",
-                    animation: "archive",
-                    isActive: windowState.sidebarMenuSelectedTab == .archive,
-                    action: {
-                        windowState.sidebarMenuSelectedTab = .archive
-                    }
-                )
-                }
-                SidebarMenuTab(
-                    image: "square.on.square",
-                    activeImage: "square.fill.on.square.fill",
-                    title: "Spaces",
-                    animation: "grid",
-                    isActive: windowState.sidebarMenuSelectedTab == .spaces,
-                    action: {
-                        windowState.sidebarMenuSelectedTab = .spaces
-                    }
-                )
-                SidebarMenuTab(
-                    image: "photo.on.rectangle",
-                    activeImage: "photo.on.rectangle.fill",
-                    title: "Media",
-                    animation: "image",
-                    isActive: windowState.sidebarMenuSelectedTab == .media,
-                    action: {
-                        windowState.sidebarMenuSelectedTab = .media
-                    }
-                )
-                SidebarMenuTab(
-                    image: "scribble",
-                    activeImage: "scribble.variable",
-                    title: "Easels",
-                    animation: "edit-2",
-                    isActive: windowState.sidebarMenuSelectedTab == .easels,
-                    action: {
-                        windowState.sidebarMenuSelectedTab = .easels
-                    }
-                )
-                SidebarMenuTab(
-                    image: "arrow.down.circle",
-                    activeImage: "arrow.down.circle.fill",
-                    title: "Downloads",
-                    animation: "download",
-                    isActive: windowState.sidebarMenuSelectedTab == .downloads,
-                    action: {
-                        windowState.sidebarMenuSelectedTab = .downloads
-                    }
-                )
+            // A short window scrolls the buttons, so the last ones and Back stay reachable.
+            ViewThatFits(in: .vertical) {
+                tabButtons
+                ScrollView(.vertical, showsIndicators: false) { tabButtons }
+                    .padding(.top, NookDesign.Spacing.xxl)  // Clear of the window buttons.
             }
-            
+            .layoutPriority(1)
             Spacer()
             HStack {
                 Button("Back", nookIcon: "arrow.backward", action: close)
@@ -151,5 +93,72 @@ struct SidebarMenu: View {
         .frame(width: tabColumnWidth)
         .frame(maxHeight: .infinity)
         .background(NookDesign.Surface.fill)
+    }
+
+    private var tabButtons: some View {
+        VStack(spacing: NookDesign.Spacing.xxl) {
+            SidebarMenuTab(
+                image: "clock",
+                activeImage: "clock.fill",
+                title: "History",
+                animation: "clock",
+                isActive: windowState.sidebarMenuSelectedTab == .history,
+                action: {
+                    windowState.sidebarMenuSelectedTab = .history
+                }
+            )
+            if !windowState.isIncognito {
+            SidebarMenuTab(
+                image: "archivebox",
+                activeImage: "archivebox.fill",
+                title: "Archive",
+                animation: "archive",
+                isActive: windowState.sidebarMenuSelectedTab == .archive,
+                action: {
+                    windowState.sidebarMenuSelectedTab = .archive
+                }
+            )
+            }
+            SidebarMenuTab(
+                image: "square.on.square",
+                activeImage: "square.fill.on.square.fill",
+                title: "Spaces",
+                animation: "grid",
+                isActive: windowState.sidebarMenuSelectedTab == .spaces,
+                action: {
+                    windowState.sidebarMenuSelectedTab = .spaces
+                }
+            )
+            SidebarMenuTab(
+                image: "photo.on.rectangle",
+                activeImage: "photo.on.rectangle.fill",
+                title: "Media",
+                animation: "image",
+                isActive: windowState.sidebarMenuSelectedTab == .media,
+                action: {
+                    windowState.sidebarMenuSelectedTab = .media
+                }
+            )
+            SidebarMenuTab(
+                image: "scribble",
+                activeImage: "scribble.variable",
+                title: "Easels",
+                animation: "edit-2",
+                isActive: windowState.sidebarMenuSelectedTab == .easels,
+                action: {
+                    windowState.sidebarMenuSelectedTab = .easels
+                }
+            )
+            SidebarMenuTab(
+                image: "arrow.down.circle",
+                activeImage: "arrow.down.circle.fill",
+                title: "Downloads",
+                animation: "download",
+                isActive: windowState.sidebarMenuSelectedTab == .downloads,
+                action: {
+                    windowState.sidebarMenuSelectedTab = .downloads
+                }
+            )
+        }
     }
 }

@@ -3,7 +3,7 @@
 //  DevCaptureCheck.swift
 //  Nook
 //
-//  Ring buffers, cursors, batch parsing and the per-frame rate cap behind the DevPanel and DevMCP.
+//  Ring buffers, cursors, batch parsing and the per-frame rate cap behind DevMCP.
 //
 //    swiftc -parse-as-library Packages/NookWeb/Sources/NookWeb/DevTools/DevLog.swift \
 //           Packages/NookWeb/Sources/NookWeb/DevTools/DevEntries.swift \

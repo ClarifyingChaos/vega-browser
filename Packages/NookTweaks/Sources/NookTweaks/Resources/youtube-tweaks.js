@@ -23,7 +23,7 @@
     // YouTube publishes three frames per video (hq1, hq2, hq3, roughly 25/50/75% in).
     // Swap the uploader's thumbnail for one of them.
 
-    const THUMBNAIL = /^https:\/\/i\.ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\/(?:hq720|hqdefault|mqdefault|sddefault|maxresdefault)\.(?:jpg|webp)/;
+    const THUMBNAIL = /^https:\/\/i\.ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\/(?:hq720|hqdefault|mqdefault|sddefault|maxresdefault)(?:_\w+)?\.(?:jpg|webp)/;
 
     function swap(img) {
         const match = THUMBNAIL.exec(img.getAttribute('src') || '');

@@ -62,10 +62,13 @@ public final class SponsorBlockManager {
 
     // MARK: - Script Injection
 
+    /// The script for the page at `url`, nil when it needs none.
+    public func source(for url: URL) -> String? {
+        settings.sponsorBlockEnabled && isYouTubeDomain(url.host ?? "") ? sponsorBlockScript : nil
+    }
+
     public func injectScriptIfNeeded(for url: URL, in webView: WKWebView) {
-        guard settings.sponsorBlockEnabled else { return }
-        guard isYouTubeDomain(url.host ?? "") else { return }
-        guard let script = sponsorBlockScript else { return }
+        guard let script = source(for: url) else { return }
 
         let ucc = webView.configuration.userContentController
 
@@ -173,11 +176,21 @@ public final class SponsorBlockManager {
 
     /// Deliver segments and per-category options to the webview.
     public func deliverSegments(_ segments: [SponsorBlockSegment], to webView: WKWebView) {
+        guard let js = delivery(of: segments) else { return }
+        webView.evaluateJavaScript(js) { _, error in
+            if let error {
+                sbLog.warning("Failed to deliver segments: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    /// The call that hands the page's script its segments.
+    public func delivery(of segments: [SponsorBlockSegment]) -> String? {
         guard let segData = try? JSONEncoder().encode(segments),
               let segJSON = String(data: segData, encoding: .utf8)
         else {
             sbLog.error("Failed to encode segments as JSON")
-            return
+            return nil
         }
 
         // Pass category options so JS knows which are auto vs manual
@@ -186,15 +199,10 @@ public final class SponsorBlockManager {
               let optJSON = String(data: optData, encoding: .utf8)
         else {
             sbLog.error("Failed to encode category options as JSON")
-            return
+            return nil
         }
 
-        let js = "window.__nookSponsorBlock?.receiveSegments(\(segJSON), \(optJSON))"
-        webView.evaluateJavaScript(js) { _, error in
-            if let error {
-                sbLog.warning("Failed to deliver segments: \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        return "window.__nookSponsorBlock?.receiveSegments(\(segJSON), \(optJSON))"
     }
 
     /// Report a viewed segment to SponsorBlock (telemetry to support community data).

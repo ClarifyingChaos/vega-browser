@@ -36,14 +36,12 @@ extension BrowserManager {
         showDevToast("Element copied")
     }
 
-    /// Clipboard, DevMCP `selection`, and the Agent tab's compose box.
+    /// Clipboard, DevMCP `selection`, and the chat's compose box.
     func handOff(_ pick: DevPick, from session: PageSession?) {
         session?.devCapture?.lastPick = pick
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(pick.markdown, forType: .string)
-        guard let windowState = windowRegistry?.activeWindow else { return }
-        windowState.agentDraft = pick.markdown
-        if windowState.isSidebarAIChatVisible { windowState.devPanelTab = .agent }
+        windowRegistry?.activeWindow?.agentDraft = pick.markdown
     }
 
     private func showDevToast(_ text: String) {

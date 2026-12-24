@@ -107,6 +107,7 @@ struct DownloadPreviewOverlay: View {
                 Image(systemName: "ellipsis")
             }
             .fixedSize()
+            .accessibilityLabel("More")
 
             Button {
                 openExternally()

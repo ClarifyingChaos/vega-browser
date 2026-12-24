@@ -21,9 +21,6 @@ public final class Profile: NSObject, Identifiable {
     public var name: String
     public var icon: String
     public let dataStore: WKWebsiteDataStore
-    // Metadata (not yet persisted)
-    public var createdDate: Date = Date()
-    public var lastUsed: Date = Date()
     public var isDefault: Bool { name.lowercased() == "default" }
     
     /// Whether this is an ephemeral/incognito profile (no disk persistence)
@@ -34,7 +31,6 @@ public final class Profile: NSObject, Identifiable {
     public private(set) var cachedRecordCount: Int = 0
     public var estimatedDataSize: String { "Cookies: \(cachedCookieCount), Records: \(cachedRecordCount)" }
     public var cookieCount: Int { cachedCookieCount }
-    public var hasStoredData: Bool { cachedCookieCount > 0 || cachedRecordCount > 0 }
 
     @ObservationIgnored private var sessionCookieSave: Task<Void, Never>?
     @ObservationIgnored private var savedSessionCookies: Data?
@@ -85,12 +81,6 @@ public final class Profile: NSObject, Identifiable {
     }
 
     // MARK: - Validation & Stats
-    public func validateDataStore() async -> Bool {
-        // Basic check: store exists and is persistent
-        if dataStore.isPersistent == false { return false }
-        await refreshDataStoreStats()
-        return true
-    }
 
     @MainActor
     public func refreshDataStoreStats() async {

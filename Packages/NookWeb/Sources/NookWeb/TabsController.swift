@@ -414,8 +414,6 @@ public final class TabsController {
         return path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
-    var canReopenClosed: Bool { !device.closed.isEmpty }
-
     func treeHolding(_ parent: Parent) -> TabTree {
         switch parent {
         case .favorites(let spaceID), .pinned(let spaceID), .tabs(let spaceID):

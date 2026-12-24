@@ -22,26 +22,5 @@ struct WebsiteLoadingIndicator: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: NookDesign.Chrome.pageInsetTop)
-        
-        
-    }
-    
-    private var indicatorWidth: CGFloat {
-        switch browserManager.tabs.selectedSession(in: windowState)?.loadingState {
-        case .idle:
-            return 0
-        case .didStartProvisionalNavigation:
-            return 120
-        case .didCommit:
-            return 240
-        case .didFinish:
-            return 0
-        case .didFail:
-            return 0
-        case .didFailProvisionalNavigation:
-            return 0
-        case .none:
-            return 0
-        }
     }
 }

@@ -30,7 +30,8 @@ extension PageSession {
     func captureSwitcherSnapshot() {
         if let chromium, !SwitcherPressure.isUnderPressure, chromium.pageView.window != nil {
             Task { [weak self] in
-                let image = await chromium.picture(of: chromium.pageView.bounds, wholePage: false)?.downscaled(toEdge: Self.switcherSnapshotWidth)
+                let picture = await chromium.pictureAsShown(), width = Self.switcherSnapshotWidth
+                let image = await Task.detached { picture?.downscaled(toEdge: width) }.value
                 if let image, self?.chromium === chromium { self?.switcherSnapshot = image }
             }
             return

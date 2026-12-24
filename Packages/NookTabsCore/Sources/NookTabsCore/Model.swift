@@ -41,11 +41,6 @@ public enum Parent: Codable, Hashable, Sendable {
     case tabs(spaceID: UUID)
     case folder(itemID: UUID)
 
-    public var isSection: Bool {
-        if case .folder = self { return false }
-        return true
-    }
-
     /// The space a section belongs to; nil for a folder.
     public var spaceID: UUID? {
         switch self {

@@ -53,7 +53,7 @@ public final class AdvancedRulesEngine {
         engine.configuration(for: pageUrl, topUrl: topUrl)
     }
 
-    /// What the engine applies to a page beyond the compiled rule lists, for the DevPanel's Blocker tab:
+    /// What the engine applies to a page beyond the compiled rule lists, for DevMCP's blocker report:
     /// procedural selectors as text, and the scriptlet code.
     public func pageRules(for pageUrl: URL) -> (procedural: [String], scriptlets: String) {
         let config = engine.configuration(for: pageUrl, topUrl: nil) ?? [:]

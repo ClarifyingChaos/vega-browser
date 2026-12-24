@@ -57,10 +57,7 @@ public enum SocialImageTweaks {
         let current = all.first { $0.source.hasPrefix(marker) }?.source
         guard current != nil || matches(url.host, domains) else { return }
 
-        var wanted: String?
-        if let script, !domains.isEmpty {
-            wanted = "\(marker)\nconst NOOK_DOWNLOAD_SITES = \(jsArray(domains));\n\(script)"
-        }
+        let wanted = domains.isEmpty ? nil : source(domains)
         guard wanted != current else { return }
 
         let others = all.nookOwned.filter { !$0.source.hasPrefix(marker) && !$0.source.hasPrefix(pageMarker) }
@@ -72,6 +69,17 @@ public enum SocialImageTweaks {
             ucc.addUserScript(WKUserScript(source: "\(pageMarker)\n\(pageScript)", injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         }
         ucc.addUserScript(WKUserScript(source: wanted, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
+    }
+
+    private static func source(_ domains: [String]) -> String? {
+        script.map { "\(marker)\nconst NOOK_DOWNLOAD_SITES = \(jsArray(domains));\n\($0)" }
+    }
+
+    /// The scripts for the page at `url`: Vega's own, which posts to `nookSocialImageDownload`, and the page world's.
+    public static func sources(for url: URL, settings: NookSettingsService) -> (own: String, page: String)? {
+        let domains = enabledDomains(settings)
+        guard matches(url.host, domains), let own = source(domains), let pageScript else { return nil }
+        return (own, pageScript)
     }
 
     private static func jsArray(_ values: [String]) -> String {
@@ -90,14 +98,16 @@ public enum SocialImageTweaks {
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame,
-                  let body = message.body as? [String: Any],
-                  let string = body["url"] as? String,
-                  let url = URL(string: string),
-                  url.scheme == "https",
                   let webView = message.webView
             else { return }
-            socialLog.debug("Downloading from \(url.host ?? "", privacy: .private) (\(body["note"] as? String ?? "image", privacy: .public))")
-            SocialImageTweaks.downloader?.downloadImage(at: url, from: webView)
+            SocialImageTweaks.downloadAsked(message.body) { downloader?.downloadImage(at: $0, from: webView) }
         }
+    }
+
+    /// The download button's message, from either engine's page.
+    public static func downloadAsked(_ body: Any, download: (URL) -> Void) {
+        guard let body = body as? [String: Any], let url = (body["url"] as? String).flatMap(URL.init(string:)), url.scheme == "https" else { return }
+        socialLog.debug("Downloading from \(url.host ?? "", privacy: .private) (\(body["note"] as? String ?? "image", privacy: .public))")
+        download(url)
     }
 }

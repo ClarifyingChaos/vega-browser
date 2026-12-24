@@ -75,12 +75,6 @@ struct SpaceGradient: Codable, Hashable {
     }
     #endif
 
-    #if canImport(AppKit)
-    var primaryNSColor: NSColor {
-        cachedNSColor(for: primaryColorHex)
-    }
-    #endif
-
     private static func accentHex() -> String {
         #if canImport(AppKit)
         let accent = NSColor(NookDesign.Surface.accent)
@@ -111,29 +105,6 @@ extension SpaceGradient {
         let grain = try container.decode(Double.self, forKey: .grain)
         let opacity = try container.decodeIfPresent(Double.self, forKey: .opacity) ?? 1.0
         self.init(angle: angle, nodes: nodes, grain: grain, opacity: opacity)
-    }
-}
-
-// MARK: - Visual Equality
-extension SpaceGradient {
-    func visuallyEquals(_ other: SpaceGradient, epsilon: Double = 0.5, grainEpsilon: Double = 0.01, opacityEpsilon: Double = 0.01) -> Bool {
-        // Compare angle and grain with tolerances
-        let angleDiff = abs(self.angle - other.angle).truncatingRemainder(dividingBy: 360)
-        let angleEqual: Bool = angleDiff < epsilon || abs(angleDiff - 360) < epsilon
-        let grainEqual = abs(self.grain - other.grain) <= grainEpsilon
-        let opacityEqual = abs(self.opacity - other.opacity) <= opacityEpsilon
-
-        // Compare nodes ignoring IDs; order by location
-        let aNodes = self.sortedNodes
-        let bNodes = other.sortedNodes
-        if aNodes.count != bNodes.count { return false }
-        for i in 0..<aNodes.count {
-            let a = aNodes[i]
-            let b = bNodes[i]
-            if a.colorHex.caseInsensitiveCompare(b.colorHex) != .orderedSame { return false }
-            if abs(a.location - b.location) > 1e-4 { return false }
-        }
-        return angleEqual && grainEqual && opacityEqual
     }
 }
 

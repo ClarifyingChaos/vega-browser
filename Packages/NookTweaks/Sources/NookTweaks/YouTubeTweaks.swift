@@ -62,15 +62,14 @@ public enum YouTubeTweaks {
         "ytd-video-renderer:has(a[href^=\"/shorts/\"])",  // search results
         "yt-lockup-view-model:has(a[href^=\"/shorts/\"])",  // watch page sidebar
         "ytd-guide-entry-renderer:has(a[href^=\"/shorts\"])",
+        "ytd-guide-entry-renderer:has(a[title=\"Shorts\"]:not([href]))",  // the wide menu gives it no address
         "ytd-mini-guide-entry-renderer:has(a[href^=\"/shorts\"])",
         "yt-tab-shape[tab-title=\"Shorts\"]",  // channel tab; English UI only
     ]
 
     /// Main-frame navigation hook, next to SponsorBlock's. Settings apply from the next page load.
     public static func apply(for url: URL, in webView: WKWebView, settings: NookSettingsService) {
-        let host = url.host?.lowercased()
-        let source = (host == "www.youtube.com" || host == "youtube.com") ? userScriptSource(settings) : nil
-
+        let source = source(for: url, settings: settings)
         let ucc = webView.configuration.userContentController
         // Read everything from the lazily bridged array before removeAllUserScripts() (Release-only trap).
         let all = ucc.userScripts
@@ -84,8 +83,9 @@ public enum YouTubeTweaks {
         }
     }
 
-    private static func userScriptSource(_ settings: NookSettingsService) -> String? {
-        guard let script else { return nil }
+    /// The script for the page at `url`, nil when it needs none.
+    public static func source(for url: URL, settings: NookSettingsService) -> String? {
+        guard let script, ["www.youtube.com", "youtube.com"].contains(url.host?.lowercased()) else { return nil }
         let css = css(for: settings)
         guard !css.isEmpty || settings.youTubeFrameThumbnails || settings.youTubeNoHoverPreview else { return nil }
 

@@ -29,16 +29,6 @@ struct NookButtonStyle: ButtonStyle {
 
     // Hover and press effects
     private let hoverMixAmount: CGFloat = 0.2
-    private let pressedOffset: CGFloat = 2
-    private let hoverOffset: CGFloat = 0.5
-
-    // Highlight opacity values
-    private let highlightOpacityDefault: CGFloat = 0.1
-    private let highlightOpacityHover: CGFloat = 0.15
-    private let highlightOpacityPressed: CGFloat = 0.07
-
-    // Stroke widths
-    private let highlightStrokeWidth: CGFloat = 2
 
     // Disabled state
     private let disabledOpacity: CGFloat = 0.3
@@ -81,30 +71,6 @@ struct NookButtonStyle: ButtonStyle {
     }
 
     // MARK: - Helper Methods
-
-    /// Returns the highlight opacity based on button state
-    private func highlightOpacity(isPressed: Bool) -> CGFloat {
-        if !isEnabled {
-            return 0
-        } else if isPressed {
-            return highlightOpacityPressed
-        } else if isHovering {
-            return highlightOpacityHover
-        } else {
-            return highlightOpacityDefault
-        }
-    }
-
-    /// Returns the vertical offset based on button state
-    private func verticalOffset(isPressed: Bool) -> CGFloat {
-        if isPressed {
-            return pressedOffset
-        } else if isHovering {
-            return hoverOffset
-        } else {
-            return 0
-        }
-    }
 
     /// Returns the base background color based on variant and role
     private func backgroundColor() -> Color {

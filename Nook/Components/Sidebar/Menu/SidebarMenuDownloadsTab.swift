@@ -231,6 +231,7 @@ struct DownloadItem: View {
                     Image(systemName: "ellipsis")
                 }
                 .buttonStyle(NookIconButtonStyle())
+                .accessibilityLabel("More")
                 .transition(.opacity)
             }
         }

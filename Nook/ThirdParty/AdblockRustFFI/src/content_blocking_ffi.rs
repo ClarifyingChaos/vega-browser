@@ -7,6 +7,7 @@
 use crate::guard;
 use adblock::content_blocking::{CbRule, CbRuleEquivalent};
 use adblock::filters::cosmetic::CosmeticFilterMask;
+use adblock::filters::network::{FilterPart, NetworkFilterMask};
 use adblock::lists::{parse_filter, ParseOptions, ParsedLine};
 use std::collections::HashSet;
 use std::convert::TryFrom;
@@ -112,6 +113,18 @@ fn names_sites(parsed: &ParsedLine) -> bool {
     sites.split(',').any(|s| !s.is_empty() && !s.starts_with('~'))
 }
 
+/// What a filter's closing `^` asks for: the address or the name ends there. The crate drops it, so
+/// `||google.com/log^` blocked google.com/logos and `||site.co^` blocked site.com.
+fn end_mark(parsed: &ParsedLine) -> &'static str {
+    let ParsedLine::Network(n) = parsed else { return "" };
+    match &n.filter {
+        // Only a site: WebKit always writes a port or a path after it.
+        FilterPart::Empty if n.hostname.is_some() && n.mask.contains(NetworkFilterMask::IS_RIGHT_ANCHOR) => "[/:]",
+        FilterPart::Simple(p) if p.ends_with('^') && !n.mask.contains(NetworkFilterMask::IS_RIGHT_ANCHOR) => "([^a-zA-Z0-9_.%-].*)?$",
+        _ => "",
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Conversion {
     pub rules: Vec<CbRule>,
@@ -162,10 +175,12 @@ pub(crate) fn convert_text(text: &str) -> Conversion {
             continue;
         }
         let scoped = names_sites(&parsed);
+        let end = end_mark(&parsed);
         match CbRuleEquivalent::try_from(parsed).map(|e| e.into_iter().collect::<Vec<_>>()) {
             Ok(rules) if scoped && rules.iter().any(|r| r.trigger.if_domain.is_none()) => c.unconverted += 1,
             Ok(rules) => c.rules.extend(rules.into_iter().map(|mut r| {
                 widen_domains_to_subdomains(&mut r);
+                r.trigger.url_filter += end;
                 r
             })),
             Err(_) => c.unconverted += 1,
@@ -302,6 +317,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Google's holiday pictures live in /logos and were blocked by `||google.com/log^`.
+    #[test]
+    fn closing_separator_is_kept() {
+        let hits = |rule: &str, url: &str| {
+            let out = convert_text(rule).rules;
+            assert_eq!(out.len(), 1, "{rule}");
+            regex::Regex::new(&out[0].trigger.url_filter).unwrap().is_match(url)
+        };
+        for url in ["https://google.com/log", "https://play.google.com/log?a=1", "https://google.com/log/x"] {
+            assert!(hits("||google.com/log^", url), "{url}");
+        }
+        assert!(!hits("||google.com/log^", "https://www.google.com/logos/a.png"));
+        for url in ["https://ads.site.co/", "http://site.co:8080/a", "wss://site.co/x"] {
+            assert!(hits("||site.co^", url), "{url}");
+        }
+        assert!(!hits("||site.co^", "https://site.com/"));
+        assert!(!hits("||site.co^", "https://site.co.uk/"));
+        assert!(hits("||site.co/ad", "https://site.co/ads.js"));
+        assert!(hits("/track.js^", "https://site.co/track.js?x"));
+        assert!(!hits("/track.js^", "https://site.co/track.json"));
     }
 
     /// `$badfilter` cancels another network rule. The crate debug_asserts that

@@ -3,7 +3,7 @@
 //  DevCaptureScript.swift
 //  Nook
 //
-//  The page-world script behind the Console and Network tabs. It has to share the page's world
+//  The page-world script behind DevMCP's console and network logs. It has to share the page's world
 //  to wrap its console and fetch, so its handler only ever appends log lines.
 //
 
@@ -207,26 +207,17 @@ enum DevCaptureScript {
         if (typeof el.className === 'string' && el.className.trim()) s += '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.');
         return s;
       }
-      function path(el) {
-        const parts = [];
-        for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
-          if (n.id) { parts.unshift('#' + CSS.escape(n.id)); break; }
-          const same = n.parentElement ? Array.from(n.parentElement.children).filter(c => c.tagName === n.tagName) : [];
-          parts.unshift(n.tagName.toLowerCase() + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(n) + 1) + ')' : ''));
-        }
-        return parts.join(' > ');
-      }
       function observe(type, opts, fn) {
         try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { try { fn(e); } catch (_) {} } }).observe(Object.assign({ type, buffered: true }, opts)); } catch (_) {}
       }
       observe('event', { durationThreshold: 16 }, (e) => {
         if (!e.interactionId) return;
         push({ k: 'p', t: 'event', id: e.interactionId, name: e.name, start: e.startTime, dur: e.duration,
-               ps: e.processingStart, pe: e.processingEnd, target: label(e.target), path: e.target ? path(e.target) : '' });
+               ps: e.processingStart, pe: e.processingEnd, target: label(e.target) });
       });
       observe('largest-contentful-paint', {}, (e) => {
         push({ k: 'p', t: 'lcp', time: e.renderTime || e.loadTime || e.startTime, size: e.size,
-               target: label(e.element), path: e.element ? path(e.element) : '', url: e.url || '' });
+               target: label(e.element), url: e.url || '' });
       });
       observe('paint', {}, (e) => { if (e.name === 'first-contentful-paint') push({ k: 'p', t: 'fcp', time: e.startTime }); });
       function nav() {

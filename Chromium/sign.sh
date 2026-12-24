@@ -12,7 +12,7 @@ F="$APP/Contents/Frameworks"
 python3 -I - "$F/Chromium Embedded Framework.framework/Chromium Embedded Framework" "$NAME" <<'P'
 import sys
 path, name = sys.argv[1], sys.argv[2].encode()
-known = [b"Chromium Safe Storage", b"Vega Chromium Storage", b"Vega Chromium Testing"]
+known = [b"Chromium Safe Storage", b"Vega Chromium Storage", b"Vega Chromium Testing", b"Vega Chromium SignIns"]
 if len(name) != 21: sys.exit(f"Keychain name must be 21 characters: {name!r}")
 data = open(path, "rb").read()
 found = [k for k in known if data.count(k + b"\0") == 1]

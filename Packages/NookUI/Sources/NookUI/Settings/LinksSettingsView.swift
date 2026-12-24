@@ -112,6 +112,7 @@ public struct LinksSettingsView: View {
                         .foregroundStyle(NookDesign.Surface.danger)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Remove Rule")
             }
         } label: {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {

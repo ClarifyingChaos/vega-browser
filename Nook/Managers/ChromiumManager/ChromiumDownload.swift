@@ -15,7 +15,7 @@ final class ChromiumDownload {
     static let shared = ChromiumDownload()
     /// The Vega Chromium released with this Vega (release.sh checks). An older one is replaced, never started: until the new
     /// one is here, its sites open in WebKit.
-    static let oldest = 7
+    static let oldest = 9
     private static let feed = URL(string: "https://clarifyingchaos.github.io/vega-browser/chromium.json")!
     private nonisolated static let name = "Vega Chromium.app"
     private let log = Logger(subsystem: "com.vega.browser", category: "Chromium")
