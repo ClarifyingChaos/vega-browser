@@ -380,14 +380,14 @@ class KeyboardShortcutManager {
             // Navigation
             case .goBack:
                 // Use window-specific webview like the UI buttons do
-                if let window, let page = browserManager.peekManager.page(in: window.id) {
+                if let page = WebAppWindow.front?.page ?? window.flatMap({ browserManager.peekManager.page(in: $0.id) }) {
                     page.goBack()
                 } else if let window, let session = tabs.controllableSession(in: window) {
                     session.goBack(in: browserManager.getWebView(for: session.itemID, in: window.id))
                 }
             case .goForward:
                 // Use window-specific webview like the UI buttons do
-                if let window, let page = browserManager.peekManager.page(in: window.id) {
+                if let page = WebAppWindow.front?.page ?? window.flatMap({ browserManager.peekManager.page(in: $0.id) }) {
                     page.goForward()
                 } else if let window, let session = tabs.controllableSession(in: window) {
                     session.goForward(in: browserManager.getWebView(for: session.itemID, in: window.id))

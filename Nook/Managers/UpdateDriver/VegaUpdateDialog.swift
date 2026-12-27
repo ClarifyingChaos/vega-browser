@@ -57,12 +57,12 @@ struct VegaUpdateDialog: View {
     @State private var grab: (CGPoint, CGPoint)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
+        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             content
         }
         .opacity(fade)
         .padding(NookDesign.Spacing.xl)
-        .frame(width: 400)
+        .frame(width: NookDesign.Size.dialogWidth)
         .background(.vegaPanel, in: shape)
         // Drag it by any part that isn't a control: the panel follows the mouse by the screen's own coordinates.
         .simultaneousGesture(DragGesture(minimumDistance: 3)
@@ -94,52 +94,46 @@ struct VegaUpdateDialog: View {
     private var content: some View {
         switch model.screen {
         case .checking:
-            head("Checking for updates", nil)
+            head("Checking for updates", "You have \(model.current)")
             ProgressView().progressViewStyle(.vega)
             foot { Button("Cancel", action: model.onCancel) }
         case .found:
-            head("Vega \(model.version) is available", "You have \(model.current).", trailing: whatsNew)
+            head("Vega \(model.version)", "You have \(model.current)")
             choices
-            HStack(spacing: NookDesign.Spacing.md) {
-                Toggle("Install updates automatically", isOn: Bindable(model).automatic)
-                    .toggleStyle(.vegaCheckbox)
-                    .font(NookDesign.Font.secondary)
-                Spacer(minLength: 0)
+            Toggle("Install updates automatically", isOn: Bindable(model).automatic).toggleStyle(.vegaCheckbox)
+            foot {
+                if !model.notes.isEmpty { Button("What\u{2019}s New") { model.screen = .notes } }
                 Button(Self.action(model.choice, downloaded: model.alreadyDownloaded)) { model.onChoose(model.choice) }
-                    .buttonStyle(.vegaProminent)
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
             }
         case .notes:
-            head("What’s new in \(model.version)", "You have \(model.current).")
+            head("What\u{2019}s new", "Vega \(model.version)")
             notes
-            foot { Button("Back") { model.screen = .found }.buttonStyle(.vegaProminent).keyboardShortcut(.defaultAction) }
+            foot { Button("Back") { model.screen = .found }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction) }
         case .downloading:
-            head("Downloading Vega \(model.version)", "You can keep browsing.")
+            head("Downloading \(model.version)", "You can keep browsing")
             progress
             foot { Button("Cancel", action: model.onCancel) }
         case .preparing:
-            head("Preparing Vega \(model.version)", "Checking and unpacking the download.")
+            head("Preparing \(model.version)", "Checking the download")
             ProgressView().progressViewStyle(.vega)
         case .ready:
-            head("Vega \(model.version) is ready", "Vega restarts to finish. Your tabs come back as they were.")
+            head("Vega \(model.version) is ready", "Your tabs come back")
             foot {
                 Button("Later", action: model.onLater)
-                Button("Restart and Update", action: model.onRestart).buttonStyle(.vegaProminent).keyboardShortcut(.defaultAction)
+                Button("Restart", action: model.onRestart).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
             }
         case .installing:
-            head("Installing Vega \(model.version)", "Vega restarts in a moment.")
+            head("Installing \(model.version)", "Vega restarts in a moment")
             ProgressView().progressViewStyle(.vega)
         case .upToDate:
-            head("Vega is up to date", "You have \(model.current), the newest version.")
-            foot { Button("OK", action: model.onClose).buttonStyle(.vegaProminent).keyboardShortcut(.defaultAction) }
+            head("Vega is up to date", "You have \(model.current)")
+            foot { Button("OK", action: model.onClose).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction) }
         case .error:
-            HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
-                DialogTile(symbol: "exclamationmark.triangle", destructive: true)
-                words("Couldn’t update Vega", model.message)
-            }
+            VegaDialogHead("Couldn\u{2019}t update Vega", model.message) { DialogTile(symbol: "exclamationmark.triangle", destructive: true) }
             foot {
                 Button("Close", action: model.onClose)
-                Button("Try Again", action: model.onRetry).buttonStyle(.vegaProminent).keyboardShortcut(.defaultAction)
+                Button("Try Again", action: model.onRetry).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -148,50 +142,29 @@ struct VegaUpdateDialog: View {
 
     private static func action(_ choice: VegaUpdateModel.Choice, downloaded: Bool) -> String {
         switch choice {
-        case .install: downloaded ? "Restart and Update" : "Install Update"
+        case .install: downloaded ? "Restart" : "Install"
         case .remind: "Remind Me"
         case .skip: "Skip"
         }
     }
 
-    private func words(_ title: String, _ sub: String?) -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-            Text(title).font(NookDesign.Font.title).lineLimit(2)
-            if let sub, !sub.isEmpty {
-                Text(sub).font(NookDesign.Font.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     /// The app's own icon, at the size of a dialog tile.
-    private func head(_ title: String, _ sub: String?, trailing: (some View)? = nil as EmptyView?) -> some View {
-        HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
+    private func head(_ title: String, _ line: String) -> some View {
+        VegaDialogHead(title, line) {
             // A macOS icon's art fills 824 of its 1024 points: drawn at 50 it is the 40 of every other dialog's tile.
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50).frame(width: 40, height: 40).accessibilityHidden(true)
-            words(title, sub)
-            trailing
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50).accessibilityHidden(true)
         }
     }
 
     private func foot<Buttons: View>(@ViewBuilder _ buttons: () -> Buttons) -> some View {
-        HStack(spacing: NookDesign.Spacing.md) { Spacer(minLength: 0); buttons() }
-    }
-
-    @ViewBuilder
-    private var whatsNew: some View {
-        if !model.notes.isEmpty {
-            Button("What’s New") { model.screen = .notes }
-                .buttonStyle(.vega)
-                .controlSize(.small)
-        }
+        HStack(spacing: NookDesign.Spacing.md) { buttons() }.buttonStyle(.vegaDialog)
     }
 
     private var choices: some View {
         VStack(spacing: NookDesign.Spacing.xs) {
             ForEach([(VegaUpdateModel.Choice.install, "arrow.down.circle", "Install now", model.alreadyDownloaded ? "Restarts Vega" : "Downloads \(Self.megabytes(model.size)), then restarts"),
-                     (.remind, "clock", "Remind me later", "Asks again within the hour"),
-                     (.skip, "xmark.circle", "Skip \(model.version)", "Asks again for the next one")], id: \.0.rawValue) { choice, symbol, title, sub in
+                     (.remind, "clock", "Remind me later", "Within the hour"),
+                     (.skip, "xmark.circle", "Skip \(model.version)", "Until the next one")], id: \.0.rawValue) { choice, symbol, title, sub in
                 ChoiceRow(symbol: symbol, title: title, sub: sub, selected: model.choice == choice) { model.choice = choice }
             }
         }

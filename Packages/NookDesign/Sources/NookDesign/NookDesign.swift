@@ -108,7 +108,9 @@ public enum NookDesign {
         public static let waveAmplitude: CGFloat = 3   // peak of the separator's working wave
         public static let waveLength: CGFloat = 56     // one full cycle of that wave
         public static let dropTail: CGFloat = 100      // empty drop target height below the last row
-        public static let dialogMaxWidth: CGFloat = 500
+        public static let dialogWidth: CGFloat = 320
+        public static let sheetSmallWidth: CGFloat = 450       // a setup step's words
+        public static let dialogWideWidth: CGFloat = 500       // a list to choose from, such as an import
         public static let chromeControl: CGFloat = 36  // title row, URL bar and search field height
         public static let pipSkip: CGFloat = 48        // PiP skip buttons, as in the system PiP window
         public static let pipPlay: CGFloat = 64        // PiP play/pause, as in the system PiP window
@@ -124,10 +126,6 @@ public enum NookDesign {
         public static let textEditorHeight: CGFloat = 200      // multi-line editor, scrolling value box
 
         // Sheet scale, smallest to largest
-        public static let sheetSmallWidth: CGFloat = 450       // single-record editor
-        public static let sheetSmallHeight: CGFloat = 360
-        public static let sheetMediumWidth: CGFloat = 600      // record detail
-        public static let sheetMediumHeight: CGFloat = 500
     }
 
     /// Sidebar navigation/footer controls, sized independently of inline row actions.
@@ -322,6 +320,8 @@ public enum NookDesign {
         public static var lift: Color { shade { dark, space in space.tone(.surface, dark ? 24 : 98) } }
         /// What a button, chip or field takes on a box, which is `lift` itself.
         public static var bright: Color { shade { dark, space in space.tone(.surface, dark ? 36 : 92) } }
+        /// A dialog's plain button, on the panel or on a box: it has to read as a button at a glance.
+        public static var button: Color { shade { dark, space in space.tone(.surface, dark ? 36 : 84) } }
         /// A place to type or choose: the address bar, text fields, selects.
         public static var field: Color { shade { dark, space in space.tone(.surface, dark ? 31 : 100) } }
         public static var fieldHover: Color { shade { dark, space in space.tone(.surface, dark ? 36 : 92) } }

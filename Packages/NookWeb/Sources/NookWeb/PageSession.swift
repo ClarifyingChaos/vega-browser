@@ -49,8 +49,12 @@ public final class PageSession: NSObject, Identifiable {
     /// an extension's sign-in flow stops at its redirect address, which is never loaded.
     @ObservationIgnored public var navigationInterceptor: ((URL) -> Bool)?
     public var isDetached: Bool { detachedProfile != nil }
+    /// Set in the window of an installed web app: what it opens goes to the browser's tabs, not over its page.
+    @ObservationIgnored public internal(set) var isWebApp = false
     /// Set while Chromium shows this page instead of WebKit.
     public internal(set) var chromium: ChromiumPage?
+    /// The empty Chromium window of the site that opened this extension store page; closing either closes both.
+    @ObservationIgnored public internal(set) var storeWindow: ChromiumPage?
     /// How much of Chromium's page has loaded, 0 to 1.
     public var chromiumProgress = 0.0
     public var chromiumHistory = ChromiumHistory()
@@ -618,6 +622,7 @@ public final class PageSession: NSObject, Identifiable {
         primaryWebView = nil
         chromium?.close()
         chromium = nil
+        storeWindow = nil
         // WebKit only supplies the original popup navigation. A replacement view must load the
         // saved URL through the normal setup path.
         isPopupHost = false

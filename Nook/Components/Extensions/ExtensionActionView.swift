@@ -199,10 +199,10 @@ extension View {
         vegaContextMenu {
             let settings = browserManager.nookSettings
             let isPinned = settings?.pinnedExtensionIDs.contains(ext.id) == true
-            Text(ext.name)
+            VegaMenuSection(ext.name) {}
             VegaMenuDivider()
             Button("Remove from Vega") {
-                let alert = SystemAlert.make("Remove \(ext.name)?", "The extension and its data will be deleted.",
+                let alert = SystemAlert.make("Remove \(ext.name)?", "Deletes its data",
                                              style: .warning, buttons: ["Remove", "Cancel"])
                 alert.buttons.first?.hasDestructiveAction = true
                 SystemAlert.present(alert) { response in

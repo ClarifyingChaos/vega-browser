@@ -73,13 +73,12 @@ extension BrowserManager: TabActions {
     func confirmSpaceDeletion(spaceName: String, tabCount: Int, isLastSpace: Bool, onDelete: @escaping () -> Void) {
         // FORK: a system alert with a destructive button (HIG, Alerts).
         if isLastSpace {
-            SystemAlert.present(SystemAlert.make("You can't delete the last space", "Create another space first.", buttons: ["OK"])) { _ in }
+            SystemAlert.present(SystemAlert.make("Can\u{2019}t delete the last space", "Create another first", buttons: ["OK"])) { _ in }
             return
         }
-        let alert = SystemAlert.make("Delete \u{201C}\(spaceName)\u{201D}?", "You can't undo this.",
+        let alert = SystemAlert.make("Delete \u{201C}\(spaceName)\u{201D}?", tabCount == 0 ? "You can\u{2019}t undo this" : "With its \(tabCount == 1 ? "tab" : "\(tabCount) tabs")",
                                      style: .warning, buttons: ["Delete", "Cancel"])
         alert.buttons.first?.hasDestructiveAction = true
-        alert.subject = ("square.grid.2x2", spaceName, tabCount == 1 ? "1 tab" : "\(tabCount) tabs")
         SystemAlert.present(alert) { response in
             if response == .alertFirstButtonReturn { onDelete() }
         }

@@ -625,43 +625,11 @@ struct SidebarAIChat: View {
     }
 
     private func showClearMessagesDialog() {
-        browserManager.dialogManager.showDialog {
-            StandardDialog(
-                header: {
-                    DialogHeader(
-                        icon: "trash.fill",
-                        title: "Clear Chat History?",
-                        subtitle: "This will delete all messages in this conversation"
-                    )
-                },
-                content: {
-                    EmptyView()
-                },
-                footer: {
-                    DialogFooter(
-                        rightButtons: [
-                            DialogButton(
-                                text: "Cancel",
-                                variant: .secondary,
-                                action: {
-                                    browserManager.dialogManager.closeDialog()
-                                }
-                            ),
-                            DialogButton(
-                                text: "Clear",
-                                iconName: "trash",
-                                variant: .primary,
-                                action: {
-                                    withAnimation(NookDesign.Motion.standard) {
-                                        aiService.clearMessages()
-                                    }
-                                    browserManager.dialogManager.closeDialog()
-                                }
-                            )
-                        ]
-                    )
-                }
-            )
+        let alert = SystemAlert.make("Clear this chat?", "You can\u{2019}t undo this", buttons: ["Cancel", "Clear"])
+        alert.buttons.last?.hasDestructiveAction = true
+        SystemAlert.present(alert) { response in
+            guard response == .alertSecondButtonReturn else { return }
+            withAnimation(NookDesign.Motion.standard) { aiService.clearMessages() }
         }
     }
 }

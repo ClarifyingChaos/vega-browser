@@ -148,11 +148,11 @@ final class AuthenticationManager: NSObject {
         pendingCertificateDecisions[pendingKey] = [completion]
 
         let alert = VegaAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "The certificate for \(key) cannot be verified"
-        alert.informativeText = known == nil
-            ? "Vega cannot confirm that this is really \(space.host). Someone on your network could be answering in its place. Continue only if you expect this device to use a self-signed certificate."
-            : "The certificate has CHANGED since it was last accepted. A reset or replaced device does that, and so does someone intercepting the connection."
+        alert.symbol = "exclamationmark.triangle"
+        alert.danger = true
+        let server = space.port == 443 ? space.host : key
+        alert.messageText = known == nil ? "Can\u{2019}t verify \(server)" : "\(server) has changed"
+        alert.informativeText = "It may be an impostor"
         // Cancel first, so Return takes the safe choice.
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Continue")

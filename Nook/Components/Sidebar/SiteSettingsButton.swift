@@ -48,7 +48,7 @@ struct SiteSettingsButton: View {
                     dataDomain = nil
                     Task { dataDomain = await CacheManager.siteDataDomain(host: host, in: store) }
                 }
-                .nookConfirm("Clear data for \(dataDomain ?? host)?", message: "You'll be signed out of \(dataDomain ?? host) and its subdomains.",
+                .nookConfirm("Clear \(dataDomain ?? host)?", message: "Signs you out",
                              confirm: "Clear", isPresented: $confirmClear) {
                     guard let store = session.webView?.configuration.websiteDataStore else { return }
                     Task {

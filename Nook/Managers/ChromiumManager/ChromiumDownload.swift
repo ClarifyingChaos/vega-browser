@@ -15,7 +15,7 @@ final class ChromiumDownload {
     static let shared = ChromiumDownload()
     /// The Vega Chromium released with this Vega (release.sh checks). An older one is replaced, never started: until the new
     /// one is here, its sites open in WebKit.
-    static let oldest = 9
+    static let oldest = 10
     private static let feed = URL(string: "https://clarifyingchaos.github.io/vega-browser/chromium.json")!
     private nonisolated static let name = "Vega Chromium.app"
     private let log = Logger(subsystem: "com.vega.browser", category: "Chromium")
@@ -73,7 +73,8 @@ final class ChromiumDownload {
             do { manifest = try await latest() } catch { busy = false; return report(error, over: window) }
             let ask = VegaAlert()
             ask.messageText = "Download Chromium?"
-            ask.informativeText = "About \(Self.megabytes(manifest.size)), once. Vega checks it before use."
+            ask.informativeText = "\(Self.megabytes(manifest.size)), once"
+            ask.symbol = "square.and.arrow.down"
             ask.addButton(withTitle: "Download")
             ask.addButton(withTitle: "Cancel")
             ask.beginSheetModal(for: window) { [self] response in
@@ -88,8 +89,10 @@ final class ChromiumDownload {
         let state = DownloadState(total: manifest.size)
         let sheet = VegaAlert()
         sheet.messageText = "Downloading Chromium"
+        sheet.informativeText = "Opens when ready"
+        sheet.symbol = "square.and.arrow.down"
         let view = NSHostingView(rootView: DownloadProgress(state: state))
-        view.frame.size = CGSize(width: 328, height: 36)
+        view.frame.size = CGSize(width: VegaAlert.contentWidth, height: 36)
         sheet.accessoryView = view
         sheet.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         let work = Task {
@@ -111,7 +114,7 @@ final class ChromiumDownload {
         let alert = VegaAlert()
         alert.danger = true
         alert.symbol = "exclamationmark.triangle"
-        alert.messageText = "Chromium couldn\u{2019}t be downloaded"
+        alert.messageText = "Couldn\u{2019}t get Chromium"
         alert.informativeText = error.localizedDescription
         alert.beginSheetModal(for: window)
     }

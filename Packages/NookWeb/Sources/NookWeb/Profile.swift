@@ -27,10 +27,8 @@ public final class Profile: NSObject, Identifiable {
     public var isEphemeral: Bool = false
     
     // Cached stats
-    public private(set) var cachedCookieCount: Int = 0
     public private(set) var cachedRecordCount: Int = 0
-    public var estimatedDataSize: String { "Cookies: \(cachedCookieCount), Records: \(cachedRecordCount)" }
-    public var cookieCount: Int { cachedCookieCount }
+    public var estimatedDataSize: String { "\(cachedRecordCount) \(cachedRecordCount == 1 ? "site" : "sites")" }
 
     @ObservationIgnored private var sessionCookieSave: Task<Void, Never>?
     @ObservationIgnored private var savedSessionCookies: Data?
@@ -84,26 +82,8 @@ public final class Profile: NSObject, Identifiable {
 
     @MainActor
     public func refreshDataStoreStats() async {
-        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            dataStore.httpCookieStore.getAllCookies { cookies in
-                self.cachedCookieCount = cookies.count
-                cont.resume()
-            }
-        }
-        let types: Set<String> = [
-            WKWebsiteDataTypeDiskCache,
-            WKWebsiteDataTypeMemoryCache,
-            WKWebsiteDataTypeLocalStorage,
-            WKWebsiteDataTypeIndexedDBDatabases,
-            WKWebsiteDataTypeFetchCache,
-            WKWebsiteDataTypeServiceWorkerRegistrations
-        ]
-        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            self.dataStore.fetchDataRecords(ofTypes: types) { records in
-                self.cachedRecordCount = records.count
-                cont.resume()
-            }
-        }
+        // Every kind, cookies too: a site you are only signed in to counts.
+        cachedRecordCount = await dataStore.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes()).count
     }
 
     // MARK: - Cleanup

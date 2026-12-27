@@ -21,42 +21,26 @@ struct SiteSearchEntryEditor: View {
     @State private var colorHex: String = "#666666"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
-            Text(entry == nil ? "Add Site Search" : "Edit Site Search")
-                .font(NookDesign.Font.title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Form {
-                Section {
-                    TextField("Name", text: $name)
-                    TextField("Domain (e.g. youtube.com)", text: $domain)
-                    TextField("Search URL (use {query})", text: $searchURLTemplate)
-                    TextField("Color Hex (e.g. #E62617)", text: $colorHex)
-                }
+        VegaDialogLayout(entry == nil ? "Add site search" : "Edit site search", "{query} stands for your words", symbol: "magnifyingglass") {
+            TextField("Name", text: $name)
+            TextField("Site", text: $domain, prompt: Text(verbatim: "youtube.com"))
+            TextField("Search address", text: $searchURLTemplate)
+            TextField("Colour", text: $colorHex, prompt: Text(verbatim: "Colour, #E62617"))
+        } buttons: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Save") {
+                onSave(SiteSearchEntry(
+                    id: entry?.id ?? UUID(),
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    domain: domain.trimmingCharacters(in: .whitespacesAndNewlines),
+                    searchURLTemplate: searchURLTemplate.trimmingCharacters(in: .whitespacesAndNewlines),
+                    colorHex: colorHex.trimmingCharacters(in: .whitespacesAndNewlines)
+                ))
+                dismiss()
             }
-            .formStyle(.vegaDialog)
-
-            HStack {
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(.vega)
-                Button("Save") {
-                    let saved = SiteSearchEntry(
-                        id: entry?.id ?? UUID(),
-                        name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                        domain: domain.trimmingCharacters(in: .whitespacesAndNewlines),
-                        searchURLTemplate: searchURLTemplate.trimmingCharacters(in: .whitespacesAndNewlines),
-                        colorHex: colorHex.trimmingCharacters(in: .whitespacesAndNewlines)
-                    )
-                    onSave(saved)
-                    dismiss()
-                }
-                .buttonStyle(.vegaProminent)
-                .disabled(name.isEmpty || domain.isEmpty || searchURLTemplate.isEmpty)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+            .disabled(name.isEmpty || domain.isEmpty || searchURLTemplate.isEmpty)
         }
-        .padding(NookDesign.Spacing.xl)
-        .frame(width: NookDesign.Size.sheetSmallWidth)
         .onAppear {
             if let entry {
                 name = entry.name

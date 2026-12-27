@@ -325,7 +325,7 @@ private struct CaptureOverlayView: View {
     }
 
     private func fail(_ message: String?) {
-        SystemAlert.present(SystemAlert.make("Couldn't capture the page", message ?? "The page has nothing to capture.",
+        SystemAlert.present(SystemAlert.make("Couldn\u{2019}t capture", message ?? "The page is empty",
                                              style: .warning, buttons: ["OK"])) { _ in }
     }
 

@@ -7,6 +7,7 @@
 //  press Continue for itself.
 //
 
+import NookUI
 import SwiftUI
 import NookWeb
 
@@ -16,21 +17,12 @@ struct BlockedPageView: View {
     var body: some View {
         if let url = session.blockedURL {
             let host = url.host ?? url.absoluteString
-            StandardDialog {
-                DialogHeader(
-                    icon: "hand.raised",
-                    title: "Vega blocked this page",
-                    subtitle: "\(host) is on one of the ad blocker's filter lists."
-                )
-            } content: {
-                EmptyView()
-            } footer: {
-                DialogFooter(rightButtons: [
-                    DialogButton(text: "Continue to \(host)") { session.continueToBlockedPage() },
-                    DialogButton(text: session.hasCommittedPage ? "Go Back" : "Close", variant: .primary) {
-                        session.leaveBlockedPage()
-                    },
-                ])
+            DialogCard {
+                VegaDialogLayout("Vega blocked this page", "\(host) is on a filter list", symbol: "hand.raised") {
+                } buttons: {
+                    Button("Continue") { session.continueToBlockedPage() }
+                    Button(session.hasCommittedPage ? "Go Back" : "Close") { session.leaveBlockedPage() }.buttonStyle(.vegaDialogMain)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

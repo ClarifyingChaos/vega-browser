@@ -109,9 +109,9 @@ extension BrowserManager {
             tabs.setProfile(spaceID, to: target?.id, name: target == nil ? "Profile \(tabs.profiles.count + 1)" : nil)
         }
         guard current.spaceIDs == [spaceID] else { move(); return }
-        let alert = SystemAlert.make("Leave “\(current.name)”?",
-                                     "No other space uses this profile, so its logins, cookies and history will be deleted. You can't undo this.",
-                                     style: .warning, buttons: ["Change Profile", "Cancel"])
+        let alert = SystemAlert.make("Delete “\(current.name)”?",
+                                     "Its logins and history go too",
+                                     style: .warning, buttons: ["Delete", "Cancel"])
         alert.buttons.first?.hasDestructiveAction = true
         SystemAlert.present(alert) { response in
             if response == .alertFirstButtonReturn { move() }
@@ -210,7 +210,7 @@ extension BrowserManager {
             if let chromium {
                 Task {
                     guard await !chromium.savePDF(to: url) else { return }
-                    SystemAlert.present(SystemAlert.make("Couldn't save the page", "Chromium could not make a PDF of it there.", style: .warning, buttons: ["OK"])) { _ in }
+                    SystemAlert.present(SystemAlert.make("Couldn't save the page", "Chromium couldn\u{2019}t make a PDF", style: .warning, buttons: ["OK"])) { _ in }
                 }
                 return
             }
@@ -239,10 +239,10 @@ extension BrowserManager {
         guard let shown = ShownPage(page, webView: getWebView(for: page.itemID, in: windowID)) else { return }
         let host = page.url.host ?? ""
         let fail: (String?) -> Void = { message in
-            SystemAlert.present(SystemAlert.make("Couldn't capture the page", message ?? "The page has nothing to capture.", style: .warning, buttons: ["OK"])) { _ in }
+            SystemAlert.present(SystemAlert.make("Couldn\u{2019}t capture", message ?? "The page is empty", style: .warning, buttons: ["OK"])) { _ in }
         }
         // A capture is kept on disk, with the site's name in its file name, and on the clipboard: not from a private window.
-        if page.isPrivate { return fail("Captures are not kept from private windows.") }
+        if page.isPrivate { return fail("Not in private windows") }
         Task {
             do {
                 let image = fullPage ? try await shown.wholePicture() : try await shown.picture()
@@ -258,7 +258,7 @@ extension BrowserManager {
               let shown = ShownPage(page, webView: getWebView(for: page.itemID, in: windowID)) else { return }
         // As capturePage: nothing of a private window is kept on disk or on the clipboard.
         guard !page.isPrivate else {
-            SystemAlert.present(SystemAlert.make("Couldn't capture the page", "Captures are not kept from private windows.", style: .warning, buttons: ["OK"])) { _ in }
+            SystemAlert.present(SystemAlert.make("Couldn\u{2019}t capture", "Not in private windows", style: .warning, buttons: ["OK"])) { _ in }
             return
         }
         CaptureSession.toggle(on: shown, host: page.url.host ?? "", accent: accentColor, browser: self)
@@ -331,8 +331,8 @@ extension BrowserManager {
         let entries = tabs.archive.entries
         guard !entries.isEmpty else { return }
         let alert = SystemAlert.make("Clear the Archive?",
-                                     "\(entries.count) archived \(entries.count == 1 ? "tab" : "tabs") will be deleted. You can't undo this.",
-                                     style: .warning, buttons: ["Clear Archive", "Cancel"])
+                                     "Deletes \(entries.count) \(entries.count == 1 ? "tab" : "tabs")",
+                                     style: .warning, buttons: ["Clear", "Cancel"])
         alert.buttons.first?.hasDestructiveAction = true
         SystemAlert.present(alert) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }

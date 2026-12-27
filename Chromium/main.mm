@@ -190,6 +190,7 @@ struct Tab {
   bool popups = false;  // The site's pop-ups without a click may open (its Pop-ups setting in Vega).
   std::set<uint32_t> downloads;  // Not finished: closing the page would cancel them.
   bool closing = false;  // Closed in Vega, and gone once they are done.
+  bool store = false;  // The window a site opened for an extension store, which Vega shows in WebKit: kept empty, for the site to watch and close.
 };
 static std::map<std::string, Tab> tabs;
 struct Profile { CefRefPtr<CefRequestContext> context; bool ready = false; std::vector<std::function<void()>> waiting;
@@ -746,6 +747,7 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     const std::string id = TabOf(browser);
     if (External(id, browser, frame, request, gesture)) return true;
     if (!id.empty() && frame->IsMain()) {
+      if (tabs[id].store) return true;
       if (Store(Str(request->GetURL()))) {  // Only a click opens it: a page could open tab after tab.
         if (gesture || tabs[id].popups) OpenInVega(id, request->GetURL(), false, false);
         else Send(@{@"event": @"popupRefused", @"tab": @(id.c_str()), @"url": Str(request->GetURL())});
@@ -872,7 +874,6 @@ class Client : public CefClient, public CefDisplayHandler, public CefLoadHandler
     const std::string id = TabOf(browser);
     if (id.empty()) return true;
     if (!user_gesture && !tabs[id].popups) { Send(@{@"event": @"popupRefused", @"tab": @(id.c_str()), @"url": Str(url)}); return true; }
-    if (Store(Str(url))) { OpenInVega(id, url, false, disposition == CEF_WOD_NEW_BACKGROUND_TAB); return true; }
     // A size asked for is what tells a sign-in window from a tab, as in Vega's WebKit.
     popupsOpening[id] = {url.ToString(), disposition == CEF_WOD_NEW_BACKGROUND_TAB,
                          features.widthSet && features.heightSet && features.width > 0 && features.height > 0};
@@ -971,6 +972,10 @@ class PasswordRelay : public CefDevToolsMessageObserver {
     // Beyond the window Chromium sizes the page for the picture and, in a hidden window, leaves it drawn at twice its size.
     if (c.kind == Kind::picture && c.context) host->ExecuteDevToolsMethod(0, "Emulation.clearDeviceMetricsOverride", nullptr);
     if (c.kind == Kind::picture) return Send(@{@"event": @"scriptResult", @"tab": @(id_.c_str()), @"id": @(c.script), @"value": success && [r[@"data"] isKindOfClass:NSString.class] ? r[@"data"] : NSNull.null});
+    if (c.kind == Kind::manifest) {
+      const bool found = success && [r[@"data"] isKindOfClass:NSString.class] && [r[@"url"] isKindOfClass:NSString.class];
+      return Send(@{@"event": @"scriptResult", @"tab": @(id_.c_str()), @"id": @(c.script), @"value": found ? @{@"url": r[@"url"], @"data": r[@"data"]} : NSNull.null});
+    }
     if (c.script) return Script(host, c.kind, c.script, success, r);
     if (c.kind == Kind::notify) return Notified(browser, success, r);
     if (c.kind == Kind::tree) {
@@ -1152,13 +1157,16 @@ class PasswordRelay : public CefDevToolsMessageObserver {
     e->SetBool("captureBeyondViewport", [m[@"whole"] boolValue]);
     calls_[host->ExecuteDevToolsMethod(0, "Page.captureScreenshot", e)] = {Kind::picture, [m[@"whole"] boolValue], [m[@"id"] intValue]};
   }
+  void Manifest(CefRefPtr<CefBrowserHost> host, int script) {
+    calls_[host->ExecuteDevToolsMethod(0, "Page.getAppManifest", nullptr)] = {Kind::manifest, 0, script};
+  }
   // Vega's script in a world of its own in the main frame (its translation), the result back by id.
   void RunScript(CefRefPtr<CefBrowserHost> host, int script, NSString* world, NSString* expression) {
     scripts_[script] = {world, expression};
     calls_[host->ExecuteDevToolsMethod(0, "Page.getFrameTree", nullptr)] = {Kind::tree, 0, script};
   }
  private:
-  enum class Kind { tree, world, poll, notify, picture, scriptlets, tweaks, ran };
+  enum class Kind { tree, world, poll, notify, picture, manifest, scriptlets, tweaks, ran };
   struct Call { Kind kind; int context; int script = 0; };
   struct Pending { NSString* world; NSString* expression; };
   // Frame tree, then the world by name (the same one each time), then the script; any failure answers null.
@@ -1460,6 +1468,7 @@ bool PageView::OnPopupBrowserViewCreated(CefRefPtr<CefBrowserView> view, CefRefP
   if (tabs.count(opener)) { fresh.width = tabs[opener].width; fresh.height = tabs[opener].height; fresh.passwords = tabs[opener].passwords;
     fresh.notifications = tabs[opener].notifications; fresh.profile = tabs[opener].profile;
     fresh.blocking = tabs[opener].blocking; fresh.blocker = tabs[opener].blocker; }
+  fresh.store = Store(@(opening.url.c_str()));
   tabs[child] = fresh;
   CefWindow::CreateTopLevelWindow(new PageWindow(child, popup));
   Send(@{@"event": @"popupTab", @"tab": @(opener.c_str()), @"child": @(child.c_str()), @"url": @(opening.url.c_str()),
@@ -1969,10 +1978,10 @@ static void TakeCookies(CefRefPtr<CefRequestContext> context, NSDictionary* m, s
 // A scroll goes to the page's own view as the Mac's event, whole (after Yab's wheel_event.h): Chromium then reads its
 // phases, momentum and precise deltas as in Chrome. Neither CEF's wheel nor DevTools' scrolls a window that is not key.
 // Not a hidden one: a page kept in memory for Back has its own view beside the page shown.
-static NSView* FindView(NSView* view, NSString* name) {
-  if (view.hidden) return nil;
+static NSView* FindView(NSView* view, NSString* name, bool hidden = false) {
+  if (view.hidden && !hidden) return nil;
   if ([NSStringFromClass(view.class) isEqualToString:name]) return view;
-  for (NSView* child in view.subviews) if (NSView* found = FindView(child, name)) return found;
+  for (NSView* child in view.subviews) if (NSView* found = FindView(child, name, hidden)) return found;
   return nil;
 }
 // Chrome gives full screen and the pointer only to a page in focus in the key window. Its hidden window never is key, so the
@@ -2126,8 +2135,9 @@ static void StopShare() {
 
 // MARK: - Drag and drop. Chrome's own Mac code does both ends; Vega's view, the one under the pointer, runs the drag.
 
+// Also while it rests, else Rest could never show it again.
 static NSView* ContentsView(Tab& tab) {
-  return tab.native ? FindView(tab.native.contentView.superview ?: tab.native.contentView, @"WebContentsViewCocoa") : nil;
+  return tab.native ? FindView(tab.native.contentView.superview ?: tab.native.contentView, @"WebContentsViewCocoa", true) : nil;
 }
 static NSPasteboard* DragBoard() { return [NSPasteboard pasteboardWithName:[NSString stringWithFormat:@"vega-chromium-drag-%d", getpid()]]; }
 
@@ -2655,6 +2665,10 @@ static void Command(NSDictionary* m) {
   else if ([method isEqualToString:@"picture"]) {
     if ([m[@"width"] doubleValue] >= 1 && [m[@"height"] doubleValue] >= 1 && relays.count(id)) relays[id]->Picture(host, m);
     else Send(@{@"event": @"scriptResult", @"tab": tab, @"id": m[@"id"] ?: @0, @"value": NSNull.null});  // Vega waits for an answer.
+  }
+  else if ([method isEqualToString:@"manifest"]) {
+    if (relays.count(id)) relays[id]->Manifest(host, [m[@"id"] intValue]);
+    else Send(@{@"event": @"scriptResult", @"tab": tab, @"id": m[@"id"] ?: @0, @"value": NSNull.null});  // As above.
   }
   else if ([method isEqualToString:@"mute"]) host->SetAudioMuted([m[@"on"] boolValue]);
   else if ([method isEqualToString:@"find"]) {

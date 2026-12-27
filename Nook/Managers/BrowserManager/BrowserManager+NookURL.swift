@@ -13,6 +13,8 @@ private let nookURLLog = Logger(subsystem: "com.gstudios.nook", category: "NookU
 extension BrowserManager {
     /// Runs a vega:// link from another app. Dropped unless Settings > Links allows it.
     func handleNookURL(_ link: URL) {
+        // An installed web app asking for its window. Its id is known only to it, and names an address the person chose.
+        if let id = WebApp.id(in: link) { return WebAppWindow.open(id: id, in: self) }
         guard nookSettings?.allowNookURLs == true else {
             nookURLLog.info("Dropped vega:// link: not allowed in Settings")
             return

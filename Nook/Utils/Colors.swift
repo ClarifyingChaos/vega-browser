@@ -5,12 +5,6 @@ import Foundation
 import AppKit
 #endif
 
-struct AppColors {
-    static let textPrimary = Color(nsColor: .labelColor)
-    static let textSecondary = Color(nsColor: .secondaryLabelColor)
-
-}
-
 extension Color {
     func toHexString(includeAlpha: Bool = false) -> String? {
         let ns = NSColor(self)

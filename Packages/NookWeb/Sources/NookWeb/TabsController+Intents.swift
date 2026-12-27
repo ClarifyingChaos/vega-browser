@@ -86,12 +86,13 @@ extension TabsController {
     /// A page outside the tree, for Peek or a mini window. It loads at once, runs the same
     /// navigation, blocking and dialog code as a tab, and stays out of the sidebar until
     /// `adopt(_:in:)` makes it a tab. `endDetached(_:)` closes it.
-    public func openDetached(url: URL, profile: Profile, in window: BrowserWindowState?) -> PageSession {
+    public func openDetached(url: URL, profile: Profile, in window: BrowserWindowState?, webApp: Bool = false) -> PageSession {
         let session = PageSession(
             itemID: UUID(), url: url, title: url.host ?? url.absoluteString,
             isPrivate: profile.isEphemeral, controller: self)
         session.detachedProfile = profile
         session.detachedWindow = window
+        session.isWebApp = webApp
         session.loadWebViewIfNeeded()
         return session
     }

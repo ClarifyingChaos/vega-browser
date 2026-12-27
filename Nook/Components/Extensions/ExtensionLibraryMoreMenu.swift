@@ -28,17 +28,17 @@ struct MoreMenuView: View {
 
         var title: String {
             switch self {
-            case .cookies: return "Clear cookies for this site?"
-            case .siteData: return "Clear stored data for this site?"
-            case .everything: return "Clear all data for this site?"
+            case .cookies: return "Clear cookies?"
+            case .siteData: return "Clear stored data?"
+            case .everything: return "Clear this site?"
             }
         }
 
         var message: String {
             switch self {
-            case .cookies: return "You will be signed out of this site."
-            case .siteData: return "Caches, databases and local storage for this site are removed."
-            case .everything: return "Cookies, caches and stored data for this site are removed, and you will be signed out."
+            case .cookies: return "Signs you out"
+            case .siteData: return "Caches and saved site data"
+            case .everything: return "Signs you out"
             }
         }
     }

@@ -38,9 +38,9 @@ struct SitePermissionsView: View {
         }
         .formStyle(.vega)
         .navigationTitle("Site Permissions")
-        .nookConfirm("Reset every site\u{2019}s settings?",
-                     message: "Camera and microphone answers, content settings and ad blocking exceptions go back to Vega\u{2019}s defaults.",
-                     confirm: "Reset All", isPresented: $confirmingResetAll) { allHosts.forEach(reset) }
+        .nookConfirm("Reset every site?",
+                     message: "Back to Vega\u{2019}s defaults",
+                     confirm: "Reset", isPresented: $confirmingResetAll) { allHosts.forEach(reset) }
     }
 
     // MARK: - List

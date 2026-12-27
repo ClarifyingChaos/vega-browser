@@ -87,8 +87,8 @@ private struct EaselRowView: View {
             VegaMenuDivider()
             Button("Delete Easel…", nookIcon: "trash", role: .destructive) { confirmingDelete = true }
         }
-        .nookConfirm("Delete \u{201C}\(easel.name.isEmpty ? "Untitled Easel" : easel.name)\u{201D}?", message: "You can't undo this.",
-                     confirm: "Delete Easel", isPresented: $confirmingDelete) { EaselManager.shared.delete(easel.id) }
+        .nookConfirm("Delete \u{201C}\(easel.name.isEmpty ? "Untitled Easel" : easel.name)\u{201D}?", message: "You can\u{2019}t undo this",
+                     confirm: "Delete", isPresented: $confirmingDelete) { EaselManager.shared.delete(easel.id) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }

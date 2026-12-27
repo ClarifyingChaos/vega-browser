@@ -18,7 +18,7 @@ public struct VegaFormStyle: FormStyle {
     public func makeBody(configuration: Configuration) -> some View {
         Group {
             if inDialog {
-                VStack(alignment: .leading, spacing: 0) { sections(configuration) }
+                VStack(alignment: .leading, spacing: NookDesign.Spacing.md) { sections(configuration) }
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) { sections(configuration) }
@@ -32,7 +32,7 @@ public struct VegaFormStyle: FormStyle {
         .toggleStyle(.vega)
         .buttonStyle(.vega)
         .textFieldStyle(.vega)
-        .labeledContentStyle(VegaRowStyle())
+        .labeledContentStyle(VegaRowStyle(inDialog: inDialog))
     }
 
     private func sections(_ configuration: Configuration) -> some View {
@@ -71,7 +71,7 @@ private struct VegaSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if section.header.isEmpty {
-                Color.clear.frame(height: 16)
+                if !compact { Color.clear.frame(height: 16) }
             } else {
                 HStack { ForEach(section.header) { $0 } }
                     .font(NookDesign.Font.captionStrong)
@@ -83,11 +83,11 @@ private struct VegaSection: View {
             if !section.content.isEmpty {
                 // Lazy on a page: saved passwords can run to hundreds of rows. A dialog needs every row's height at once.
                 Group {
-                    if compact { VStack(spacing: NookDesign.Spacing.xs) { rows } } else { LazyVStack(spacing: NookDesign.Spacing.xs) { rows } }
+                    if compact { VStack(spacing: 0) { rows } } else { LazyVStack(spacing: NookDesign.Spacing.xs) { rows } }
                 }
                 // With each row's own 4 and 10, what a box holds is 14 from all four of its sides.
                 .padding(.horizontal, NookDesign.Spacing.xs)
-                .padding(.vertical, 10)
+                .padding(.vertical, compact ? NookDesign.Spacing.xs : 10)
                 .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.card))
                 .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
             }
@@ -103,9 +103,13 @@ private struct VegaSection: View {
 }
 
 private struct VegaRowStyle: LabeledContentStyle {
+    /// A dialog is narrow: its short label keeps to one line and the value takes the rest.
+    let inDialog: Bool
+
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: NookDesign.Spacing.xxxl) {
-            configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: inDialog ? NookDesign.Spacing.lg : NookDesign.Spacing.xxxl) {
+            configuration.label.fixedSize(horizontal: inDialog, vertical: false).frame(maxWidth: inDialog ? nil : .infinity, alignment: .leading)
+            if inDialog { Spacer(minLength: 0) }
             configuration.content
         }
     }

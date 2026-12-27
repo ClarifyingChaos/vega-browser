@@ -148,7 +148,7 @@ struct ExtensionsSettingsView: View {
             }
         }
         .formStyle(.vega)
-        .nookConfirm("Remove \(pendingRemoval?.name ?? "")?", message: "Its data in Vega, such as sign-ins and settings, is deleted.",
+        .nookConfirm("Remove \(pendingRemoval?.name ?? "")?", message: "Deletes its data",
                      confirm: "Remove", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
             if let ext = pendingRemoval { extensionManager.uninstallExtension(ext.id) }
         }
@@ -158,7 +158,6 @@ struct ExtensionsSettingsView: View {
                 onGrant: { answer(pending, granted: true) },
                 onDeny: { answer(pending, granted: false) }
             )
-            .padding(NookDesign.Spacing.xl) // the dialog card's padding; the view sets its own width
         }
         .task { await extensionManager.refreshSafariExtensions() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

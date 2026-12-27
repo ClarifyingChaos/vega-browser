@@ -136,15 +136,11 @@ private struct ImportHeader<Mark: View>: View {
     @ViewBuilder let mark: Mark
 
     var body: some View {
-        HStack(spacing: NookDesign.Spacing.xl) {
+        VegaDialogHead(title, subtitle) {
             mark
-                .frame(width: 44, height: 44)
-                .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.fillPressed))
+                .frame(width: 40, height: 40)
+                .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.lift))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
-                Text(title).font(NookDesign.Font.heading)
-                Text(subtitle).font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-            }
         }
     }
 }
@@ -201,7 +197,7 @@ private struct ImportButton: View {
 
     var body: some View {
         Button(title, action: action)
-            .buttonStyle(DialogButtonStyle(variant: primary ? .primary : .secondary))
+            .buttonStyle(primary ? .vegaDialogMain : .vegaDialog)
             .keyboardShortcut(key)
     }
 }
@@ -249,11 +245,11 @@ struct ChromeImportPanel: View {
                 switch lookup {
                 case .found: options
                 case .unreadable:
-                    problem(subtitle: "Vega could not open your Chrome data.", title: "Vega can\u{2019}t read Chrome\u{2019}s folder",
+                    problem(subtitle: "Chrome\u{2019}s data didn\u{2019}t open", title: "Vega can\u{2019}t read Chrome\u{2019}s folder",
                             detail: "Choose the folder yourself to allow it. It is at Library \u{203A} Application Support \u{203A} Google \u{203A} Chrome. Vega still never reads cookies, saved passwords or cards.",
                             offersPasswords: true)
                 case .notFound:
-                    problem(subtitle: "Vega found no Chrome profile.", title: "Nothing to import here",
+                    problem(subtitle: "No Chrome profile here", title: "Nothing to import here",
                             detail: "Open Chrome once, quit it, then try again. If your Chrome data is somewhere else, choose that folder.",
                             offersPasswords: false)
                 case nil: EmptyView()
@@ -295,21 +291,20 @@ struct ChromeImportPanel: View {
         .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(Color.orange.opacity(0.4)))
         .accessibilityElement(children: .combine)
         if offersPasswords { ImportGroup { passwordsRow } }
-        HStack {
+        HStack(spacing: NookDesign.Spacing.md) {
             ImportButton(title: "Back", key: .cancelAction, action: onBack)
-            Spacer()
             ImportButton(title: "Choose Chrome Folder\u{2026}", primary: true, key: .defaultAction, action: chooseFolder)
         }
     }
 
     private var passwordsRow: some View {
         ImportRow(symbol: "key", title: "Passwords", detail: "Through a file you export from Chrome") {
-            ImportButton(title: "Show Steps") { showingPasswords = true }
+            ImportButton(title: "Show Steps") { showingPasswords = true }.fixedSize()
         }
     }
 
     @ViewBuilder private var options: some View {
-        ImportHeader(title: "Import from Chrome", subtitle: "Turn off anything you would rather leave behind.") {
+        ImportHeader(title: "Import from Chrome", subtitle: "Turn off what you don\u{2019}t want") {
             BrowserIcon(source: .chrome, size: 30)
         }
         if profiles.count > 1 {
@@ -338,9 +333,8 @@ struct ChromeImportPanel: View {
         }
         .font(NookDesign.Font.caption)
         .foregroundStyle(.secondary)
-        HStack {
+        HStack(spacing: NookDesign.Spacing.md) {
             ImportButton(title: "Back", key: .cancelAction, action: onBack)
-            Spacer()
             if working { ProgressView().controlSize(.small) }
             ImportButton(title: working ? "Importing\u{2026}" : "Import", primary: true, key: .defaultAction, action: run)
                 .disabled(working || profile == nil || !(bookmarks || history || extensions))
@@ -348,7 +342,7 @@ struct ChromeImportPanel: View {
     }
 
     @ViewBuilder private var passwords: some View {
-        ImportHeader(title: "Bring your passwords", subtitle: "Three steps, nothing leaves this Mac.") {
+        ImportHeader(title: "Bring your passwords", subtitle: "Nothing leaves this Mac") {
             NookSymbol("key", size: 22)
         }
         ImportGroup {
@@ -365,9 +359,8 @@ struct ChromeImportPanel: View {
         if let passwordResult {
             Text(passwordResult).font(NookDesign.Font.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        HStack {
+        HStack(spacing: NookDesign.Spacing.md) {
             ImportButton(title: "Back", key: .cancelAction) { showingPasswords = false }
-            Spacer()
             ImportButton(title: "Choose File\u{2026}", primary: true, key: .defaultAction) {
                 if let result = browserManager.importPasswordFile(trashAfter: trashFile) { passwordResult = result }
             }

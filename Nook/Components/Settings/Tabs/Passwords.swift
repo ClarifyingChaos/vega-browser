@@ -258,8 +258,8 @@ private struct PasswordsContent: View {
                         },
                         onDelete: { deleteAfterClose = login; opened = nil })
         }
-        .nookConfirm("Delete the password for \u{201C}\(deleting?.username ?? "")\u{201D} on \(deleting?.host ?? "")?", message: "You can't undo this.",
-                     confirm: "Delete Password", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+        .nookConfirm("Delete password?", message: "\(deleting?.username ?? "") on \(deleting?.host ?? "")",
+                     confirm: "Delete", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             if let login = deleting { vault.delete(host: login.host, username: login.username); reload() }
         }
     }
@@ -427,7 +427,7 @@ private struct LoginDetail: View {
     @State private var shown = false
     @State private var editing = false
     @State private var draft = ""
-    @State private var breach: String?
+    @State private var leak: (words: String, symbol: String, isBad: Bool, help: String)?
     @State private var copied: String?
     /// The verification-code generator, read after Touch ID; `hasCode` is known without reading it.
     @State private var code: TOTP?
@@ -437,64 +437,47 @@ private struct LoginDetail: View {
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: NookDesign.Spacing.lg) {
-                SiteIcon(host: login.host, size: 44)
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                    Text(login.host).font(NookDesign.Font.titleLarge).lineLimit(1)
-                    Text("Changed \(login.modified.formatted(date: .abbreviated, time: .omitted))")
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            // In line with the cards under it.
-            .padding(.horizontal, NookDesign.Spacing.xl)
-            .padding(.top, NookDesign.Spacing.xxxl)
-
+        VegaDialogLayout(login.host, "Changed \(login.modified.formatted(date: .abbreviated, time: .omitted))") {
+            SiteIcon(host: login.host, size: 40)
+        } content: {
             Form {
                 Section {
                     LabeledContent("Username") {
-                        HStack(spacing: NookDesign.Spacing.md) {
-                            Text(login.username).textSelection(.enabled).lineLimit(1)
+                        HStack(spacing: 0) {
+                            Text(login.username).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                                .padding(.trailing, NookDesign.Spacing.sm)
                             copyButton("Username") { copy(login.username, secret: false, what: "Username") }
                         }
+                        .vegaRowIcons()
                     }
                     LabeledContent("Password") {
-                        HStack(spacing: NookDesign.Spacing.md) {
-                            if editing {
-                                TextField("Password", text: $draft)
-                                    .labelsHidden()
-                                    .font(NookDesign.Font.mono)
-                                    .frame(minWidth: 180)
-                            } else if shown, let secret {
-                                Text(secret).font(NookDesign.Font.mono).textSelection(.enabled).lineLimit(1)
+                        HStack(spacing: 0) {
+                            if shown, let secret {
+                                Text(secret).font(NookDesign.Font.mono).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                                    .padding(.trailing, NookDesign.Spacing.sm)
                             } else {
                                 Text(String(repeating: "\u{2022}", count: 10)).foregroundStyle(.secondary)
-                                    .accessibilityLabel("Hidden")
+                                    .accessibilityLabel("Hidden").lineLimit(1)
+                                    .padding(.trailing, NookDesign.Spacing.sm)
                             }
-                            if !editing {
-                                Button(shown ? "Hide Password" : "Show Password", systemImage: shown ? "eye.slash" : "eye") {
-                                    if shown { shown = false } else { unlock { _ in shown = true } }
-                                }
-                                .labelStyle(.iconOnly).buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
-                                .vegaHelp(shown ? "Hide Password" : "Show Password")
-                                copyButton("Password") { unlock { copy($0, secret: true, what: "Password") } }
+                            iconButton(shown ? "Hide Password" : "Show Password", Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 13))) {
+                                if shown { shown = false } else { unlock { _ in shown = true } }
                             }
+                            copyButton("Password") { unlock { copy($0, secret: true, what: "Password") } }
                         }
+                        .vegaRowIcons()
                     }
-                    LabeledContent("Website") {
-                        Button(login.host) { openSite() }
-                            .buttonStyle(.plain).foregroundStyle(NookDesign.Surface.accent)
-                            .vegaHelp("Open \(login.host) in a new tab")
-                    }
-                    LabeledContent("Verification Code") {
-                        HStack(spacing: NookDesign.Spacing.md) {
-                            if let code {
+                }
+                Section {
+                    VegaDialogRow("Change password") { unlock { draft = $0; editing = true } }
+                    if let code {
+                        LabeledContent("Verification code") {
+                            HStack(spacing: 0) {
                                 let value = code.code(at: now)
                                 Text(value.count == 6 ? "\(value.prefix(3)) \(value.suffix(3))" : value)
                                     .font(NookDesign.Font.mono).monospacedDigit().textSelection(.enabled)
-                                Text("\(code.secondsLeft(at: now))s").font(NookDesign.Font.caption).foregroundStyle(.secondary).monospacedDigit()
+                                    .vegaHelp("Changes in \(code.secondsLeft(at: now)) seconds")
+                                    .padding(.trailing, NookDesign.Spacing.sm)
                                 copyButton("Code") { copy(value, secret: true, what: "Code") }
                                 VegaMenu {
                                     Button("Remove Verification Code", role: .destructive) {
@@ -505,56 +488,32 @@ private struct LoginDetail: View {
                                 } label: { Image(systemName: "ellipsis.circle") }
                                 .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm)).fixedSize()
                                 .accessibilityLabel("More for the verification code")
-                            } else if hasCode {
-                                Button("Show Code") { unlock { _ in code = vault.totp(host: login.host, username: login.username) } }
-                            } else {
-                                Button("Set Up…") { unlock { _ in settingUpCode = true } }
                             }
+                            .vegaRowIcons()
                         }
+                    } else if hasCode {
+                        VegaDialogRow("Verification code", value: "Show") { unlock { _ in code = vault.totp(host: login.host, username: login.username) } }
+                    } else {
+                        VegaDialogRow("Verification code", value: "Off") { unlock { _ in settingUpCode = true } }
                     }
-                } footer: {
-                    if let copied { Text("\(copied) copied. A copied password leaves the clipboard after 60 seconds.") }
-                }
-
-                Section {
-                    HStack {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Check if Leaked")
-                            Text(breach ?? "Only the first 5 characters of the password's hash leave your Mac.")
-                                .font(NookDesign.Font.caption)
-                                .foregroundStyle(breach?.hasPrefix("Found") == true ? .red : .secondary)
-                        }
-                        Spacer()
-                        Button("Check") { unlock { check($0) } }
-                    }
+                    VegaDialogRow("Check for leaks", value: leak?.words ?? "", symbol: leak?.symbol ?? "chevron.right", danger: leak?.isBad == true) { unlock { check($0) } }
+                        .vegaHelp(leak?.help ?? "Your password stays on this Mac")
+                    VegaDialogRow("Open site", symbol: "arrow.up.forward") { openSite() }
                 }
             }
             .formStyle(.vegaDialog)
-            .padding(.horizontal, NookDesign.Spacing.xl)
-            .scrollDisabled(true)
-
-            HStack {
-                // Away from the button Return presses.
-                Button("Delete…", role: .destructive) { onDelete() }
-                Spacer()
-                if editing {
-                    Button("Cancel", role: .cancel) { editing = false }
-                    Button("Save") { saveDraft() }
-                        .buttonStyle(.vegaProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(draft.isEmpty)
-                } else {
-                    Button("Change Password…") { unlock { draft = $0; editing = true } }
-                    Button("Done") { dismiss() }
-                        .buttonStyle(.vegaProminent)
-                        .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(.horizontal, NookDesign.Spacing.xl)
-            .padding(.top, NookDesign.Spacing.xxl)
-            .padding(.bottom, NookDesign.Spacing.xxl)
+        } buttons: {
+            Button("Delete\u{2026}", role: .destructive) { onDelete() }
+            Button("Done") { dismiss() }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).vegaEscape { dismiss() }
         }
-        .frame(width: 480)
+        .vegaSheet(isPresented: $editing) {
+            VegaDialogLayout("Change password", "\(login.username) on \(login.host)", symbol: "key") {
+                TextField("Password", text: $draft).font(NookDesign.Font.mono)
+            } buttons: {
+                Button("Cancel") { editing = false }.keyboardShortcut(.cancelAction)
+                Button("Save") { saveDraft() }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).disabled(draft.isEmpty)
+            }
+        }
         .onAppear { hasCode = vault.hasTOTP(host: login.host, username: login.username) }
         .onReceive(tick) { now = $0 }
         .vegaSheet(isPresented: $settingUpCode) {
@@ -567,9 +526,14 @@ private struct LoginDetail: View {
     }
 
     private func copyButton(_ what: String, action: @escaping () -> Void) -> some View {
-        Button("Copy \(what)", systemImage: "doc.on.doc", action: action)
-            .labelStyle(.iconOnly).buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
-            .vegaHelp("Copy \(what)")
+        iconButton("Copy \(what)", NookSymbol(copied == what ? "checkmark" : "doc.on.doc", size: 16), action: action)
+    }
+
+    private func iconButton(_ title: String, _ icon: some View, action: @escaping () -> Void) -> some View {
+        Button(action: action) { icon }
+            .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+            .accessibilityLabel(title)
+            .vegaHelp(title)
     }
 
     /// Touch ID once per sheet: the password is kept only while the sheet is open.
@@ -595,12 +559,12 @@ private struct LoginDetail: View {
     }
 
     private func check(_ password: String) {
-        breach = "Checking\u{2026}"
+        leak = ("Checking\u{2026}", "clock", false, "")
         Task {
-            breach = switch await PasswordBreach.timesSeen(password) {
-            case nil: "Could not reach the breach service. Nothing was sent that identifies you."
-            case 0: "Not found in known leaks."
-            case let n?: "Found in known leaks \(n.formatted()) times. Change this password."
+            leak = switch await PasswordBreach.timesSeen(password) {
+            case nil: ("Couldn\u{2019}t check", "chevron.right", false, "The leak service didn\u{2019}t answer")
+            case 0: ("Not leaked", "checkmark", false, "Not in any known leak")
+            case let n?: ("Leaked", "exclamationmark.triangle", true, "Seen \(n.formatted()) times in known leaks. Change this password.")
             }
         }
     }
@@ -621,29 +585,17 @@ private struct CodeSetupSheet: View {
 
     var body: some View {
         let parsed = TOTP(text)
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            Text("Set Up Verification Code").font(NookDesign.Font.heading)
-            Text("On the site, turn on two-factor sign-in with an authenticator app. Choose to enter a setup key instead of scanning the code, and paste the key or link here.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            TextField("Setup key or otpauth:// link", text: $text)
-                .textFieldStyle(.vega)
-                .font(NookDesign.Font.mono)
+        VegaDialogLayout("Verification code", "Paste the site\u{2019}s setup key", symbol: "shield.lefthalf.filled") {
+            TextField("Setup key or link", text: $text)
             if let parsed {
-                Text("Current code: \(parsed.code())  ·  type it on the site to finish").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
+                Text("Type \(parsed.code()) on the site to finish").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
             } else if !text.isEmpty {
-                Text("That doesn't look like a setup key.").font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
+                Text("That isn\u{2019}t a setup key").font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
             }
-            HStack {
-                Button("Cancel", role: .cancel) { dismiss() }
-                Button("Save") { if let parsed { save(parsed); dismiss() } }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(parsed == nil)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+        } buttons: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Save") { if let parsed { save(parsed); dismiss() } }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).disabled(parsed == nil)
         }
-        .padding(NookDesign.Spacing.xl)
-        .frame(width: 440)
     }
 }
 
@@ -709,24 +661,15 @@ private struct LoginEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                TextField("Website", text: $host, prompt: Text("example.com"))
-                TextField("Username", text: $username)
-                SecureField("Password", text: $password)
-            }
-            .formStyle(.vegaDialog)
-            .padding(.horizontal, NookDesign.Spacing.xl)
-            .scrollDisabled(true)
-            HStack {
-                Button("Cancel", role: .cancel) { dismiss() }
-                Button("Add") { save(host, username, password); dismiss() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(host.isEmpty || username.isEmpty || password.isEmpty)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(NookDesign.Spacing.xl)
+        VegaDialogLayout("Add password", "Saved on this Mac", symbol: "key") {
+            TextField("Website", text: $host)
+            TextField("Username", text: $username)
+            SecureField("Password", text: $password)
+        } buttons: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Add") { save(host, username, password); dismiss() }
+                .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+                .disabled(host.isEmpty || username.isEmpty || password.isEmpty)
         }
-        .frame(width: 420)
     }
 }

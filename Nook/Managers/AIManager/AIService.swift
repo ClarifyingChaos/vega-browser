@@ -512,21 +512,19 @@ class AIService {
             let text = (args[key] as? String) ?? ""
             return URL(string: text.contains("://") ? text : "https://" + text)?.host() ?? "a web page"
         }
-        let sentence: String
-        switch toolName {
-        case "navigateToURL": sentence = "open \(site()) in the tab"
-        case "createTab": sentence = "open \(site()) in a new tab"
-        case "switchTab": sentence = "switch to another tab"
-        case "showPage": sentence = "show you a page it wrote"
-        case "clickElement": sentence = "click something on \(host)"
-        case "executeJavaScript": sentence = "run a script on \(host)"
-        default: sentence = mcpServerId.map { "use the \($0) tool" } ?? "do something in your browser"
+        // What it wants, and where: the site is what tells a wanted step from a planted one.
+        let (sentence, place): (String, String) = switch toolName {
+        case "navigateToURL": ("open a page", site())
+        case "createTab": ("open a tab", site())
+        case "switchTab": ("switch tabs", "")
+        case "showPage": ("show you a page", "Written by Vega\u{2019}s AI")
+        case "clickElement": ("click here", "On \(host)")
+        case "executeJavaScript": ("run a script", "On \(host)")
+        default: mcpServerId.map { ("use a tool", $0) } ?? ("act in your browser", "On \(host)")
         }
-        alert.messageText = "Let Vega\u{2019}s AI \(sentence)?"
-        alert.informativeText = toolName == "executeJavaScript"
-            ? "Only allow this if you asked for it. A script can change or read the page."
-            : ""
-        alert.alertStyle = .informational
+        alert.messageText = "Let AI \(sentence)?"
+        alert.informativeText = place
+        alert.symbol = "wand.and.stars"
 
         // Deny goes first: NSAlert makes the first button the Return-key default, and the
         // dialog can appear while the user is typing in the chat field. Allow gets no key.

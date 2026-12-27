@@ -281,10 +281,10 @@ extension PageSession {
 
     /// Where a pop-up Chromium opened from this page shows (it keeps its opener), as WebKit's do: a sign-in window in
     /// Peek over this page, anything else in a new tab. `make` gives the page Chromium already made, so nothing loads
-    /// it again. False when it could not be shown.
-    public func openChromiumPopup(url: URL, sized: Bool, foreground: Bool, make: (PageSession) -> ChromiumPage) -> Bool {
+    /// it again. False when it could not be shown. A `store` shows in WebKit, its window beside it (`storeWindow`).
+    public func openChromiumPopup(url: URL, sized: Bool, store: Bool, foreground: Bool, make: (PageSession) -> ChromiumPage) -> Bool {
         guard let tabs = controller else { return false }
-        if !isAgentPage, isLikelyOAuthOrExternalWindow(url: url, sized: sized), let profile {
+        if !store, !isAgentPage, isLikelyOAuthOrExternalWindow(url: url, sized: sized), let profile {
             let popup = PageSession(itemID: UUID(), url: url, title: url.host ?? url.absoluteString, isPrivate: isPrivate,
                                     controller: tabs)
             popup.detachedProfile = profile
@@ -295,13 +295,14 @@ extension PageSession {
             return true
         }
         // As for WebKit: the preview follows its links in place, and a pinned page's link to another site opens over it.
-        if url.scheme == "http" || url.scheme == "https", isDetached || shouldRedirectToPeek(url: url) {
+        if !store, url.scheme == "http" || url.scheme == "https", isDetached && !isWebApp || shouldRedirectToPeek(url: url) {
             previewFromChromium(url)
             return false
         }
         guard let window = tabs.window(for: self),
               let id = tabs.open(url: url, in: window, placement: foreground ? .newTab : .background, from: itemID),
               let session = tabs.ensureSession(for: id) else { return false }
+        if store { session.storeWindow = make(session); return true }
         session.chromium = make(session)
         tabs.refreshWindows(showing: id)
         return true
@@ -315,6 +316,7 @@ extension PageSession {
     /// The Chromium page closed itself (a sign-in pop-up that is done): its tab goes and the one that opened it shows.
     public func chromiumPageClosed() {
         chromium = nil
+        storeWindow = nil
         if isDetached { onClose?(); return }
         guard let tabs = controller else { return }
         if let window = tabs.window(for: self), tabs.opener(of: itemID) != nil { tabs.returnToOpener(itemID, in: window) }

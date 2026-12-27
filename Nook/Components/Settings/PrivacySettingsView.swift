@@ -184,7 +184,7 @@ struct PrivacySettingsView: View {
             }
         }
         .formStyle(.vega)
-        .vegaDialog("Keep a Site Signed In", message: "Its cookies and data stay when Vega quits.",
+        .vegaDialog("Keep a site signed in", message: "After Vega quits",
                     text: $newKeptSite, placeholder: "example.com", symbol: "plus", isPresented: $addingKeptSite) {
             [VegaDialogButton("Add") {
                 if let site = KeepSignedIn.normalize(newKeptSite), !nookSettings.keepSignedInSites.contains(site) {
@@ -192,8 +192,8 @@ struct PrivacySettingsView: View {
                 }
             }, VegaDialogButton("Cancel")]
         }
-        .nookConfirm("Clear your browsing history?", message: "Every page you visited is removed from history in all spaces. You can't undo this.",
-                     confirm: "Clear History", isPresented: $confirmingClearHistory, action: clearBrowsingHistory)
+        .nookConfirm("Clear history?", message: "In every space",
+                     confirm: "Clear", isPresented: $confirmingClearHistory, action: clearBrowsingHistory)
         .onAppear {
             Task {
                 await cookieManager.loadCookies()

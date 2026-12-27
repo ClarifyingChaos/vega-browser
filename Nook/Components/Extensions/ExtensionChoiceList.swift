@@ -74,9 +74,9 @@ struct ExtensionChoiceList: View {
     static func subtitle(for choices: [ExtensionChoice]) -> String {
         let versions = choices.flatMap(\.versions)
         switch (versions.contains { !$0.isSafari }, versions.contains(where: \.isSafari)) {
-        case (true, true): return "Vega installs these from the Chrome Web Store and from apps on this Mac."
-        case (false, _): return "Vega installs these from apps on this Mac."
-        case (true, false): return "Vega installs these from the Chrome Web Store."
+        case (true, true): return "From the Chrome Web Store and apps on this Mac"
+        case (false, _): return "From apps on this Mac"
+        case (true, false): return "From the Chrome Web Store"
         }
     }
 

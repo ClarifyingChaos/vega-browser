@@ -10,7 +10,7 @@ import SwiftUI
 import NookDesign
 import NookUI
 
-struct NewFolderDialog: DialogPresentable {
+struct NewFolderDialog: View {
     let onCreate: (String) -> Void
     let onCancel: () -> Void
 
@@ -25,29 +25,22 @@ struct NewFolderDialog: DialogPresentable {
         self.onCancel = onCancel
     }
 
-    var dialogWidth: CGFloat? { 360 }
-
-    func dialogHeader() -> DialogHeader { DialogHeader(icon: "folder.badge.plus", title: "New folder") }
-
-    func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            TextField("Folder name", text: $name)
-                .textFieldStyle(.vega)
-                .focused($focused)
-                .onAppear { focused = true }
-            HStack(spacing: NookDesign.Spacing.xs) {
-                ForEach(Self.suggestions, id: \.self) { suggestion in
-                    Button(suggestion) { name = suggestion }
-                        .buttonStyle(VegaChipStyle(on: trimmed == suggestion))
+    var body: some View {
+        DialogCard {
+            VegaDialogLayout("New folder", "In this space", symbol: "folder.badge.plus") {
+                TextField("Name", text: $name)
+                    .focused($focused)
+                    .onAppear { focused = true }
+                HStack(spacing: NookDesign.Spacing.xs) {
+                    ForEach(Self.suggestions, id: \.self) { suggestion in
+                        Button(suggestion) { name = suggestion }.buttonStyle(VegaChipStyle(on: trimmed == suggestion))
+                    }
                 }
+            } buttons: {
+                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+                Button("Create") { onCreate(trimmed) }
+                    .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).disabled(trimmed.isEmpty)
             }
         }
-    }
-
-    func dialogFooter() -> DialogFooter {
-        DialogFooter(rightButtons: [
-            DialogButton(text: "Cancel", keyboardShortcut: .escape, action: onCancel),
-            DialogButton(text: "Create", variant: .primary, keyboardShortcut: .return, isEnabled: !trimmed.isEmpty) { onCreate(trimmed) },
-        ])
     }
 }

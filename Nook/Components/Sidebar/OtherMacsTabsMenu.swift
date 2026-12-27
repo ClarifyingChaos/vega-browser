@@ -21,7 +21,7 @@ struct OtherMacsTabsMenu: View {
             if !sync.isEnabled || !sync.sharesOpenTabs {
                 Button("Turn On Sharing in Settings…") { browserManager.openSettings(tab: .general) }
             } else if sync.otherMacsTabs.isEmpty {
-                Text("No other Mac is sharing tabs yet")
+                Button("No other Mac is sharing tabs yet") {}.disabled(true)
             } else {
                 ForEach(sync.otherMacsTabs) { mac in
                     VegaMenu(mac.deviceName) {

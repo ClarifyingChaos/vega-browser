@@ -73,7 +73,7 @@ struct NotesSection: View {
     }
 
     private func confirmDelete(_ note: Note) {
-        let alert = SystemAlert.make("Delete \u{201C}\(note.displayTitle)\u{201D}?", "This note will be deleted. You can't undo this.",
+        let alert = SystemAlert.make("Delete \u{201C}\(note.displayTitle)\u{201D}?", "You can\u{2019}t undo this",
                                      style: .warning, buttons: ["Delete", "Cancel"])
         alert.buttons.first?.hasDestructiveAction = true
         SystemAlert.present(alert) { response in

@@ -298,12 +298,13 @@ extension BrowserManager: AlertPresenter {
     /// around it. `suppressible` adds the checkbox that ends an endless run of them.
     private func pageDialog(host: String, fallbackTitle: String, message: String, suppressible: Bool) -> VegaAlert {
         let alert = VegaAlert()
+        alert.symbol = "globe"
         alert.messageText = host.isEmpty ? fallbackTitle : "\(host) says"
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         if suppressible {
             alert.showsSuppressionButton = true
-            alert.suppressionButton?.title = "Don't allow more dialogs from this page"
+            alert.suppressionButton?.title = "Don\u{2019}t allow more from this page"
         }
         return alert
     }
@@ -336,8 +337,11 @@ extension BrowserManager: AlertPresenter {
     }
 
     func presentAppOpen(message: String, host: String, over view: NSView, completion: @escaping (AppOpenAnswer) -> Void) {
-        let alert = pageDialog(host: host, fallbackTitle: "Open Another App", message: message, suppressible: false)
-        alert.buttons.first?.title = "Open"
+        let alert = VegaAlert()
+        alert.symbol = "arrow.up.forward"
+        alert.messageText = message
+        alert.informativeText = host
+        alert.addButton(withTitle: "Open")
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Never for This Site")
         guard let window = view.window else { return completion(.cancel) }
@@ -366,7 +370,7 @@ extension BrowserManager: AlertPresenter {
         let alert = pageDialog(
             host: host, fallbackTitle: "JavaScript Prompt", message: prompt, suppressible: onSuppress != nil)
         alert.addButton(withTitle: "Cancel")
-        let textField = VegaDialogField(frame: NSRect(x: 0, y: 0, width: 328, height: 32))
+        let textField = VegaDialogField(frame: NSRect(x: 0, y: 0, width: VegaAlert.contentWidth, height: 32))
         textField.stringValue = defaultText ?? ""
         alert.accessoryView = textField
         guard let window = view.window else { return completion(nil) }

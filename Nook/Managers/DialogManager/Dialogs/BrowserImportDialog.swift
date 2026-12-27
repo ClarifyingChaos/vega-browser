@@ -46,7 +46,8 @@ struct BrowserImportDialog: View {
                                         onDone: onCancel) { review(choices) }
                 }
             }
-            .padding(NookDesign.Spacing.xs)
+            .padding(20)
+            .frame(width: NookDesign.Size.dialogWideWidth)
         }
         .padding(.vertical, NookDesign.Spacing.lg)
         .environment(\.colorScheme, isSafari ? .dark : colorScheme)
@@ -65,33 +66,15 @@ struct BrowserImportDialog: View {
 
     private var picker: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
-            HStack(spacing: NookDesign.Spacing.xl) {
-                NookSymbol("square.and.arrow.down", size: 22)
-                    .frame(width: 44, height: 44)
-                    .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(NookDesign.Surface.fillPressed))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
-                    Text("Import your essentials").font(NookDesign.Font.heading)
-                    Text("Choose the browser you are coming from.").font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-                }
-            }
+            VegaDialogHead("Import a browser", "Nothing leaves this Mac") { DialogTile(symbol: "square.and.arrow.down") }
             BrowserPicker(selection: $source)
             HStack(spacing: NookDesign.Spacing.md) {
-                NookSymbol("shield.lefthalf.filled", size: 16).accessibilityHidden(true)
-                Text("Everything is read on this Mac. Nothing is uploaded.")
-            }
-            .font(NookDesign.Font.caption)
-            .foregroundStyle(.secondary)
-            HStack(spacing: NookDesign.Spacing.md) {
-                Button("Maybe later", action: onCancel)
-                    .buttonStyle(DialogButtonStyle(variant: .secondary))
-                    .keyboardShortcut(.cancelAction)
+                Button("Later", action: onCancel).keyboardShortcut(.cancelAction)
                 Button("Continue", action: start)
-                    .buttonStyle(DialogButtonStyle(variant: .primary))
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
                     .disabled(!source.isAvailable)
             }
-            .frame(maxWidth: .infinity)
+            .buttonStyle(.vegaDialog)
         }
     }
 
@@ -105,9 +88,10 @@ struct BrowserImportDialog: View {
         case .arc:
             if browserManager.nookSettings?.didImportFromArc == true {
                 let again = VegaAlert()
-                again.messageText = "Import from Arc again?"
-                again.informativeText = "Spaces from your last import stay, so you'll end up with two of each."
-                again.addButton(withTitle: "Import Again")
+                again.messageText = "Import Arc again?"
+                again.informativeText = "You\u{2019}ll have each space twice"
+                again.addButton(withTitle: "Import")
+                again.symbol = "square.and.arrow.down"
                 again.addButton(withTitle: "Cancel")
                 guard again.runModal() == .alertFirstButtonReturn else { return }
             }
@@ -123,7 +107,7 @@ struct BrowserImportDialog: View {
         Task {
             guard let summary = await work() else {
                 step = .pick
-                return fail("Vega didn't find anything to import from \(source.name).")
+                return fail("\(source.name) has nothing to import")
             }
             let choices = source == .dia ? [] : await browserManager.extensionChoices(includingArc: source == .arc)
             step = .finished(source, summary, choices)
@@ -156,7 +140,7 @@ struct BrowserImportDialog: View {
     }
 }
 
-struct ExtensionImportDialog: DialogPresentable {
+struct ExtensionImportDialog: View {
     let choices: [ExtensionChoice]
     let preview: @MainActor (ExtensionOffer) async -> ExtensionConsentPreview?
     let onDone: ([ExtensionOffer]) -> Void
@@ -174,27 +158,15 @@ struct ExtensionImportDialog: DialogPresentable {
         _selection = State(initialValue: ExtensionSelection(choices))
     }
 
-    func dialogHeader() -> DialogHeader {
-        DialogHeader(
-            icon: "puzzlepiece.extension",
-            title: "Bring your extensions",
-            subtitle: ExtensionChoiceList.subtitle(for: choices)
-        )
-    }
-
-    func dialogContent() -> some View {
-        ExtensionChoiceList(choices: choices, selection: $selection, preview: preview)
-    }
-
-    func dialogFooter() -> DialogFooter {
-        DialogFooter(
-            rightButtons: [
-                DialogButton(text: "Skip", keyboardShortcut: .escape) { onDone([]) },
-                DialogButton(text: selection.installTitle, variant: .primary) {
-                    onDone(selection.chosen(from: choices))
-                },
-            ]
-        )
+    var body: some View {
+        DialogCard {
+            VegaDialogLayout("Bring your extensions", ExtensionChoiceList.subtitle(for: choices), symbol: "puzzlepiece.extension",
+                             width: NookDesign.Size.dialogWideWidth) {
+                ExtensionChoiceList(choices: choices, selection: $selection, preview: preview)
+            } buttons: {
+                Button("Skip") { onDone([]) }.keyboardShortcut(.cancelAction)
+                Button(selection.installTitle) { onDone(selection.chosen(from: choices)) }.buttonStyle(.vegaDialogMain)
+            }
+        }
     }
 }
-

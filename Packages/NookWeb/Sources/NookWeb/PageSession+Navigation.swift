@@ -599,9 +599,9 @@ extension PageSession: WKNavigationDelegate {
         let host = webView.url?.host ?? "this page"
         // Holds self until the sheet closes: WebKit throws if a decision handler is never called.
         alerts.presentQuestion(
-            "Allow \(host) to download multiple files?",
-            detail: "The page is downloading another file you didn't click.",
-            allowTitle: "Allow", denyTitle: "Don't Allow", over: webView
+            "Allow more downloads?",
+            detail: host,
+            allowTitle: "Allow", denyTitle: "Don\u{2019}t Allow", over: webView
         ) { allowed in
             self.moreDownloadsAllowed = allowed
             let waiting = self.downloadDecisionsWaiting
@@ -714,7 +714,7 @@ extension PageSession {
         } else if !externalAppConfirmPending, !jsDialogsSuppressed, let alerts = controller?.alerts {
             guard SitePreferences.shared.prefs(for: host).opensApps != false else { return }
             externalAppConfirmPending = true
-            let message = systemAppName(for: url).map { "Open this link in \($0)?" } ?? "Open this link in another app?"
+            let message = systemAppName(for: url).map { "Open \($0)?" } ?? "Open another app?"
             alerts.presentAppOpen(message: message, host: host, over: view) { [weak self] answer in
                 self?.externalAppConfirmPending = false
                 switch answer {

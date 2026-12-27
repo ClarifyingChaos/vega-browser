@@ -14,13 +14,10 @@ import NookUI
 struct ExtensionPermissionView: View {
     let extensionName: String
     let requestedPermissions: [String]
-    let optionalPermissions: [String]
     let requestedHostPermissions: [String]
-    let optionalHostPermissions: [String]
     var isRuntimeRequest: Bool = false
     var isUpdate: Bool = false
     var source: ExtensionSource? = nil
-    var version: String = ""
     var replacing: InstalledExtension? = nil
     /// What it asks for that Vega doesn't have, said first in amber.
     var missingPermissions: [String] = []
@@ -28,35 +25,11 @@ struct ExtensionPermissionView: View {
     let onDeny: () -> Void
     let extensionLogo: NSImage
 
-    
     var body: some View {
-        // Vega's dialog: the extension's icon by its name and where it comes from, a box of what it may do, the buttons.
-        // Add stays a quiet button: Return never installs.
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
-                Image(nsImage: extensionLogo)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 40, height: 40)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                    Text(title)
-                        .font(NookDesign.Font.title)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(NookDesign.Font.bodyRegular)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-
-            if let replacing, let source {
-                switchDetails(from: replacing, to: source)
-            }
-
+        // Add stays a plain button: Return never installs.
+        VegaDialogLayout(title, line) {
+            DialogArt(image: extensionLogo)
+        } content: {
             // Opens at the first row; a short list doesn't scroll. Without fixedSize the frame takes all 240 pt.
             ScrollView { box }
                 .defaultScrollAnchor(.top)
@@ -66,56 +39,44 @@ struct ExtensionPermissionView: View {
                 // The box stays put and its rows scroll inside it, so its corners stay round.
                 .background(NookDesign.Surface.lift)
                 .clipShape(NookDesign.Radius.shape(NookDesign.Tab.folderRadius))
-
-            DialogFooter(rightButtons: [
-                DialogButton(text: "Cancel", variant: .secondary, keyboardShortcut: .escape, action: onDeny),
-                DialogButton(text: grantTitle, variant: .primary, action: onGrant)
-            ])
+        } buttons: {
+            Button("Cancel", action: onDeny).keyboardShortcut(.cancelAction)
+            Button(grantTitle, action: onGrant).buttonStyle(.vegaDialogMain)
         }
-        .frame(width: 328, alignment: .leading)
     }
 
     private var box: some View {
         ExtensionConsentBox(permissions: requestedPermissions, hosts: requestedHostPermissions, missing: missingPermissions)
     }
 
-    private var subtitle: String? {
-        guard let source else { return nil }
-        return [source.shortName, version].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func switchDetails(from old: InstalledExtension, to new: ExtensionSource) -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            Grid(alignment: .leading, horizontalSpacing: NookDesign.Spacing.lg, verticalSpacing: NookDesign.Spacing.xs) {
-                GridRow {
-                    Text("Now").foregroundStyle(.secondary)
-                    Text(old.source.summary(version: old.version))
-                }
-                GridRow {
-                    Text("After").foregroundStyle(.secondary)
-                    Text(new.summary(version: version))
-                }
-            }
-            .font(NookDesign.Font.label)
-
-            Text("\(extensionName)'s data in Vega doesn't carry over, so you may need to sign in to \(extensionName) again. The \(old.source.versionName) version is removed once the \(new.versionName) version is installed.")
-                .font(NookDesign.Font.bodyRegular)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     private var grantTitle: String {
         if isRuntimeRequest { return "Allow" }
         if replacing != nil { return "Switch" }
-        return isUpdate ? "Update" : "Add Extension"
+        return isUpdate ? "Update" : "Add"
     }
 
     private var title: String {
-        if isRuntimeRequest { return "\(extensionName) wants more permissions" }
-        if replacing != nil, let source { return "Switch \(extensionName) to the \(source.versionName) version?" }
-        if isUpdate { return "The new \(extensionName) needs more permissions" }
-        return "Add \(extensionName)?"
+        if isRuntimeRequest { return "\(extensionName) wants more" }
+        if replacing != nil, let source { return "Use the \(source.versionName) version?" }
+        return "\(isUpdate ? "Update" : "Add") \(extensionName)?"
+    }
+
+    private var line: String {
+        if isRuntimeRequest { return "It asks for this access" }
+        if replacing != nil { return "You may need to sign in to \(extensionName) again" }
+        return isUpdate ? "It needs more access" : source?.shortName ?? ""
+    }
+}
+
+/// A picture in a dialog's top right corner: an extension's or a web app's own.
+struct DialogArt: View {
+    let image: NSImage
+
+    var body: some View {
+        Image(nsImage: image).resizable().scaledToFit()
+            .frame(width: 40, height: 40)
+            .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
+            .accessibilityHidden(true)
     }
 }
 
@@ -298,12 +259,9 @@ extension ExtensionPermissionView {
         self.init(
             extensionName: consent.name,
             requestedPermissions: consent.permissions,
-            optionalPermissions: [],
             requestedHostPermissions: consent.hosts,
-            optionalHostPermissions: [],
             isUpdate: consent.isUpdate,
             source: consent.source,
-            version: consent.version,
             replacing: consent.replacing,
             missingPermissions: consent.missing,
             onGrant: onGrant,
@@ -317,9 +275,7 @@ extension ExtensionPermissionView {
     ExtensionPermissionView(
         extensionName: "Sample Extension",
         requestedPermissions: ["storage", "activeTab", "tabs"],
-        optionalPermissions: ["notifications"],
         requestedHostPermissions: ["https://*.google.com/*"],
-        optionalHostPermissions: ["https://github.com/*"],
         onGrant: { },
         onDeny: { },
         extensionLogo: NSImage(imageLiteralResourceName: "nook-logo-1024")
@@ -335,19 +291,9 @@ struct ExtensionAddedView: View {
     let onDone: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            HStack(alignment: .top, spacing: NookDesign.Spacing.lg) {
-                Image(nsImage: logo)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 40, height: 40)
-                    .clipShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                    Text("\(name) is added").font(NookDesign.Font.title).fixedSize(horizontal: false, vertical: true)
-                    Text("Find it in Site Controls (⇧⌘E)").font(NookDesign.Font.bodyRegular).foregroundStyle(.secondary)
-                }
-            }
+        VegaDialogLayout("\(name) is added", "Find it in Site Controls") {
+            DialogArt(image: logo)
+        } content: {
             HStack(spacing: 10) {
                 NookSymbol("pin", size: 16).foregroundStyle(.secondary)
                 Text("Pin to the address bar").font(NookDesign.Font.body)
@@ -359,8 +305,8 @@ struct ExtensionAddedView: View {
             .frame(minHeight: NookDesign.Tab.height)
             .padding(NookDesign.Spacing.xs)
             .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.lift))
-            DialogFooter(rightButtons: [DialogButton(text: "Done", variant: .primary, keyboardShortcut: .return, action: onDone)])
+        } buttons: {
+            Button("Done", action: onDone).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
         }
-        .frame(width: 328, alignment: .leading)
     }
 }

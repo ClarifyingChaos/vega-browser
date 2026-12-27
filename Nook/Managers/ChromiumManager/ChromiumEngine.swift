@@ -315,7 +315,8 @@ final class ChromiumEngine {
     /// The tabs a page may be shown: its profile's others, none behind a lock.
     func shareable(to page: ChromiumTabPage) -> [ChromiumTabPage] {
         pages.values.compactMap(\.page).filter { other in
-            guard other !== page, !(other is ChromiumExtensionPage), other.sharesProfile(page), let session = other.session, !session.isQuiet else { return false }
+            guard other !== page, !(other is ChromiumExtensionPage), other.sharesProfile(page), let session = other.session, !session.isQuiet,
+                  session.storeWindow !== other else { return false }
             return session.controller?.isLocked(item: session.itemID) != true
         }
         .sorted { ($0.session?.title ?? "").localizedStandardCompare($1.session?.title ?? "") == .orderedAscending }
@@ -648,6 +649,14 @@ class ChromiumTabPage: ChromiumPage {
         }
     }
 
+    /// The site's web app manifest and its address.
+    func manifest() async -> (content: [String: Any], file: URL)? {
+        guard let found = await ask("manifest", [:]) as? [String: Any], let file = (found["url"] as? String).flatMap(URL.init(string:)),
+              let data = (found["data"] as? String)?.data(using: .utf8),
+              let content = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (content, file)
+    }
+
     var pageView: NSView { view }
     func setMuted(_ muted: Bool) { send("mute", ["on": muted]) }
 
@@ -739,7 +748,7 @@ class ChromiumTabPage: ChromiumPage {
     }
 
     func received(_ event: String, _ message: [String: Any]) {
-        guard let session else { return }
+        guard let session, event == "closed" || session.storeWindow !== self else { return }
         switch event {
         case "layer":
             if let context = message["contextId"] as? UInt32 { view.show(context: context); view.place() }
@@ -858,6 +867,7 @@ class ChromiumTabPage: ChromiumPage {
             alert.messageText = message["title"] as? String ?? ""
             alert.informativeText = (message["lines"] as? [String] ?? []).joined(separator: "\n")
             let name = { (key: String, usual: String) in (message[key] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? usual }
+            alert.symbol = "puzzlepiece.extension"
             alert.addButton(withTitle: name("yes", "Allow"))
             alert.addButton(withTitle: name("no", "Don\u{2019}t Allow"))
             alert.beginSheetModal(for: window) { [weak self] in self?.send("permissions", ["allow": $0 == .alertFirstButtonReturn]) }
@@ -943,6 +953,12 @@ class ChromiumTabPage: ChromiumPage {
                 send("notifyReply", ["id": id, "value": NSNull()])
                 return view.swipeAnswered(contentMovesRight: body["right"] as? Bool != true, free: body["free"] as? Bool == true)
             }
+            if let op = body["op"] as? String, op == "installed" || op == "install" {
+                let answer = { [weak self] (yes: Bool) in self?.send("notifyReply", ["id": id, "value": yes]) ?? () }
+                if op == "installed" { return answer(WebAppWindow.isInstalled(url, for: session)) }
+                Task { answer(await WebAppWindow.install(from: self, at: url)) }
+                return
+            }
             session.chromiumNotification(body, url: url) { [weak self] value in
                 self?.send("notifyReply", ["id": id, "value": value ?? NSNull()])
             }
@@ -1013,7 +1029,9 @@ class ChromiumTabPage: ChromiumPage {
         guard let session, let engine, let child = m["child"] as? String else { return }
         let url = URL(string: m["url"] as? String ?? "") ?? URL(string: "about:blank")!
         var page: ChromiumTabPage?
-        let opened = session.openChromiumPopup(url: url, sized: m["sized"] as? Bool == true,
+        if session.isWebApp { _ = engine.frontWindow?(session) }  // Its tabs open in a browser window.
+        // An extension store shows in WebKit, and the site keeps its window: Remote Desktop's Install fails without one.
+        let opened = session.openChromiumPopup(url: url, sized: m["sized"] as? Bool == true, store: WebStoreScriptHandler.store(for: url) != nil,
                                                foreground: m["background"] as? Bool != true) { tab in
             let made = ChromiumTabPage(session: tab, profile: profile, cookies: cookies, engine: engine, adopting: child, showing: url)
             page = made
@@ -1049,8 +1067,7 @@ class ChromiumTabPage: ChromiumPage {
         if captureGrants.contains(asked) { return allow() }
         guard let alerts = session.controller?.alerts else { return reply(false) }
         let what = camera && microphone ? "camera and microphone" : camera ? "camera" : "microphone"
-        alerts.presentQuestion("Allow \u{201C}\(host)\u{201D} to use your \(what)?",
-                               detail: "You can change this for the site in Site Controls.",
+        alerts.presentQuestion("Allow your \(what)?", detail: host,
                                allowTitle: "Allow", denyTitle: "Don\u{2019}t Allow", over: view) { [weak self] allowed in
             if allowed {
                 self?.captureGrants.insert(asked)
@@ -1125,11 +1142,10 @@ class ChromiumTabPage: ChromiumPage {
         let asked = host + kinds.joined()
         if granted.contains(asked) { return allow() }
         let whats = ["location": "see your location", "clipboard": "see what you copied", "downloads": "download several files",
-                     "network": "reach apps and devices on your network", "storage": "use its cookies on this page",
-                     "fonts": "see the fonts on this Mac", "screens": "place windows on your screens", "idle": "know when you use this Mac",
-                     "midi": "use your music devices", "pointer": "hold your pointer", "keyboard": "take every key you press",
-                     "files": "change the files you picked"]
-        alerts.presentQuestion("Allow \u{201C}\(host)\u{201D} to \(kinds.compactMap { whats[$0] }.joined(separator: " and "))?", detail: "",
+                     "network": "reach your network", "storage": "use its cookies here", "fonts": "see this Mac\u{2019}s fonts",
+                     "screens": "place windows on your screens", "idle": "know when you use this Mac", "midi": "use your music devices",
+                     "pointer": "hold your pointer", "keyboard": "take every key you press", "files": "change the files you picked"]
+        alerts.presentQuestion("Let it \(kinds.compactMap { whats[$0] }.joined(separator: " and "))?", detail: host,
                                allowTitle: "Allow", denyTitle: "Don\u{2019}t Allow", over: view) { [weak self] allowed in
             if allowed { self?.granted.insert(asked); allow() } else { reply(false) }
         }
@@ -1143,9 +1159,9 @@ class ChromiumTabPage: ChromiumPage {
 
     private func explainMacBlock(_ what: String, pane: String, name: String) {
         session?.controller?.alerts?.presentQuestion(
-            "macOS is blocking Vega\u{2019}s \(what)",
-            detail: "Turn Vega on in System Settings \u{203A} Privacy & Security \u{203A} \(name), then reload the page.",
-            allowTitle: "Open System Settings", denyTitle: "Not Now", over: view) { open in
+            "macOS blocks the \(what)",
+            detail: "Turn on Vega under \(name), then reload",
+            allowTitle: "Open Settings", denyTitle: "Not Now", over: view) { open in
             guard open, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") else { return }
             NSWorkspace.shared.open(url)
         }
@@ -1238,6 +1254,7 @@ class ChromiumTabPage: ChromiumPage {
 
     func helperEnded() {
         created = false
+        if session?.storeWindow === self { return }
         session?.chromiumHistory.close()
         loaded = false
         sharedCookies()

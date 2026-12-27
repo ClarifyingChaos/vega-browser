@@ -92,8 +92,7 @@ extension ExtensionManager {
         compatBridge.askForNativeMessaging = { [weak self] context, done in
             guard let self else { return done(false) }
             self.presentPermissionPrompt(
-                requestedPermissions: [.nativeMessaging], optionalPermissions: [],
-                requestedMatches: [], optionalMatches: [],
+                requestedPermissions: [.nativeMessaging], requestedMatches: [],
                 extensionDisplayName: context.webExtension.displayName ?? "Extension",
                 isRuntimeRequest: true,
                 onDecision: { _, _ in done(true) },

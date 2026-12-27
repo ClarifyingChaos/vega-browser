@@ -412,8 +412,8 @@ private struct SyncSection: View {
             // A Mac that has not updated is the one way this data leaves readable.
             else { Text("A Mac on an older Vega gets a readable copy of your spaces.") }
         }
-        .nookConfirm("Remove \(removing?.name ?? "this Mac") from sync?",
-                     message: "The next time Vega opens on it, it turns sync off and deletes the spaces, favorites, tabs, passwords, settings, history and website sign-ins it got through sync. Your other Macs keep theirs. It can join again by turning sync on.",
+        .nookConfirm("Remove \(removing?.name ?? "this Mac")?",
+                     message: "Deletes its synced data",
                      confirm: "Remove", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             if let device = removing {
                 sync.removeDevice(device.id)
@@ -425,7 +425,7 @@ private struct SyncSection: View {
         .vegaSheet(isPresented: $settingUpPassphrase) { SyncPassphraseSheet(sync: sync, changing: false, sealOnly: true) }
         .vegaSheet(isPresented: $changingPassphrase) { SyncPassphraseSheet(sync: sync, changing: true) }
         .vegaSheet(isPresented: Binding(get: { lockingOut != nil }, set: { if !$0 { lockingOut = nil } })) {
-            SyncPassphraseSheet(sync: sync, changing: true, reason: "Set a new passphrase so \(lockingOut ?? "the removed Mac") can't read what you sync from now on, even before it deletes its own copy.")
+            SyncPassphraseSheet(sync: sync, changing: true, reason: "Shuts out \(lockingOut ?? "the removed Mac")")
         }
     }
 }
@@ -486,7 +486,7 @@ public struct SyncPassphraseSheet: View {
     let sync: SyncCoordinator
     /// Changing the passphrase of a sync that is already on, rather than turning it on.
     let changing: Bool
-    /// Why it is asked, said before the usual words (a Mac was just removed).
+    /// Said in place of the usual line (a Mac was just removed).
     let reason: String?
     /// Sets only the passphrase that seals sync; passwords stay a separate switch.
     let sealOnly: Bool
@@ -510,64 +510,54 @@ public struct SyncPassphraseSheet: View {
     private var entering: Bool { !changing && exists == true }
 
     private var title: String {
-        changing ? "Change Sync Passphrase" : entering ? "Enter Sync Passphrase" : exists == false ? "Create Sync Passphrase" : "Sync Passphrase"
+        changing ? "Change sync passphrase" : entering ? "Enter sync passphrase" : exists == false ? "Create sync passphrase" : "Sync passphrase"
     }
 
-    private var footer: String {
-        if changing { return (reason.map { $0 + " " } ?? "") + "Your other Macs will ask for the new passphrase. Vega can't show it again, so keep it somewhere safe, like your Passwords app." }
-        if entering { return "Enter the passphrase you chose on your other Mac. On that Mac, Change Passphrase\u{2026} sets a new one if you don't have it." }
-        if checked && exists == nil { return "Vega couldn't reach your sync folder to see whether another Mac has a passphrase. If one does, enter the same one here." }
-        return "Enter this passphrase on your other Macs to sync with them. Vega can't show it again, so keep it somewhere safe, like your Passwords app."
+    private var line: String {
+        if changing { return reason ?? "Other Macs will ask for it" }
+        if entering { return "From your other Mac" }
+        if !checked { return "Checking your other Macs\u{2026}" }
+        return exists == nil ? "Use your other Mac\u{2019}s, if any" : "Save it. It\u{2019}s shown once"
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    HStack {
-                        TextField("Passphrase", text: $passphrase)
-                            .font(NookDesign.Font.bodyRegular.monospaced())
-                            .onChange(of: passphrase) { copied = false }
-                        if !entering {
-                            Button("Suggest") { passphrase = PasswordSyncMeta.suggestedPassphrase() }
-                        }
-                        Button(copied ? "Copied" : "Copy") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(passphrase, forType: .string)
-                            copied = true
-                        }
-                        .disabled(passphrase.isEmpty)
+        VegaDialogLayout(title, line, symbol: "key") {
+            TextField("Passphrase", text: $passphrase, prompt: Text("At least 8 characters"))
+                .font(NookDesign.Font.bodyRegular.monospaced())
+                .onChange(of: passphrase) { copied = false }
+            if !entering {
+                HStack(spacing: NookDesign.Spacing.md) {
+                    Button("Suggest") { passphrase = PasswordSyncMeta.suggestedPassphrase() }
+                    Button(copied ? "Copied" : "Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(passphrase, forType: .string)
+                        copied = true
                     }
-                } header: {
-                    Text(title)
-                } footer: {
-                    if let error { Text(error).foregroundStyle(NookDesign.Surface.danger) } else { Text(footer) }
+                    .disabled(passphrase.isEmpty)
+                }
+                .buttonStyle(.vegaDialog)
+            }
+            if let error {
+                Text(error).font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger).fixedSize(horizontal: false, vertical: true)
+            }
+            if working { ProgressView().progressViewStyle(.vega).frame(maxWidth: .infinity) }
+        } buttons: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(changing ? "Change" : sealOnly ? "Set" : "Turn On") {
+                working = true
+                Task {
+                    do {
+                        if changing { try await sync.changePassphrase(to: passphrase) }
+                        else if sealOnly { try await sync.setUpPassphrase(passphrase) }
+                        else { try await sync.enablePasswords(passphrase: passphrase) }
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                    working = false
                 }
             }
-            .formStyle(.vegaDialog)
-            .padding(.horizontal, NookDesign.Spacing.xl)
-            HStack {
-                if working || (!checked && !changing) { ProgressView().controlSize(.small) }
-                Button("Cancel", role: .cancel) { dismiss() }
-                Button(changing ? "Change" : sealOnly ? "Set Passphrase" : "Turn On") {
-                    working = true
-                    Task {
-                        do {
-                            if changing { try await sync.changePassphrase(to: passphrase) }
-                            else if sealOnly { try await sync.setUpPassphrase(passphrase) }
-                            else { try await sync.enablePasswords(passphrase: passphrase) }
-                            dismiss()
-                        } catch { self.error = error.localizedDescription }
-                        working = false
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(passphrase.count < 8 || working)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(NookDesign.Spacing.xl)
+            .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+            .disabled(passphrase.count < 8 || working)
         }
-        .frame(width: 480)
         .task {
             guard !changing else { return }
             exists = await sync.passphraseExists()

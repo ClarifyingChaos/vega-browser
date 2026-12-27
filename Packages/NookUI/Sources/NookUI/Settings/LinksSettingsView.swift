@@ -167,54 +167,27 @@ private struct RuleEditSheet: View {
     @State private var validationError: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(existingRule != nil ? "Edit Rule" : "Add Rule")
-                .font(NookDesign.Font.heading)
-                .padding(.top, NookDesign.Spacing.xl)
+        VegaDialogLayout(existingRule != nil ? "Edit rule" : "Add rule", "Choose where links open", symbol: "link") {
+            TextField("Site", text: $domain, prompt: Text(verbatim: "github.com"))
+            TextField("Path", text: $pathPrefix, prompt: Text("Path, optional"))
             Form {
-                Section("Website") {
-                    TextField("Domain (e.g. github.com)", text: $domain)
-                        .textFieldStyle(.vega)
-                    TextField("Path prefix (optional, e.g. /myorg)", text: $pathPrefix)
-                        .textFieldStyle(.vega)
-                }
-
-                Section("Destination") {
-                    VegaPicker("Space", selection: $selectedSpaceId) {
-                        Text("Select a space").tag(nil as UUID?)
-                        ForEach(spaces) { space in
-                            Text(space.name)
-                                .tag(space.id as UUID?)
-                        }
+                VegaPicker("Space", selection: $selectedSpaceId) {
+                    Text("Choose").tag(nil as UUID?)
+                    ForEach(spaces) { space in
+                        Text(space.name).tag(space.id as UUID?)
                     }
                 }
-
-                Section {
-                    Toggle("Enabled", isOn: $isEnabled)
-                }
-
-                if let error = validationError {
-                    Section {
-                        Text(error)
-                            .foregroundStyle(NookDesign.Surface.danger)
-                            .font(NookDesign.Font.caption)
-                    }
-                }
+                Toggle("Enabled", isOn: $isEnabled)
             }
             .formStyle(.vegaDialog)
-            .padding(.horizontal, NookDesign.Spacing.xl)
-
-            HStack {
-                Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(existingRule != nil ? "Save" : "Add Rule") { save() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(domain.trimmingCharacters(in: .whitespaces).isEmpty || selectedSpaceId == nil)
+            if let error = validationError {
+                Text(error).font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(NookDesign.Spacing.xl)
+        } buttons: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(existingRule != nil ? "Save" : "Add") { save() }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+                .disabled(domain.trimmingCharacters(in: .whitespaces).isEmpty || selectedSpaceId == nil)
         }
-        .frame(width: NookDesign.Size.sheetSmallWidth)
         .onAppear {
             if let rule = existingRule {
                 domain = rule.domain

@@ -81,7 +81,7 @@ struct SettingsAITab: View {
                     providerRow(provider)
                         .padding(.vertical, NookDesign.Spacing.md)
                 }
-                .nookConfirm("Remove \(providerToRemove?.displayName ?? "provider")?", message: "Its saved key and models are deleted too.",
+                .nookConfirm("Remove \(providerToRemove?.displayName ?? "provider")?", message: "Deletes its key and models",
                              confirm: "Remove", isPresented: Binding(get: { providerToRemove != nil }, set: { if !$0 { providerToRemove = nil } })) {
                     if let provider = providerToRemove { configService.removeProvider(provider.id) }
                 }

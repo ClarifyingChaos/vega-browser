@@ -11,9 +11,9 @@ import SwiftUI
 import WebKit
 
 extension BrowserManager {
-    /// The page in front: the preview while it shows, else the active window's selected page.
+    /// The page in front: an installed web app's in its own window, the preview while it shows, else the active window's selected page.
     var frontPage: PageSession? {
-        windowRegistry?.activeWindow.flatMap { peekManager.page(in: $0.id) } ?? tabs.activeWindowSession
+        WebAppWindow.front?.page ?? windowRegistry?.activeWindow.flatMap { peekManager.page(in: $0.id) } ?? tabs.activeWindowSession
     }
 
     /// The front page's view in the active window.
@@ -161,7 +161,7 @@ extension BrowserManager {
     private func showWebInspectorAlert() {
         let alert = VegaAlert()
         alert.messageText = "Open Web Inspector"
-        alert.informativeText = "To open the Web Inspector:\n\n1. Right-click on the page and select 'Inspect Element'\n\nOr enable the Develop menu in Safari Settings → Advanced, then use Develop → [Your App]"
+        alert.informativeText = "Right-click, Inspect Element"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
         alert.runModal()

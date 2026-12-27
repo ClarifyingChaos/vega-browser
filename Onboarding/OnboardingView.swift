@@ -111,6 +111,8 @@ struct OnboardingView: View {
                         }
                     }
                 }
+                .padding(20)
+                .frame(width: NookDesign.Size.dialogWideWidth)
             }
             .environmentObject(browserManager.gradientColorManager)
         } else if showSafariImportFlow {

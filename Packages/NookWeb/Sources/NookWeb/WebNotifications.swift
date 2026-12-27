@@ -136,6 +136,36 @@ public enum WebNotificationScript {
         for (const on of [true, false]) document.addEventListener(on ? 'vega-reader-on' : 'vega-reader-off', () => vegaNotifyPort.postMessage({ op: 'reader', on }));
         window.print = () => { vegaNotifyPort.postMessage({ op: 'print' }); };
         watch(news => vegaNotifyPort.postMessage(news));
+        // A site's own Install (a web app): Chromium asks in a window nobody sees and cannot make the Mac app, so Vega does
+        // both. The offer waits for whether the site is an app already, as Chrome makes none then.
+        if (typeof BeforeInstallPromptEvent !== 'undefined') {
+            const offers = new WeakMap(); let passed = null;
+            const offer = e => {
+                if (!offers.has(e)) { const o = {}; o.choice = new Promise(done => { o.answer = done; }); offers.set(e, o); }
+                return offers.get(e);
+            };
+            window.addEventListener('beforeinstallprompt', e => {
+                if (e === passed) return;
+                e.stopImmediatePropagation(); e.preventDefault();
+                vegaNotifyPort.postMessage({ op: 'installed' }).then(has => {
+                    if (has !== false) return;
+                    passed = e;
+                    e.initEvent(e.type, false, true);  // Else Chromium still holds it as stopped.
+                    window.dispatchEvent(e);
+                });
+            }, true);
+            BeforeInstallPromptEvent.prototype.prompt = function () {
+                const o = offer(this);
+                if (!navigator.userActivation.isActive) return Promise.reject(new DOMException('The prompt() method must be called with a user gesture', 'NotAllowedError'));
+                return o.asked ||= vegaNotifyPort.postMessage({ op: 'install' }).then(yes => {
+                    const choice = { outcome: yes === true ? 'accepted' : 'dismissed', platform: yes === true ? 'web' : '' };
+                    o.answer(choice);
+                    if (yes === true) window.dispatchEvent(new Event('appinstalled')); else o.asked = null;
+                    return choice;
+                });
+            };
+            Object.defineProperty(BeforeInstallPromptEvent.prototype, 'userChoice', { configurable: true, get() { return offer(this).choice; } });
+        }
         // What a frame says of its own keys and swipes. First in line, so the page never sees it.
         window.addEventListener('message', e => {
             const news = e.data && e.data.vegaFrame;

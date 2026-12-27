@@ -7,6 +7,7 @@
 //  press them, and no way past a bad certificate.
 //
 
+import NookUI
 import SwiftUI
 import NookDesign
 import NookWeb
@@ -60,8 +61,7 @@ struct LoadErrorView: View {
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                DialogFooter(rightButtons: buttons)
-                    .fixedSize()
+                buttons.fixedSize()
             }
             .frame(maxWidth: Self.textWidth)
         }
@@ -70,15 +70,16 @@ struct LoadErrorView: View {
 
     /// No Return shortcut: it would take Return from the address bar. A restored tab that has not
     /// loaded yet gets no Close, so a launch while offline cannot close it.
-    private var buttons: [DialogButton] {
-        let retry = DialogButton(text: "Try Again", variant: .primary) { session.retryFailedLoad() }
-        if session.hasCommittedPage {
-            return [DialogButton(text: "Go Back") { session.leaveFailedLoad() }, retry]
+    private var buttons: some View {
+        HStack(spacing: NookDesign.Spacing.md) {
+            if session.hasCommittedPage {
+                Button("Go Back") { session.leaveFailedLoad() }
+            } else if session.isDetached {
+                Button("Close") { session.leaveFailedLoad() }
+            }
+            Button("Try Again") { session.retryFailedLoad() }.buttonStyle(.vegaDialogMain)
         }
-        if session.isDetached {
-            return [DialogButton(text: "Close") { session.leaveFailedLoad() }, retry]
-        }
-        return [retry]
+        .buttonStyle(.vegaDialog)
     }
 
     private static func copy(for error: PageLoadError, host: String) -> (art: ErrorArt, title: String, body: String) {

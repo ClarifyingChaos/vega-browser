@@ -90,79 +90,32 @@ struct CustomSearchEngineEditor: View {
     private var template: Result<String, CustomSearchEngine.TemplateError> { CustomSearchEngine.template(from: address) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            Text("Add Search Engine")
-                .font(NookDesign.Font.title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text("Popular").font(NookDesign.Font.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: NookDesign.Spacing.md)], alignment: .leading, spacing: NookDesign.Spacing.md) {
+        VegaDialogLayout("Add search engine", "%s stands for your words", symbol: "magnifyingglass") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: NookDesign.Spacing.sm, alignment: .leading)], alignment: .leading, spacing: NookDesign.Spacing.sm) {
                 ForEach(CustomSearchEngine.popular, id: \.name) { engine in
-                    let chosen = address == engine.template
-                    Button {
+                    Button(engine.name) {
                         name = engine.name
                         address = engine.template
-                    } label: {
-                        Text(engine.name)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, NookDesign.Spacing.sm)
-                            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(chosen ? AnyShapeStyle(NookDesign.Surface.accent.opacity(NookDesign.Surface.tintOpacity)) : AnyShapeStyle(.quaternary)))
-                            .overlay(NookDesign.Radius.shape(NookDesign.Tab.radius).strokeBorder(chosen ? NookDesign.Surface.accent : .clear))
-                            .contentShape(NookDesign.Radius.shape(NookDesign.Tab.radius))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .buttonStyle(VegaChipStyle(on: address == engine.template))
                 }
             }
-
-            field("Name", text: $name, prompt: "Startpage")
-            field("Search address", text: $address, prompt: "https://example.com/search?q=%s")
+            TextField("Name", text: $name)
+            TextField("Search address", text: $address, prompt: Text(verbatim: "https://example.com/search?q=%s"))
                 .autocorrectionDisabled()
-            Text("Put %s (or %@) where your search words go.")
-                .font(NookDesign.Font.caption)
-                .foregroundStyle(.secondary)
-
-            if !address.isEmpty {
-                switch template {
-                case .success(let value):
-                    Text("Preview: \(value.replacingOccurrences(of: "%@", with: "vega%20browser"))")
-                        .font(NookDesign.Font.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                case .failure(let error):
-                    HStack(spacing: NookDesign.Spacing.sm) {
-                        NookSymbol("exclamationmark.triangle", size: 16)
-                        Text(error.rawValue)
-                    }
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.orange)
-                }
+            if !address.isEmpty, case .failure(let error) = template {
+                Text(error.rawValue).font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-
-            HStack {
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .buttonStyle(.vega)
-                Button("Add") {
-                    guard case .success(let value) = template else { return }
-                    onSave(CustomSearchEngine(name: trimmedName, urlTemplate: value))
-                    dismiss()
-                }
-                .buttonStyle(.vegaProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(trimmedName.isEmpty || (try? template.get()) == nil)
+        } buttons: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Add") {
+                guard case .success(let value) = template else { return }
+                onSave(CustomSearchEngine(name: trimmedName, urlTemplate: value))
+                dismiss()
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .padding(NookDesign.Spacing.xl)
-        .frame(width: NookDesign.Size.sheetSmallWidth)
-    }
-
-    private func field(_ title: String, text: Binding<String>, prompt: String) -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
-            Text(title).font(NookDesign.Font.caption).foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField(title, text: text, prompt: Text(verbatim: prompt))
-                .textFieldStyle(.vega)
-                .labelsHidden()
+            .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+            .disabled(trimmedName.isEmpty || (try? template.get()) == nil)
         }
     }
 }

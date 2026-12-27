@@ -46,6 +46,7 @@ extension PageSession {
         var own = [YouTubeTweaks.source(for: url, settings: settings), controller.sponsorBlock.source(for: url)]
         var page = [FacebookTweaks.source(for: url, settings: settings), RedditTweaks.source(for: url, settings: settings)]
         if let social = SocialImageTweaks.sources(for: url, settings: settings) { own.append(social.own); page.append(social.page) }
+        if isWebApp { page.append(WebApp.displayMode) }
         if showsLinkPreviews { own.append(WebContextMenuBridge.previewSource) }
         // Chromium runs them before the page has its root element; WebKit's document start is after it.
         let mainOnly = { (source: String) in """

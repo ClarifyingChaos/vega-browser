@@ -95,7 +95,7 @@ public struct SpacesSettingsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
                             Text(Self.title(for: backup))
-                            Text(ProfileLock.shared.anyLocked ? "\(backup.tabCount) tabs" : "\(backup.spaceNames.count) \(backup.spaceNames.count == 1 ? "space" : "spaces") · \(backup.tabCount) tabs · \(backup.spaceNames.prefix(4).joined(separator: ", "))\(backup.spaceNames.count > 4 ? "…" : "")")
+                            Text(ProfileLock.shared.anyLocked ? "\(backup.tabCount) \(backup.tabCount == 1 ? "tab" : "tabs")" : "\(backup.spaceNames.count) \(backup.spaceNames.count == 1 ? "space" : "spaces") · \(backup.tabCount) \(backup.tabCount == 1 ? "tab" : "tabs") · \(backup.spaceNames.prefix(4).joined(separator: ", "))\(backup.spaceNames.count > 4 ? "…" : "")")
                                 .font(NookDesign.Font.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -112,9 +112,9 @@ public struct SpacesSettingsView: View {
         }
         .formStyle(.vega)
         .task { backups = tabs.backupSummaries() }
-        .nookConfirm(restoring.map { "Restore your spaces and tabs from \(Self.title(for: $0))?" } ?? "",
-                     message: "Vega quits and opens again with those spaces and tabs. With Sync on, your other Macs get them too. What you have now is saved as a backup, so you can go back.",
-                     confirm: "Restore and Restart Vega", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), destructive: false) {
+        .nookConfirm(restoring.map { "Restore \(Self.title(for: $0))?" } ?? "",
+                     message: "Vega restarts",
+                     confirm: "Restore", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), destructive: false) {
             guard let backup = restoring else { return }
             do {
                 try tabs.scheduleRestore(backup.id)
@@ -143,8 +143,8 @@ public struct SpacesSettingsView: View {
                 )
             }
         }
-        .vegaDialog("Add Profile", message: "A new profile starts with one space, signed out of every website. Or bring one from a Google account.",
-                    text: $newProfileName, placeholder: "Name", symbol: "person", isPresented: $addingProfile) {
+        .vegaDialog("New profile", message: "Separate logins",
+                    text: $newProfileName, placeholder: "Name", symbol: "person.crop.circle", isPresented: $addingProfile) {
             [VegaDialogButton("Add") {
                 let name = newProfileName.trimmingCharacters(in: .whitespaces)
                 guard !name.isEmpty else { return }
@@ -157,7 +157,7 @@ public struct SpacesSettingsView: View {
                 }
             },
              // A profile that lives in a Google account: this Mac makes the account's own, or a new one for it.
-             VegaDialogButton("Sign in with Google\u{2026}") {
+             VegaDialogButton("Import from Google\u{2026}") {
                 let name = newProfileName.trimmingCharacters(in: .whitespaces)
                 Task {
                     do {
@@ -170,11 +170,11 @@ public struct SpacesSettingsView: View {
             },
              VegaDialogButton("Cancel")]
         }
-        .vegaDialog("Couldn\u{2019}t Add the Profile", message: addProfileError ?? "",
+        .vegaDialog("Couldn\u{2019}t add the profile", message: addProfileError ?? "",
                     isPresented: Binding(get: { addProfileError != nil }, set: { if !$0 { addProfileError = nil } })) {
             [VegaDialogButton("OK")]
         }
-        .vegaDialog("Rename Space", text: Binding(get: { renamingSpace?.name ?? "" }, set: { renamingSpace?.name = $0 }),
+        .vegaDialog("Rename space", message: renamingSpace.map { "Now \u{201C}\($0.name)\u{201D}" } ?? "", text: Binding(get: { renamingSpace?.name ?? "" }, set: { renamingSpace?.name = $0 }),
                     placeholder: "Name", symbol: "pencil", isPresented: Binding(get: { renamingSpace != nil }, set: { if !$0 { renamingSpace = nil } })) {
             [VegaDialogButton("Rename") {
                 if let renamingSpace, !renamingSpace.name.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -182,9 +182,9 @@ public struct SpacesSettingsView: View {
                 }
             }, VegaDialogButton("Cancel")]
         }
-        .nookConfirm("Delete the \u{201C}\(pendingMove?.profile ?? "")\u{201D} profile?",
-                     message: "No other space uses it. Its logins, cookies and history will be deleted.",
-                     confirm: "Move and Delete Profile",
+        .nookConfirm("Delete \u{201C}\(pendingMove?.profile ?? "")\u{201D}?",
+                     message: "Its logins and history go too",
+                     confirm: "Delete",
                      isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } })) {
             if let move = pendingMove { tabs.setProfile(move.space, to: move.to) }
         }
@@ -431,78 +431,49 @@ private struct ProfileDetailsSheet: View {
     private var lock: ProfileLock { .shared }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: NookDesign.Spacing.lg) {
-                // The picture is the button that changes it, as in Chrome and System Settings.
-                Button { choosingPicture = true } label: {
-                    ProfileAvatarView(id: profile.id, size: 48)
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "pencil.circle.fill")
-                                .font(.system(size: 16))
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, NookDesign.Surface.accent)
-                                .offset(x: 2, y: 2)
-                        }
-                }
-                .buttonStyle(.plain)
-                .vegaHelp("Change Picture")
-                .accessibilityLabel("Change picture for \(profile.name)")
-                #if os(macOS)
-                .vegaPopover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
-                #endif
-                TextField("Name", text: $name)
-                    .font(NookDesign.Font.title)
-                    .textFieldStyle(.vega)
+        VegaDialogLayout(profile.name, "\(spaceNames.count) \(spaceNames.count == 1 ? "space" : "spaces")") {
+            // The picture is the button that changes it, as in Chrome and System Settings.
+            Button { choosingPicture = true } label: {
+                ProfileAvatarView(id: profile.id, size: 40)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil.circle.fill")
+                            .font(.system(size: 16))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, NookDesign.Surface.accent)
+                            .offset(x: 2, y: 2)
+                    }
             }
-            .padding([.top, .horizontal], NookDesign.Spacing.xl)
-
+            .buttonStyle(.plain)
+            .vegaHelp("Change Picture")
+            .accessibilityLabel("Change picture for \(profile.name)")
+            #if os(macOS)
+            .vegaPopover(isPresented: $choosingPicture, arrowEdge: .bottom) { ProfileAvatarPicker(id: profile.id) }
+            #endif
+        } content: {
+            TextField("Name", text: $name)
             Form {
-                Section {
-                    LabeledContent("Used by") {
-                        Text("\(spaceNames.count) \(spaceNames.count == 1 ? "space" : "spaces")")
-                            .vegaHelp(spaceNames.joined(separator: ", "))
+                VegaDialogRow("Website data", value: dataSize ?? "Checking\u{2026}") { confirmingClear = true }
+                    .accessibilityHint("Clears it")
+                Toggle("Ask for a password", isOn: Binding(get: { lock.hasPassword(profile.id) }, set: {
+                    if $0 { settingPassword = true } else { turningOff = true }
+                }))
+                if lock.hasPassword(profile.id) {
+                    VegaPicker("Lock again", selection: Binding(get: { lock.relock(profile.id) }, set: { lock.setRelock($0, for: profile.id) })) {
+                        ForEach(ProfileLock.Relock.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    // The amount under its label, and the button alone at the trailing edge.
-                    HStack(spacing: NookDesign.Spacing.lg) {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Website data")
-                            Text(dataSize ?? "Checking…")
-                                .font(NookDesign.Font.secondary)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: NookDesign.Spacing.lg)
-                        Button("Clear…") { confirmingClear = true }
-                    }
-                }
-                Section("Password") {
-                    Toggle("Ask for a password", isOn: Binding(get: { lock.hasPassword(profile.id) }, set: {
-                        if $0 { settingPassword = true } else { turningOff = true }
-                    }))
-                    if lock.hasPassword(profile.id) {
-                        VegaPicker("Lock again", selection: Binding(get: { lock.relock(profile.id) }, set: { lock.setRelock($0, for: profile.id) })) {
-                            ForEach(ProfileLock.Relock.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .vegaRow("Lock again")
-                        LabeledContent("Password") { Button("Change…") { settingPassword = true } }
-                    }
+                    .vegaRow("Lock again")
+                    VegaDialogRow("Change password") { settingPassword = true }
                 }
             }
             .formStyle(.vegaDialog)
-            .padding(.horizontal, NookDesign.Spacing.xl)
-
-            HStack {
-                if !others.isEmpty {
-                    Button("Delete Profile\u{2026}", role: .destructive) { moveTo = others.first?.id; confirmingDelete = true }
-                }
-                Spacer(minLength: NookDesign.Spacing.md)
-                Button("Done") { commit(); done() }
-                    .keyboardShortcut(.defaultAction)
+        } buttons: {
+            if !others.isEmpty {
+                Button("Delete\u{2026}", role: .destructive) { moveTo = others.first?.id; confirmingDelete = true }
             }
-            .padding(NookDesign.Spacing.xl)
+            Button("Done") { commit(); done() }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
         }
         .vegaSheet(isPresented: $settingPassword) { ProfilePasswordSheet(profile: profile, turningOff: false) { settingPassword = false } }
         .vegaSheet(isPresented: $turningOff) { ProfilePasswordSheet(profile: profile, turningOff: true) { turningOff = false } }
-        .frame(width: 460)
         .onAppear {
             name = profile.name
             #if os(macOS)
@@ -514,28 +485,23 @@ private struct ProfileDetailsSheet: View {
             #endif
         }
         .vegaSheet(isPresented: $confirmingDelete) {
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-                Text("Delete \u{201C}\(profile.name)\u{201D}?").font(NookDesign.Font.title)
-                Text("Its \(spaceNames.count == 1 ? "space moves" : "\(spaceNames.count) spaces move") to the profile you pick, with their tabs. Its sign-ins, cookies and history are deleted. You can't undo this.")
-                    .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                VegaPicker("Move spaces to", selection: $moveTo) {
-                    ForEach(others) { Text($0.name).tag(UUID?.some($0.id)) }
-                }
-                HStack {
-                    Button("Cancel", role: .cancel) { confirmingDelete = false }
-                        .keyboardShortcut(.defaultAction)
-                    Button("Delete Profile", role: .destructive) {
-                        if let moveTo { confirmingDelete = false; delete(moveTo) }
+            let cancel = { confirmingDelete = false }
+            VegaDialogLayout("Delete \u{201C}\(profile.name)\u{201D}?", "Its logins and history go too", symbol: "trash", destructive: true) {
+                Form {
+                    VegaPicker("Move spaces to", selection: $moveTo) {
+                        ForEach(others) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .formStyle(.vegaDialog)
+            } buttons: {
+                Button("Cancel", action: cancel).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).vegaEscape(cancel)
+                Button("Delete", role: .destructive) {
+                    if let moveTo { cancel(); delete(moveTo) }
+                }
             }
-            .padding(NookDesign.Spacing.xl)
-            .frame(width: 400)
         }
-        .nookConfirm("Clear website data for \u{201C}\(profile.name)\u{201D}?", message: "Every space in this profile is signed out of all websites. You can't undo this.",
-                     confirm: "Clear Website Data", isPresented: $confirmingClear, action: clearData)
+        .nookConfirm("Clear \u{201C}\(profile.name)\u{201D} data?", message: "Signs you out everywhere",
+                     confirm: "Clear", isPresented: $confirmingClear, action: clearData)
     }
 
     private func commit() {
@@ -559,37 +525,20 @@ private struct ProfilePasswordSheet: View {
     private var hasOne: Bool { ProfileLock.shared.hasPassword(profile.id) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(turningOff ? "Turn Off Password" : hasOne ? "Change Password" : "Set a Password").font(NookDesign.Font.title)
-            Text(turningOff ? "Anyone using this Mac account can then open \u{201C}\(profile.name)\u{201D}."
-                 : "If you forget it, your Mac password can remove it. It does not encrypt files on this Mac.")
-                .font(NookDesign.Font.secondary).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, NookDesign.Spacing.xs)
-            Form {
-                Section {
-                    if hasOne { field("Current", $current) }
-                    if !turningOff {
-                        field("New", $new)
-                        field("New again", $again)
-                    }
-                }
+        VegaDialogLayout(turningOff ? "Turn off password?" : hasOne ? "Change password" : "Set a password",
+                         turningOff ? "Anyone here can open \u{201C}\(profile.name)\u{201D}" : "Your Mac password can reset it", symbol: "shield.lefthalf.filled") {
+            if hasOne { SecureField("Current", text: $current) }
+            if !turningOff {
+                SecureField("New", text: $new)
+                SecureField("New again", text: $again)
             }
-            .formStyle(.vegaDialog)
-            Text(message).font(NookDesign.Font.secondary).foregroundStyle(.red).frame(height: 16).padding(.top, NookDesign.Spacing.md)
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel, action: done).keyboardShortcut(.cancelAction)
-                Button(turningOff ? "Turn Off" : "Save", action: save).keyboardShortcut(.defaultAction).disabled(working)
+            if !message.isEmpty {
+                Text(message).font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.top, NookDesign.Spacing.md)
+        } buttons: {
+            Button("Cancel", action: done).keyboardShortcut(.cancelAction)
+            Button(turningOff ? "Turn Off" : "Save", action: save).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).disabled(working)
         }
-        .padding(NookDesign.Spacing.xl)
-        .frame(width: 420)
-    }
-
-    private func field(_ title: String, _ text: Binding<String>) -> some View {
-        LabeledContent(title) { SecureField(title, text: text).labelsHidden().frame(width: 220) }
     }
 
     private func save() {

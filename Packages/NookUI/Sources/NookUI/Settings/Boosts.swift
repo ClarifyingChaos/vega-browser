@@ -128,23 +128,24 @@ public struct BoostPanel: View {
                 message = "The file could not be read."
             }
         }
-        .vegaDialog("Import Boosts?", message: importSummary,
+        .vegaDialog(importTitle, message: importSummary,
                     isPresented: Binding(get: { !pending.isEmpty }, set: { if !$0 { pending = [] } })) {
             [VegaDialogButton("Import") {
                 settings.boosts.append(contentsOf: pending.prefix(max(0, Boost.maxCount - settings.boosts.count)))
             }, VegaDialogButton("Cancel")]
         }
-        .vegaDialog("CSS Not Saved", message: "Rules that mention player-ads were removed. Hiding it makes YouTube refuse to play.",
+        .vegaDialog("Some CSS was removed", message: "It stops YouTube playing",
                     isPresented: $baitWarning) { [VegaDialogButton("OK")] }
-        .vegaDialog("Can't Import", message: message ?? "",
+        .vegaDialog("Can\u{2019}t import", message: message ?? "",
                     isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { [VegaDialogButton("OK")] }
     }
 
     private var importSummary: String {
         let hosts = Set(pending.map(\.host)).sorted().joined(separator: ", ")
-        let scripts = pending.contains { !$0.script.isEmpty } ? " Scripts are imported turned off." : ""
-        return "\(pending.count) Boost(s) for \(hosts).\(scripts)"
+        return pending.contains { !$0.script.isEmpty } ? "\(hosts). Scripts stay off" : hosts
     }
+
+    private var importTitle: String { pending.count == 1 ? "Import 1 boost?" : "Import \(pending.count) boosts?" }
 
     // MARK: - Header
 

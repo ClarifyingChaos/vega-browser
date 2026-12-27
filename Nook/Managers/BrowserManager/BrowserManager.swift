@@ -512,7 +512,7 @@ class BrowserManager: ObservableObject {
             activateBrowserWindow(window)
         }
         ChromiumEngine.shared.frontWindow = { [weak self] session in
-            guard let self, let window = tabs.window(for: session) else { return nil }
+            guard let self, let window = tabs.window(for: session) ?? (session.isWebApp ? openBrowserWindow() : nil) else { return nil }
             activateBrowserWindow(window)
             return window.window
         }
@@ -815,7 +815,7 @@ class BrowserManager: ObservableObject {
     func showQuitDialog() {
         if self.nookSettings?.askBeforeQuit == true {
             // FORK: a system alert; "Always Quit" becomes the standard suppression checkbox.
-            let alert = SystemAlert.make("Quit Vega?", "You may lose unsaved work in your tabs.", buttons: ["Quit", "Cancel"])
+            let alert = SystemAlert.make("Quit Vega?", "Unsaved work may be lost", buttons: ["Quit", "Cancel"])
             alert.showsSuppressionButton = true
             alert.suppressionButton?.title = "Don't ask again"
             SystemAlert.present(alert) { response in
@@ -843,7 +843,7 @@ class BrowserManager: ObservableObject {
     func showSpaceSettings() {
         guard let spaceID = windowRegistry?.activeWindow?.spaceID, tabs.space(spaceID) != nil else {
             // FORK: system alert for a plain notice.
-            SystemAlert.present(SystemAlert.make("No Space Available", "Create a space to change its settings.", buttons: ["OK"])) { _ in }
+            SystemAlert.present(SystemAlert.make("No space yet", "Create one first", buttons: ["OK"])) { _ in }
             return
         }
         openSettings(tab: .spaces)

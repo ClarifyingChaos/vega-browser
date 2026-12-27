@@ -226,8 +226,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         // A space someone shared (a .vegaspace file) is added, not opened as a page.
         for url in urls where url.isFileURL && url.pathExtension.lowercased() == "vegaspace" { browserManager?.openSharedSpace(at: url) }
-        // Same guard as handleGetURLEvent, plus file: for documents opened from Finder.
-        urls.filter { !($0.isFileURL && $0.pathExtension.lowercased() == "vegaspace") }.filter { ["http", "https", "file"].contains($0.scheme?.lowercased() ?? "") }
+        // Same guard as handleGetURLEvent, plus file: for documents opened from Finder. The link that launches Vega comes
+        // here, vega: too: that handler is there only after launch, and any earlier no first window would open.
+        urls.filter { !($0.isFileURL && $0.pathExtension.lowercased() == "vegaspace") }.filter { ["http", "https", "file", "vega"].contains($0.scheme?.lowercased() ?? "") }
             .forEach { handleIncoming(url: $0) }
     }
 
@@ -243,8 +244,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if let count = browserManager?.downloadManager.activeDownloads.count, count > 0 {
             let alert = VegaAlert()
-            alert.messageText = "Quit while downloading?"
-            alert.informativeText = count == 1 ? "1 download will stop." : "\(count) downloads will stop."
+            alert.messageText = "Quit Vega?"
+            alert.informativeText = count == 1 ? "1 download will stop" : "\(count) downloads will stop"
             alert.addButton(withTitle: "Quit")
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }

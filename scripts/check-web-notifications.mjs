@@ -79,6 +79,18 @@ const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaN
     class Element { constructor(style, scrollLeft = 0, scrollWidth = 300) { Object.assign(this, { style, scrollLeft, scrollWidth, clientWidth: 100 }); } }
     const context = { window, navigator, document, HTMLMediaElement, HTMLVideoElement, addEventListener: window.addEventListener, EventTarget, Event, Promise, Map, Set, String, TypeError, Object, JSON, setTimeout, Element, getComputedStyle: (n) => ({ overflowX: "visible", overscrollBehaviorX: "auto", direction: "ltr", ...n.style }) };
     context.globalThis = window;
+    // A site's Install of a web app, whose event Chromium makes.
+    const offers = [], heard = [];
+    class BeforeInstallPromptEvent extends Event {
+        constructor() { super("beforeinstallprompt"); }
+        stopImmediatePropagation() { this.stopped = true; }
+        initEvent() { this.stopped = false; }
+    }
+    const send = (e) => { for (const f of offers) if (!e.stopped) f(e); };
+    window.addEventListener = ((add) => (type, f) => (type === "beforeinstallprompt" ? offers.push(f) : add(type, f)))(window.addEventListener);
+    window.dispatchEvent = (e) => (e.type === "appinstalled" ? heard.push(e.type) : send(e));
+    navigator.userActivation = { isActive: false };
+    Object.assign(context, { BeforeInstallPromptEvent, WeakMap, DOMException });
     vm.runInNewContext(chromium, context);
     assert.equal(window.webkit, undefined, "no webkit object: sites must not take Chromium for Safari");
     // The helper's poll takes the first request (the state) and answers it.
@@ -87,6 +99,22 @@ const chromium = prefix + source.replaceAll("window.webkit.messageHandlers.vegaN
     window.__vegaNotifyReply(first.id, "granted");
     await tick();
     assert.equal(window.Notification.permission, "granted");
+    // Install: offered only once Vega says the site is no app yet, asked only on a click, answered by Vega each time.
+    window.addEventListener("beforeinstallprompt", (e) => heard.push(e));
+    const answer = async (op, value) => { const ask = JSON.parse(await window.__vegaNotifyNext()); assert.deepEqual(ask.msg, { op }); window.__vegaNotifyReply(ask.id, value); await tick(); };
+    send(new BeforeInstallPromptEvent()); await answer("installed", true);
+    assert.equal(heard.length, 0, "an installed site is offered nothing");
+    send(new BeforeInstallPromptEvent()); await answer("installed", false);
+    const offer = heard.pop();
+    await assert.rejects(offer.prompt(), { name: "NotAllowedError" });
+    navigator.userActivation.isActive = true;
+    offer.prompt(); offer.prompt();  // One question.
+    await answer("install", false);
+    assert.equal((await offer.userChoice).outcome, "dismissed");
+    assert.deepEqual(heard, []);
+    const asked = offer.prompt(); await answer("install", true);
+    assert.equal((await asked).outcome, "accepted");
+    assert.deepEqual(heard, ["appinstalled"]);
     // The page's own print goes to Vega, not to Chrome's hidden preview.
     window.print();
     assert.deepEqual(JSON.parse(await window.__vegaNotifyNext()).msg, { op: "print" });

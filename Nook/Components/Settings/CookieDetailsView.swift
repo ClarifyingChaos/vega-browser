@@ -15,6 +15,7 @@ struct CookieDetailsView: View {
     let cookieManager: CookieManager
     @Environment(\.dismiss) private var dismiss
     
+    @State private var copied = false
     private let details: [String: String]
     
     init(cookie: CookieInfo, cookieManager: CookieManager) {
@@ -24,122 +25,54 @@ struct CookieDetailsView: View {
     }
     
     var body: some View {
-        VStack(spacing: 0) {
+        VegaDialogLayout(cookie.name, cookie.displayDomain, symbol: "info.circle") {
             Form {
-                Section("Cookie Details") {
-                    LabeledContent("Name") {
-                        Text(cookie.name)
-                            .font(NookDesign.Font.body.monospaced())
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("Domain") {
-                        Text(cookie.displayDomain)
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("Path") {
-                        Text(cookie.path)
-                            .font(NookDesign.Font.body.monospaced())
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("Size") {
-                        Text(cookie.sizeDescription)
-                            .textSelection(.enabled)
-                    }
-                }
-
-                Section("Security") {
-                    LabeledContent("Secure") {
-                        Text(cookie.isSecure ? "Yes" : "No")
-                            .foregroundStyle(cookie.isSecure ? .green : .red)
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("HTTP Only") {
-                        Text(cookie.isHTTPOnly ? "Yes" : "No")
-                            .foregroundStyle(cookie.isHTTPOnly ? .green : .orange)
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("Same Site Policy") {
-                        Text(cookie.sameSitePolicy)
-                            .textSelection(.enabled)
-                    }
-                }
-
-                Section("Expiration") {
-                    LabeledContent("Type") {
-                        Text(cookie.isSessionCookie ? "Session Cookie" : "Persistent Cookie")
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("Expires") {
-                        Text(cookie.expirationStatus)
-                            .textSelection(.enabled)
-                    }
-
-                    if let expiresDate = cookie.expiresDate {
-                        let isExpired = expiresDate < Date()
-                        LabeledContent("Status") {
-                            Text(isExpired ? "Expired" : "Valid")
-                                .foregroundStyle(isExpired ? .red : .green)
-                                .textSelection(.enabled)
+                Section {
+                    LabeledContent("Value") {
+                        HStack(spacing: NookDesign.Spacing.sm) {
+                            Text(cookie.value).font(NookDesign.Font.mono).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                            Button { copy(cookie.value) } label: { NookSymbol("doc.on.doc", size: 16) }
+                                .accessibilityLabel("Copy Value")
+                                .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
+                                .vegaHelp("Copy Value")
                         }
+                        .vegaRowIcons()
+                    }
+                    row("Expires", cookie.expirationStatus)
+                    row("Path", cookie.path)
+                    row("Size", cookie.sizeDescription)
+                    row("Secure", cookie.isSecure ? "Yes" : "No")
+                    row("HTTP only", cookie.isHTTPOnly ? "Yes" : "No")
+                    row("Same site", cookie.sameSitePolicy)
+                }
+                Section {
+                    VegaDialogRow(copied ? "Copied" : "Copy all details", symbol: copied ? "checkmark" : "doc.on.doc") {
+                        copy(formatDetailsForClipboard())
+                        copied = true
                     }
                 }
-
-                Section("Value") {
-                    ScrollView(.horizontal, showsIndicators: true) {
-                        Text(cookie.value)
-                            .font(NookDesign.Font.body.monospaced())
-                            .textSelection(.enabled)
-                    }
-                    .frame(maxHeight: NookDesign.Size.textEditorHeight)
-                }
             }
-            .formStyle(.vega)
-
-            footerView
-        }
-        .frame(
-            width: NookDesign.Size.sheetMediumWidth,
-            height: NookDesign.Size.sheetMediumHeight
-        )
-    }
-
-    // MARK: - Footer View
-    
-    private var footerView: some View {
-        HStack {
-            Button("Copy Value") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(cookie.value, forType: .string)
-            }
-            .buttonStyle(.vega)
-            
-            Button("Copy Details") {
-                let detailsText = formatDetailsForClipboard()
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(detailsText, forType: .string)
-            }
-            .buttonStyle(.vega)
-            
-            Spacer()
-            
-            Button("Delete Cookie", role: .destructive) {
+            .formStyle(.vegaDialog)
+        } buttons: {
+            Button("Delete", role: .destructive) {
                 Task {
                     await cookieManager.deleteCookie(cookie)
                     dismiss()
                 }
             }
-            .buttonStyle(.vega)
-
-            Button("Close") {
-                dismiss()
-            }
-            .buttonStyle(.vega)
-            .keyboardShortcut(.escape)
+            Button("Done") { dismiss() }.buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).vegaEscape { dismiss() }
         }
-        .padding(.horizontal, VegaFormStyle.pageMargin)
-        .padding(.vertical, NookDesign.Spacing.xl)
     }
-    
+
+    private func row(_ name: String, _ value: String) -> some View {
+        LabeledContent(name) { Text(value).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
     // MARK: - Helper Methods
     
     private func formatDetailsForClipboard() -> String {

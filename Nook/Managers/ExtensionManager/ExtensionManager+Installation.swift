@@ -19,7 +19,6 @@ import NookWeb
 struct InstallConsent: Identifiable {
     let id = UUID()
     let name: String
-    let version: String
     let source: ExtensionSource
     let replacing: InstalledExtension?
     let permissions: [String]
@@ -182,23 +181,19 @@ extension ExtensionManager {
         return await withCheckedContinuation { continuation in
             let decide = ResumeOnce(fallback: false) { continuation.resume(returning: $0) }
             bm.showDialog {
-                StandardDialog(
-                    header: { EmptyView() },
-                    content: {
-                        ExtensionPermissionView(
-                            consent: consent,
-                            onGrant: {
-                                bm.closeDialog()
-                                decide(true)
-                            },
-                            onDeny: {
-                                bm.closeDialog()
-                                decide(false)
-                            }
-                        )
-                    },
-                    footer: { EmptyView() }
-                ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
+                DialogCard {
+                    ExtensionPermissionView(
+                        consent: consent,
+                        onGrant: {
+                            bm.closeDialog()
+                            decide(true)
+                        },
+                        onDeny: {
+                            bm.closeDialog()
+                            decide(false)
+                        }
+                    )
+                }
             }
         }
     }
@@ -377,7 +372,7 @@ extension ExtensionManager {
             || !consent.permissions.isEmpty || !consent.hosts.isEmpty
         if needsConsent {
             let request = InstallConsent(
-                name: name, version: version, source: source, replacing: replaced,
+                name: name, source: source, replacing: replaced,
                 permissions: consent.permissions, hosts: consent.hosts,
                 missing: ExtensionCompatibility.missing(in: staged.manifest),
                 isUpdate: predecessor != nil && !takesOver,
@@ -1066,18 +1061,14 @@ extension ExtensionManager {
         guard let bm = browserManagerRef, let settings = bm.nookSettings else { return }
         let logo = ext.iconPath.flatMap(NSImage.init(contentsOfFile:)) ?? NSImage(named: "nook-logo-1024") ?? NSImage()
         bm.showDialog {
-            StandardDialog(
-                header: { EmptyView() },
-                content: {
-                    ExtensionAddedView(name: ext.name, logo: logo, isPinned: settings.pinnedExtensionIDs.contains(ext.id),
-                                       onPin: { on in
-                                           settings.pinnedExtensionIDs.removeAll { $0 == ext.id }
-                                           if on { settings.pinnedExtensionIDs.append(ext.id) }
-                                       },
-                                       onDone: { bm.closeDialog() })
-                },
-                footer: { EmptyView() }
-            ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
+            DialogCard {
+                ExtensionAddedView(name: ext.name, logo: logo, isPinned: settings.pinnedExtensionIDs.contains(ext.id),
+                                   onPin: { on in
+                                       settings.pinnedExtensionIDs.removeAll { $0 == ext.id }
+                                       if on { settings.pinnedExtensionIDs.append(ext.id) }
+                                   },
+                                   onDone: { bm.closeDialog() })
+            }
         }
     }
 
@@ -1398,7 +1389,7 @@ extension VegaAlert {
         let alert = VegaAlert()
         alert.symbol = "exclamationmark.triangle"
         alert.danger = true
-        alert.messageText = count > 1 ? "Couldn’t add \(count) extensions" : "Couldn’t add the extension"
+        alert.messageText = count > 1 ? "Couldn’t add \(count) extensions" : "Couldn’t add extension"
         alert.informativeText = details
         alert.addButton(withTitle: "OK")
         return alert

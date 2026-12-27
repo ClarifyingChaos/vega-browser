@@ -2,6 +2,26 @@
 
 What Vega changes on top of [Nook](https://github.com/nook-browser/Nook). Nook's own changes reach Vega when they are ported; they're in [CHANGELOG.md](CHANGELOG.md) and [Nook's releases](https://github.com/nook-browser/Nook/releases).
 
+## Vega 1.9.25 (2026-12-27)
+
+### New
+
+- **Install web apps from Chromium pages.** When a site offers an install, such as Chrome Remote Desktop, Vega asks, then puts the app in your Applications folder. It opens in a window of its own, without tabs. To remove it, move it to the Trash.
+- **Every dialog is redesigned.** A heading, one short line and the icon at the top right, with buttons of equal width you can see at a glance. Delete is red, and Return never deletes. A saved password, a cookie and a profile show their details as rows with small copy and show buttons, in place of a wall of buttons.
+
+### Fixes
+
+- **Chrome Remote Desktop's setup no longer stops** when it opens the extension store: the store opens in WebKit, and the site goes on once the extension is added.
+- **A Chromium page that was covered by another window comes back** when you return to it, instead of staying blank.
+- **A vega:// link that starts Vega is no longer lost.**
+- **The name at the top of an extension's right-click menu** lines up with the rows under it.
+
+### Privacy and security
+
+- A web app is made only after you say so, and only for a secure site and its own pages. Its window shows the address whenever it is on another site, so no other page can pass for the app.
+- Web apps can't be installed from an incognito window, and one that belongs to a locked profile does not open until you unlock it.
+- Shorter dialogs still name the site that asks, and a sign-in still warns when the password would be sent unencrypted.
+
 ## Vega 1.9.24 (2026-12-24)
 
 ### Fixes

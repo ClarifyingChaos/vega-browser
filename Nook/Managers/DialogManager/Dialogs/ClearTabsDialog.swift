@@ -11,7 +11,7 @@ import NookDesign
 import NookTabsCore
 import NookUI
 
-struct ClearTabsDialog: DialogPresentable {
+struct ClearTabsDialog: View {
     struct Choice: Identifiable {
         let id: String
         let symbol: String
@@ -56,25 +56,22 @@ struct ClearTabsDialog: DialogPresentable {
 
     private var ids: [UUID] { choices.first { $0.id == chosen }?.ids ?? [] }
 
-    var dialogWidth: CGFloat? { 380 }
-
-    func dialogHeader() -> DialogHeader {
-        DialogHeader(icon: "trash", title: "Close \(Self.named(ids.count, hasFolders))?",
-                     subtitle: "Archive keeps them for \(Archive.retentionDays) days.", destructive: true)
-    }
-
-    func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            VStack(spacing: NookDesign.Spacing.xs) {
-                ForEach(choices) { row($0) }
+    var body: some View {
+        DialogCard {
+            VegaDialogLayout("Close \(Self.named(ids.count, hasFolders))?", "Kept in Archive \(Archive.retentionDays) days", symbol: "trash", destructive: true) {
+                VStack(spacing: NookDesign.Spacing.xs) {
+                    ForEach(choices) { row($0) }
+                }
+                .padding(NookDesign.Spacing.xs)
+                .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.lift))
+                // "All" every time is the one answer worth remembering.
+                Toggle("Don\u{2019}t ask", isOn: $dontAsk)
+                    .toggleStyle(.vegaCheckbox)
+                    .disabled(chosen != "all")
+            } buttons: {
+                Button("Cancel", action: onCancel).buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction).vegaEscape(onCancel)
+                Button("Close \(ids.count)", role: .destructive) { onClose(ids, dontAsk) }
             }
-            .padding(NookDesign.Spacing.xs)
-            .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.lift))
-            // "All" every time is the one answer worth remembering.
-            Toggle("Don\u{2019}t ask", isOn: $dontAsk)
-                .toggleStyle(.vegaCheckbox)
-                .font(NookDesign.Font.secondary)
-                .disabled(chosen != "all")
         }
     }
 
@@ -103,12 +100,5 @@ struct ClearTabsDialog: DialogPresentable {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    func dialogFooter() -> DialogFooter {
-        DialogFooter(rightButtons: [
-            DialogButton(text: "Cancel", keyboardShortcut: .escape, action: onCancel),
-            DialogButton(text: "Close \(ids.count)", variant: .danger, keyboardShortcut: .return) { onClose(ids, dontAsk) },
-        ])
     }
 }

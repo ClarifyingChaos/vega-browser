@@ -3,8 +3,8 @@
 //  VegaAlert.swift
 //  NookUI
 //
-//  Vega's dialog: words on the left, buttons at the end of the row, sized to what it holds. It answers to NSAlert's calls and keeps
-//  its keys, on AppKit's own controls: Return presses the selected button, Escape the one named Cancel.
+//  Vega's dialog, laid out as `VegaDialogLayout`. It answers to NSAlert's calls and keeps its keys, on AppKit's own controls:
+//  Return presses the selected button, Escape the one that backs out.
 //
 
 #if os(macOS)
@@ -16,7 +16,7 @@ import SwiftUI
 public final class VegaAlert: NSObject {
     public var messageText = ""
     public var informativeText = ""
-    /// Kept so a caller reads as it would with NSAlert; the dialog draws no icon.
+    /// A `.warning` with nothing to choose reports a failure: its tile is a red triangle.
     public var alertStyle: NSAlert.Style = .warning
     public var accessoryView: NSView?
     public var showsSuppressionButton = false
@@ -24,15 +24,13 @@ public final class VegaAlert: NSObject {
     public private(set) var buttons: [NSButton] = []
     private var panel: Panel?
 
-    /// The icon in the tile beside the title; a destructive dialog has a bin when none is set.
+    /// The icon in the tile at the top right; a destructive dialog has a bin when none is set.
     public var symbol: String?
     /// The tile is red, for a dialog that reports a failure.
     public var danger = false
-    /// What the dialog acts on, shown as a row in a box.
-    public var subject: (symbol: String, name: String, note: String)?
 
-    private static let textWidth: CGFloat = 328   // a 360 pt panel less its 16 pt padding
-    private static let oneRowWidth: CGFloat = 460
+    /// What an accessory has: the dialog less its padding. A wider one widens the dialog.
+    public static let contentWidth = NookDesign.Size.dialogWidth - 32
     /// A page's message can be any length; past this it scrolls and the buttons stay on screen.
     private static let tallestText: CGFloat = 260
 
@@ -71,39 +69,22 @@ public final class VegaAlert: NSObject {
 
     private func makePanel() -> Panel {
         if buttons.isEmpty { addButton(withTitle: "OK") }
-        // Return presses the selected button; a destructive one has to be selected first.
-        for button in buttons where button.hasDestructiveAction { button.keyEquivalent = "" }
-        // Cancel sits on the left: as added when it was added first, else the other way round.
-        let ordered = buttons.first?.title == "Cancel" ? buttons : buttons.reversed()
-        let buttonsWidth = ordered.reduce(0) { $0 + $1.intrinsicContentSize.width } + CGFloat(8 * (ordered.count - 1))
         let destructive = buttons.contains(where: \.hasDestructiveAction)
-        let symbol = symbol ?? (destructive ? "trash" : nil)
+        // The one that backs out on the left, the main one on the right, any other under them.
+        let refusal = refusal, main = buttons.first { $0 !== refusal }
+        let pair = [refusal, main].compactMap { $0 }, others = buttons.filter { !pair.contains($0) }
+        // Return never destroys: it backs out instead.
+        for button in buttons where button.hasDestructiveAction { button.keyEquivalent = "" }
+        if main?.hasDestructiveAction == true { refusal?.keyEquivalent = "\r" }
 
-        // A short confirm is one row: the words on the left, the buttons on the right.
-        let oneRowWords = Self.oneRowWidth - 32 - 16 - buttonsWidth
-        if symbol == nil, accessoryView == nil, subject == nil, !showsSuppressionButton, buttons.count == 2,
-           fits(messageText, NookDesign.Font.appKit(15, .semibold), oneRowWords),
-           fits(informativeText, NookDesign.Font.appKit(13), oneRowWords) {
-            let row = NSStackView(views: [words(width: oneRowWords), spacer(), buttonRow(ordered, stacked: false)])
-            row.spacing = 16
-            return panel(around: [row], width: Self.oneRowWidth)
-        }
-
-        var views: [NSView] = []
-        if let symbol {
-            let tile = NSHostingView(rootView: DialogTile(symbol: symbol, destructive: destructive || danger))
-            let head = NSStackView(views: [tile, words(width: Self.textWidth - 52)])
-            head.spacing = 12
-            head.alignment = .top // the tile lines up with the top of the title
-            views.append(head)
-        } else {
-            views.append(words(width: Self.textWidth))
-        }
-        if let subject {
-            let box = NSHostingView(rootView: DialogSubject(symbol: subject.symbol, name: subject.name, note: subject.note))
-            box.widthAnchor.constraint(equalToConstant: Self.textWidth).isActive = true
-            views.append(box)
-        }
+        let failed = buttons.count == 1 && alertStyle == .warning
+        let width = max(Self.contentWidth, accessoryView?.frame.width ?? 0)
+        let tile = NSHostingView(rootView: DialogTile(symbol: symbol ?? (destructive ? "trash" : failed ? "exclamationmark.triangle" : "info.circle"),
+                                                      destructive: destructive || danger || symbol == nil && failed))
+        let head = NSStackView(views: [words(width: width - 52), spacer(), tile])
+        head.spacing = 0
+        head.alignment = .top // the tile lines up with the top of the title
+        var views: [NSView] = [head]
         if let accessoryView {
             let size = accessoryView.frame.size
             accessoryView.translatesAutoresizingMaskIntoConstraints = false
@@ -111,19 +92,18 @@ public final class VegaAlert: NSObject {
             if size.height > 0 { accessoryView.heightAnchor.constraint(equalToConstant: size.height).isActive = true }
             views.append(accessoryView)
         }
-        // The checkbox shares the buttons' row when there is room. Long button titles stack rather than push the dialog wide.
-        let stacked = buttonsWidth > Self.textWidth
-        let checkbox = showsSuppressionButton ? suppressionButton : nil
-        let sharesRow = !stacked && buttonsWidth + 8 + (checkbox?.intrinsicContentSize.width ?? 0) <= Self.textWidth
-        if let checkbox, !sharesRow { views.append(checkbox) }
-        let foot = NSStackView(views: (sharesRow ? [checkbox].compactMap { $0 } : []) + [spacer(), buttonRow(ordered, stacked: stacked)])
+        if showsSuppressionButton, let suppressionButton { views.append(suppressionButton) }
+        let foot = NSStackView(views: [buttonRow(pair, width: width)] + (others.isEmpty ? [] : [buttonRow(others, width: width)]))
+        foot.orientation = .vertical
         foot.spacing = 8
         views.append(foot)
-        return panel(around: views, width: Self.textWidth + 32)
+        head.widthAnchor.constraint(equalToConstant: width).isActive = true
+        return panel(around: views, width: width + 32)
     }
 
-    private func fits(_ text: String, _ font: NSFont, _ width: CGFloat) -> Bool {
-        !text.contains("\n") && ceil((text as NSString).size(withAttributes: [.font: font]).width) + 4 <= width
+    /// The button that says no: by its name, else the second of two or more.
+    private var refusal: NSButton? {
+        buttons.count == 1 ? nil : buttons.first { ["Cancel", "Don\u{2019}t Allow"].contains($0.title) } ?? buttons[1]
     }
 
     private func spacer() -> NSView {
@@ -144,14 +124,14 @@ public final class VegaAlert: NSObject {
         return stack
     }
 
-    private func buttonRow(_ buttons: [NSButton], stacked: Bool) -> NSView {
+    /// Buttons of equal width, or one under the other when a name needs more room.
+    private func buttonRow(_ buttons: [NSButton], width: CGFloat) -> NSView {
+        let share = (width - 8 * CGFloat(buttons.count - 1)) / CGFloat(buttons.count)
+        let fits = buttons.allSatisfy { $0.intrinsicContentSize.width <= share }
         let row = NSStackView(views: buttons)
         row.spacing = 8
-        row.setHuggingPriority(.required, for: .horizontal)
-        if stacked {
-            row.orientation = .vertical
-            buttons.forEach { $0.widthAnchor.constraint(equalToConstant: Self.textWidth).isActive = true }
-        }
+        if !fits { row.orientation = .vertical }
+        buttons.forEach { $0.widthAnchor.constraint(equalToConstant: fits ? share : width).isActive = true }
         return row
     }
 
@@ -165,8 +145,6 @@ public final class VegaAlert: NSObject {
         stack.widthAnchor.constraint(greaterThanOrEqualToConstant: width).isActive = true
         // The stack's insets do not hold a wide view in: without this a text field ran to the dialog's edges.
         for view in views { stack.widthAnchor.constraint(greaterThanOrEqualTo: view.widthAnchor, constant: 32).isActive = true }
-        // The last row spans the dialog, so its spacer pushes the buttons to the end.
-        views.last?.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32).isActive = true
 
         // No frame of macOS's: the ground below draws the dialog, at Vega's corner.
         let panel = Panel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -175,7 +153,7 @@ public final class VegaAlert: NSObject {
         panel.hasShadow = true
         panel.title = messageText // for VoiceOver
         panel.isReleasedWhenClosed = false
-        panel.escape = { [weak self] in self?.buttons.first { $0.title == "Cancel" }?.performClick(nil) }
+        panel.escape = { [weak self] in (self?.refusal ?? self?.buttons.first)?.performClick(nil) }
         let content = Ground()
         content.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -222,8 +200,9 @@ public final class VegaAlert: NSObject {
     /// A checkbox drawn as `VegaCheckboxStyle` draws one.
     private static func checkbox(_ title: String) -> NSButton {
         func box(_ on: Bool) -> NSImage {
-            NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
-                let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75),
+            // Wider than the box: AppKit puts the label right against the image.
+            NSImage(size: NSSize(width: 22, height: 16), flipped: false) { _ in
+                let shape = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 16, height: 16).insetBy(dx: 0.75, dy: 0.75),
                                          xRadius: NookDesign.Radius.xs, yRadius: NookDesign.Radius.xs)
                 guard on else {
                     NSColor.secondaryLabelColor.setStroke()
@@ -245,7 +224,7 @@ public final class VegaAlert: NSObject {
                 return true
             }
         }
-        let button = Checkbox(checkboxWithTitle: " " + title, target: nil, action: nil)
+        let button = Checkbox(checkboxWithTitle: title, target: nil, action: nil)
         button.image = box(false)
         button.alternateImage = box(true)
         button.font = NookDesign.Font.appKit(13)
@@ -258,21 +237,21 @@ public final class VegaAlert: NSObject {
         override var canBecomeKeyView: Bool { isEnabled }
     }
 
-    /// A dialog button with the corners everything else has. The one Return presses is filled; a destructive one
-    /// is named in red.
+    /// A dialog button with the corners everything else has. The one Return presses takes the accent; a
+    /// destructive one is red.
     private final class RoundedButton: NSButton {
         private var shape: NSBezierPath {
             NSBezierPath(roundedRect: bounds, xRadius: NookDesign.Tab.radius, yRadius: NookDesign.Tab.radius)
         }
 
         override var intrinsicContentSize: NSSize {
-            NSSize(width: ceil((title as NSString).size(withAttributes: [.font: NookDesign.Font.appKit(13, .medium)]).width) + 32,
+            NSSize(width: ceil((title as NSString).size(withAttributes: [.font: NookDesign.Font.appKit(13, .semibold)]).width) + 24,
                    height: 32)
         }
 
         override func draw(_ dirtyRect: NSRect) {
             let filled = keyEquivalent == "\r" && !hasDestructiveAction
-            (filled ? NSColor(NookDesign.Surface.accent) : NSColor.labelColor.withAlphaComponent(0.1)).setFill()
+            NSColor(filled ? NookDesign.Surface.accent : hasDestructiveAction ? NookDesign.Surface.dangerTint : NookDesign.Surface.button).setFill()
             shape.fill()
             if isHighlighted {
                 NSColor.black.withAlphaComponent(0.2).setFill()
@@ -280,7 +259,7 @@ public final class VegaAlert: NSObject {
             }
             let ink: NSColor = filled ? .white : hasDestructiveAction ? NSColor(NookDesign.Surface.danger) : .labelColor
             let text = NSAttributedString(string: title, attributes: [
-                .font: NookDesign.Font.appKit(13, .medium), .foregroundColor: ink.withAlphaComponent(isEnabled ? 1 : 0.4)])
+                .font: NookDesign.Font.appKit(13, .semibold), .foregroundColor: ink.withAlphaComponent(isEnabled ? 1 : 0.4)])
             let size = text.size()
             text.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
         }
@@ -329,47 +308,6 @@ public final class VegaAlert: NSObject {
         var escape: () -> Void = {}
         override var canBecomeKey: Bool { true }
         override func cancelOperation(_ sender: Any?) { escape() }
-    }
-}
-
-/// The icon tile at a dialog's head: 40, corner 10, red on a red tint when the dialog destroys something.
-public struct DialogTile: View {
-    let symbol: String
-    let destructive: Bool
-
-    public init(symbol: String, destructive: Bool = false) {
-        self.symbol = symbol
-        self.destructive = destructive
-    }
-
-    public var body: some View {
-        NookSymbol(symbol, size: 18)
-            .foregroundStyle(destructive ? NookDesign.Surface.danger : .primary)
-            .frame(width: 40, height: 40)
-            .background(NookDesign.Radius.shape(NookDesign.Tab.radius).fill(destructive ? NookDesign.Surface.dangerTint : NookDesign.Surface.lift))
-            .accessibilityHidden(true)
-    }
-}
-
-/// What a dialog acts on: one row in a raised box.
-private struct DialogSubject: View {
-    let symbol: String
-    let name: String
-    let note: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            NookSymbol(symbol, size: 16).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(NookDesign.Font.body).lineLimit(1)
-                Text(note).font(NookDesign.Font.secondary).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 44)
-        .padding(NookDesign.Spacing.xs)
-        .background(NookDesign.Radius.shape(NookDesign.Tab.folderRadius).fill(NookDesign.Surface.lift))
     }
 }
 
@@ -458,7 +396,7 @@ public extension View {
             alert.informativeText = message()
             alert.symbol = symbol
             let field = text.map { text in
-                let field = VegaDialogField(frame: NSRect(x: 0, y: 0, width: 328, height: 32))
+                let field = VegaDialogField(frame: NSRect(x: 0, y: 0, width: VegaAlert.contentWidth, height: 32))
                 field.stringValue = text.wrappedValue
                 field.placeholderString = placeholder
                 field.setAccessibilityLabel(placeholder)

@@ -176,6 +176,34 @@ public extension ButtonStyle where Self == VegaControlButtonStyle {
     static var vegaSelect: VegaControlButtonStyle { VegaControlButtonStyle(prominent: false, select: true) }
 }
 
+/// A dialog's button: as wide as its share of the row, and always filled. `main` is the one Return presses.
+public struct VegaDialogButtonStyle: ButtonStyle {
+    var main = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let destructive = configuration.role == .destructive, shape = Look.Radius.shape(Look.Tab.radius)
+        configuration.label
+            .font(Look.Font.ui(13, .semibold))
+            .lineLimit(1)
+            .foregroundStyle(destructive ? AnyShapeStyle(Look.Surface.danger) : main ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .padding(.horizontal, Look.Spacing.lg)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .background(shape.fill(destructive ? Look.Surface.dangerTint : main ? Look.Surface.accent : Look.Surface.button))
+            .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0)) }
+            .contentShape(shape)
+            .contentShape(.focusEffect, shape)
+            .opacity(isEnabled ? 1 : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(Look.Motion.fastSpatial, value: configuration.isPressed)
+    }
+}
+
+public extension ButtonStyle where Self == VegaDialogButtonStyle {
+    static var vegaDialog: VegaDialogButtonStyle { VegaDialogButtonStyle() }
+    static var vegaDialogMain: VegaDialogButtonStyle { VegaDialogButtonStyle(main: true) }
+}
+
 /// A chip: one of a few suggestions or filters, 24 high.
 public struct VegaChipStyle: ButtonStyle {
     let on: Bool

@@ -81,7 +81,7 @@ struct PrivacyReportView: View {
         // Rows end under the title bar; without this they scrolled through the title.
         .safeAreaInset(edge: .top, spacing: 0) { NookDesign.Surface.page.frame(height: 0).background(NookDesign.Surface.page) }
         .frame(minWidth: 520, minHeight: 520)
-        .nookConfirm("Reset the Privacy Report?", message: "The counts start again from zero. Your settings don't change.",
+        .nookConfirm("Reset the report?", message: "Counts start from zero",
                      confirm: "Reset", isPresented: $confirmingReset) { stats.reset() }
     }
 

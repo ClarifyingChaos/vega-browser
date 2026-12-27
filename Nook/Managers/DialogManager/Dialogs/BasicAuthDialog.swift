@@ -47,7 +47,7 @@ final class BasicAuthDialogModel {
     }
 }
 
-struct BasicAuthDialog: DialogPresentable {
+struct BasicAuthDialog: View {
     @Bindable var model: BasicAuthDialogModel
     let onSubmit: (String, String, Bool) -> Void
     let onCancel: () -> Void
@@ -62,83 +62,32 @@ struct BasicAuthDialog: DialogPresentable {
         self.onCancel = onCancel
     }
 
-    func dialogHeader() -> DialogHeader {
-        DialogHeader(
-            icon: "lock.circle",
-            title: "Authentication Required",
-            subtitle: "The \(model.isProxy ? "proxy" : "server") \(model.origin) is requesting credentials."
-        )
-    }
-
-    @ViewBuilder
-    func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
-            if !model.realm.isEmpty || model.isInsecure {
-                VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
-                    if !model.realm.isEmpty {
-                        // verbatim: the realm must not be parsed as Markdown (links).
-                        Text(verbatim: "The site says: \u{201C}\(model.realm)\u{201D}")
-                            .foregroundStyle(.secondary)
+    var body: some View {
+        DialogCard {
+            // The whole origin, so a page cannot pass a server off as another; a proxy says so.
+            VegaDialogLayout("Sign in", (model.isProxy ? "Proxy " : "") + model.origin, symbol: "key") {
+                if !model.realm.isEmpty || model.isInsecure {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
+                        if !model.realm.isEmpty {
+                            // verbatim: the realm must not be parsed as Markdown (links).
+                            Text(verbatim: "The site says: \u{201C}\(model.realm)\u{201D}").foregroundStyle(.secondary)
+                        }
+                        if model.isInsecure {
+                            Label("Your password is sent unencrypted", nookIcon: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        }
                     }
-                    if model.isInsecure {
-                        Label("Your password will be sent unencrypted.", nookIcon: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                    }
+                    .font(NookDesign.Font.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(NookDesign.Font.caption)
-            }
-
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
-                Text("User name")
-                    .font(NookDesign.Font.label)
-                    .foregroundStyle(.primary)
-                NookTextField(
-                    text: $model.username,
-                    placeholder: "Enter user name",
-                    iconName: "person"
-                )
-            }
-
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
-                Text("Password")
-                    .font(NookDesign.Font.label)
-                    .foregroundStyle(.primary)
-                SecureField("Enter password", text: $model.password)
-                    .textFieldStyle(.vega)
-            }
-
-            if model.canRemember {
-                Toggle(isOn: $model.rememberCredential) {
-                    Text("Remember for this site")
-                }
-                .toggleStyle(.vega)
+                TextField("User name", text: $model.username)
+                SecureField("Password", text: $model.password)
+                if model.canRemember { Toggle("Remember", isOn: $model.rememberCredential).toggleStyle(.vegaCheckbox) }
+            } buttons: {
+                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+                Button("Sign In") { onSubmit(model.username, model.password, model.rememberCredential) }
+                    .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+                    .disabled(model.username.isEmpty || model.password.isEmpty)
             }
         }
     }
-
-    func dialogFooter() -> DialogFooter {
-        let canSubmit = !model.username.isEmpty && !model.password.isEmpty
-
-        return DialogFooter(
-            rightButtons: [
-                DialogButton(
-                    text: "Cancel",
-                    variant: .secondary,
-                    keyboardShortcut: .escape,
-                    action: onCancel
-                ),
-                DialogButton(
-                    text: "Sign In",
-                    iconName: "arrow.right.circle",
-                    variant: .primary,
-                    keyboardShortcut: .return,
-                    isEnabled: canSubmit,
-                    action: {
-                        onSubmit(model.username, model.password, model.rememberCredential)
-                    }
-                )
-            ]
-        )
-    }
 }
-

@@ -6,10 +6,11 @@
 //  Dialog to edit the home URL of a pinned tab or favorite.
 //
 
+import NookUI
 import SwiftUI
 import NookDesign
 
-struct EditPinnedURLDialog: DialogPresentable {
+struct EditPinnedURLDialog: View {
     let originalURL: String
     let tabDisplayName: String
 
@@ -32,68 +33,21 @@ struct EditPinnedURLDialog: DialogPresentable {
         self.onCancel = onCancel
     }
 
-    func dialogHeader() -> DialogHeader {
-        DialogHeader(
-            icon: "link",
-            title: "Edit Pinned URL",
-            subtitle: tabDisplayName
-        )
-    }
-
-    @ViewBuilder
-    func dialogContent() -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xl) {
-            Text("The page this tab opens after you close it or reset it.")
-                .font(NookDesign.Font.body)
-                .foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
-                Text("URL")
-                    .font(NookDesign.Font.body)
-
-                NookTextField(
-                    text: $urlText,
-                    placeholder: "https://example.com",
-                    variant: isValidURL ? .default : .error,
-                    iconName: "globe"
-                )
-
-                if !isValidURL && !urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("Please enter a valid URL")
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(NookDesign.Surface.danger)
+    var body: some View {
+        let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+        DialogCard {
+            VegaDialogLayout("Edit address", tabDisplayName, symbol: "link") {
+                TextField("Address", text: $urlText)
+                if !isValidURL {
+                    Text("That isn\u{2019}t an address").font(NookDesign.Font.secondary).foregroundStyle(NookDesign.Surface.danger)
                 }
+            } buttons: {
+                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+                Button("Save") { if let url = URL(string: normalizedURLString) { onSave(url) } }
+                    .buttonStyle(.vegaDialogMain).keyboardShortcut(.defaultAction)
+                    .disabled(trimmed.isEmpty || !isValidURL || normalizedURLString == originalURL)
             }
         }
-    }
-
-    func dialogFooter() -> DialogFooter {
-        let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let changed = normalizedURLString != originalURL
-        let canSave = changed && isValidURL && !trimmed.isEmpty
-
-        return DialogFooter(
-            rightButtons: [
-                DialogButton(
-                    text: "Cancel",
-                    variant: .secondary,
-                    keyboardShortcut: .escape,
-                    action: onCancel
-                ),
-                DialogButton(
-                    text: "Save",
-                    iconName: "checkmark",
-                    variant: .primary,
-                    keyboardShortcut: .return,
-                    isEnabled: canSave,
-                    action: {
-                        if let url = URL(string: normalizedURLString) {
-                            onSave(url)
-                        }
-                    }
-                )
-            ]
-        )
     }
 
     private var isValidURL: Bool {

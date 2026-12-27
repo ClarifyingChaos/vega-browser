@@ -18,10 +18,13 @@ extension TabsController {
         let show = { @MainActor in
             let alert = VegaAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Tabs could not be loaded"
-            alert.informativeText = "Vega is running without saving tab changes because \(reason). The files are in \(directory.path)."
+            alert.messageText = "Couldn\u{2019}t load your tabs"
+            alert.informativeText = "Changes won\u{2019}t be saved: \(reason)"
+            alert.symbol = "exclamationmark.triangle"
+            alert.danger = true
             alert.addButton(withTitle: "OK")
-            alert.runModal()
+            alert.addButton(withTitle: "Show Files")
+            if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([directory]) }
         }
         if NSRunningApplication.current.isFinishedLaunching {
             Task { @MainActor in show() }

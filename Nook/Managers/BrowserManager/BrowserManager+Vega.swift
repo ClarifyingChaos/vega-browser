@@ -67,7 +67,7 @@ extension BrowserManager {
     }
 
     static func saveFailed(_ title: String, _ error: Error?) {
-        let detail = error?.localizedDescription ?? "Check the folder and the free space on this Mac."
+        let detail = error?.localizedDescription ?? "Check the folder and free space"
         SystemAlert.present(SystemAlert.make(title, detail, style: .warning, buttons: ["OK"])) { _ in }
     }
 
@@ -89,15 +89,16 @@ extension BrowserManager {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0, size < 4_000_000, let data = try? Data(contentsOf: url), let shared = TabsController.decodeSharedSpace(data) else {
             let alert = VegaAlert()
-            alert.messageText = "That isn't a Vega space"
-            alert.informativeText = "The file couldn't be read, or it was made by a newer version of Vega."
+            alert.messageText = "Can\u{2019}t open this space"
+            alert.informativeText = "The file is damaged or too new"
             alert.runModal()
             return
         }
         let alert = VegaAlert()
-        alert.messageText = "Add the space “\(shared.name)”?"
-        alert.informativeText = "It has \(shared.tabCount) \(shared.tabCount == 1 ? "page" : "pages"). Nothing is opened until you click it, and no logins come with it."
-        alert.addButton(withTitle: "Add Space")
+        alert.messageText = "Add “\(shared.name)”?"
+        alert.symbol = "square.grid.2x2"
+        alert.informativeText = "\(shared.tabCount) \(shared.tabCount == 1 ? "page" : "pages"), no logins"
+        alert.addButton(withTitle: "Add")
         alert.addButton(withTitle: "Cancel")
         // The space is added, not switched to: switching selects a tab and loads its page, and a file from
         // someone else must not open a link before you have looked at the list.

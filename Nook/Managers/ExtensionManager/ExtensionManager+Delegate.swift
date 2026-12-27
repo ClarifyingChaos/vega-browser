@@ -165,9 +165,7 @@ extension ExtensionManager {
     // MARK: - Permission prompting helper (invoked by delegate when needed)
     func presentPermissionPrompt(
         requestedPermissions: Set<WKWebExtension.Permission>,
-        optionalPermissions: Set<WKWebExtension.Permission>,
         requestedMatches: Set<WKWebExtension.MatchPattern>,
-        optionalMatches: Set<WKWebExtension.MatchPattern>,
         extensionDisplayName: String,
         isRuntimeRequest: Bool = false,
         onDecision:
@@ -185,44 +183,34 @@ extension ExtensionManager {
 
         // Convert enums to readable strings for UI
         let reqPerms = requestedPermissions.map(\.rawValue).sorted()
-        let optPerms = optionalPermissions.map(\.rawValue).sorted()
         let reqHosts = requestedMatches.map(\.string).sorted()
-        let optHosts = optionalMatches.map(\.string).sorted()
         // A prompt replaced by another dialog or dismissed from the scrim counts as Cancel.
         let decide = ResumeOnce(fallback: false) { granted in
             if granted {
-                onDecision(requestedPermissions.union(optionalPermissions), requestedMatches.union(optionalMatches))
+                onDecision(requestedPermissions, requestedMatches)
             } else {
                 onCancel()
             }
         }
 
         bm.showDialog {
-            StandardDialog(
-                header: {
-                    EmptyView()
-                },
-                content: {
-                    ExtensionPermissionView(
-                        extensionName: extensionDisplayName,
-                        requestedPermissions: reqPerms,
-                        optionalPermissions: optPerms,
-                        requestedHostPermissions: reqHosts,
-                        optionalHostPermissions: optHosts,
-                        isRuntimeRequest: isRuntimeRequest,
-                        onGrant: {
-                            bm.closeDialog()
-                            decide(true)
-                        },
-                        onDeny: {
-                            bm.closeDialog()
-                            decide(false)
-                        },
-                        extensionLogo: extensionLogo
-                    )
-                },
-                footer: { EmptyView() }
-            ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
+            DialogCard {
+                ExtensionPermissionView(
+                    extensionName: extensionDisplayName,
+                    requestedPermissions: reqPerms,
+                    requestedHostPermissions: reqHosts,
+                    isRuntimeRequest: isRuntimeRequest,
+                    onGrant: {
+                        bm.closeDialog()
+                        decide(true)
+                    },
+                    onDeny: {
+                        bm.closeDialog()
+                        decide(false)
+                    },
+                    extensionLogo: extensionLogo
+                )
+            }
         }
     }
 
@@ -239,9 +227,7 @@ extension ExtensionManager {
             extensionContext.webExtension.displayName ?? "Extension"
         presentPermissionPrompt(
             requestedPermissions: permissions,
-            optionalPermissions: [],
             requestedMatches: [],
-            optionalMatches: [],
             extensionDisplayName: displayName,
             isRuntimeRequest: true,
             onDecision: { [weak self] grantedPerms, _ in
@@ -1013,9 +999,7 @@ extension ExtensionManager {
             extensionContext.webExtension.displayName ?? "Extension"
         presentPermissionPrompt(
             requestedPermissions: [],
-            optionalPermissions: [],
             requestedMatches: matchPatterns,
-            optionalMatches: [],
             extensionDisplayName: displayName,
             isRuntimeRequest: true,
             onDecision: { [weak self] _, grantedMatches in
@@ -1090,31 +1074,25 @@ extension ExtensionManager {
         let decide = ResumeOnce(fallback: false) { completionHandler($0 ? urls : granted, nil) }
 
         bm.showDialog {
-            StandardDialog(
-                header: { EmptyView() },
-                content: {
-                    ExtensionPermissionView(
-                        extensionName: displayName,
-                        requestedPermissions: [],
-                        optionalPermissions: [],
-                        requestedHostPermissions: urlStrings,
-                        optionalHostPermissions: [],
-                        isRuntimeRequest: true,
-                        onGrant: {
-                            bm.closeDialog()
-                            decide(true)
-                        },
-                        onDeny: {
-                            bm.closeDialog()
-                            decide(false)
-                        },
-                        extensionLogo: extensionContext.webExtension.icon(
-                            for: .init(width: 64, height: 64)
-                        ) ?? NSImage()
-                    )
-                },
-                footer: { EmptyView() }
-            ).fixedSize(horizontal: true, vertical: false) // as wide as its content, not the card's 500 pt
+            DialogCard {
+                ExtensionPermissionView(
+                    extensionName: displayName,
+                    requestedPermissions: [],
+                    requestedHostPermissions: urlStrings,
+                    isRuntimeRequest: true,
+                    onGrant: {
+                        bm.closeDialog()
+                        decide(true)
+                    },
+                    onDeny: {
+                        bm.closeDialog()
+                        decide(false)
+                    },
+                    extensionLogo: extensionContext.webExtension.icon(
+                        for: .init(width: 64, height: 64)
+                    ) ?? NSImage()
+                )
+            }
         }
     }
 }

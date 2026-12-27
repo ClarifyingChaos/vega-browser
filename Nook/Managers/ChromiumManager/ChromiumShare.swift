@@ -52,7 +52,9 @@ final class ChromiumShare {
              answer: @escaping ([String: Any]) -> Void) {
         let picker = SharePicker(tabs: tabs, helper: helper)
         let alert = VegaAlert()
-        alert.messageText = "Share with \u{201C}\(host)\u{201D}"
+        alert.messageText = "Share your screen?"
+        alert.informativeText = host
+        alert.symbol = "display"
         let share = alert.addButton(withTitle: "Share")
         alert.addButton(withTitle: "Cancel")
         if audio {
